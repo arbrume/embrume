@@ -53,12 +53,16 @@ func waiting() -> void:
 	player.board(boat)
 	boat.sail = 1.0
 	await wait(3.0)
+	game.sky.speed = 20.0
 	var hours: float = game.sky.hours
 	var place := boat.global_position
 	var speed := boat.linear_velocity
 	game._choose()
+	var morning: float = game.sky.hours
+	var swell: PackedVector4Array = game.landscape.sea.waves(0.0)
 	await wait(2.0)
 	check(boat.global_position == place, "the boat waits during the choice")
+	check(game.sky.hours == morning and game.landscape.sea.waves(0.0) == swell, "the hour and the swell wait too")
 	var key := InputEventKey.new()
 	key.keycode = KEY_ESCAPE
 	key.physical_keycode = KEY_ESCAPE
@@ -67,7 +71,8 @@ func waiting() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(game.playing and not get_tree().paused and player.body.who == who, "Escape keeps the %s" % who)
-	check(absf(game.sky.hours - hours) < 0.01, "the hour is what it was")
+	check(absf(game.sky.hours - hours) < 0.2 and game.sky.speed == 20.0, "the hour and the pace of the day are what they were")
+	game.sky.speed = 1.0
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	check(boat.linear_velocity.distance_to(speed) < 0.5 and boat.global_position.distance_to(place) < 0.5, "the boat sails on as before")
@@ -179,6 +184,7 @@ func corners() -> void:
 	var roofs := 0
 	var logs := 0
 	var behind := 0
+	var flips := 0
 	var count := 0
 	for spot: Vector3 in [Vector3(0, 0, 1), Vector3(0, 0, 2.6), Vector3(0, 0, 3.3), Vector3(1, 0, -2.4), Vector3(4.5, 0, 0), Vector3(5.6, 0, 2), Vector3(8.6, 0, 2)]:
 		for turn in 16:
@@ -195,5 +201,11 @@ func corners() -> void:
 				behind += int(player._away > 0.0)
 				roofs += int(game.crafting.under_roof(player._head, eye) < 1.0)
 				logs += int(game.woods.in_trunk(eye, 0.05))
+				# Settled, the camera keeps to the eyes or to the view from behind.
+				for k in 60:
+					var before := player._away > 0.0
+					player.advance(0.1)
+					flips += int(before != (player._away > 0.0))
 	check(roofs == 0 and logs == 0, "camera %d times by a shelter and a felled trunk: %d behind the roof, %d in the trunk" % [count, roofs, logs])
+	check(flips == 0, "standing still there, the view changes %d times" % flips)
 	print("      %d of them from behind" % behind)
