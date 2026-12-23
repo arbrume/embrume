@@ -12,6 +12,8 @@ use arbrume_texture::Image;
 use arbrume_texture::mips::{MipAlpha, MipLevel, mip_chain};
 use arbrume_gen::LodMesh;
 use rayon::prelude::*;
+
+use crate::floor::Made;
 use serde::{Deserialize, Serialize};
 use texpresso::{Format, Params};
 
@@ -82,6 +84,7 @@ pub struct Model {
     pub key: String,
     pub height: f32,
     pub trunk_radius: f32,
+    /// Radius of the crown; half the longest side of a rock, a stump or a fallen trunk.
     pub crown_radius: f32,
     /// Mean linear colour of the foliage.
     pub color: [f32; 3],
@@ -281,7 +284,7 @@ impl Packer {
             species,
             key: key.to_owned(),
             height: variant.height,
-            trunk_radius: variant.trunk_radius,
+            trunk_radius: crate::species::trunk(key, variant.trunk_radius),
             crown_radius: variant.crown_radius,
             color: foliage(variant),
             levels,
@@ -292,6 +295,21 @@ impl Packer {
     /// Adds every variant of `grown` under the species `species`.
     pub fn add(&mut self, species: usize, key: &str, grown: &SpeciesVariants) -> Result<(), Box<dyn Error>> {
         grown.variants.iter().try_for_each(|v| self.variant(species, key, v))
+    }
+
+    /// Adds a thing that is no plant, all its levels drawn.
+    pub fn thing(&mut self, species: usize, made: &Made) -> Result<(), Box<dyn Error>> {
+        let levels = made.levels.iter().map(|l| self.level(l)).collect::<Result<_, _>>()?;
+        self.flora.models.push(Model {
+            species,
+            key: made.key.to_owned(),
+            height: made.height,
+            trunk_radius: made.radius,
+            crown_radius: made.half,
+            color: [0.1; 3],
+            levels,
+        });
+        Ok(())
     }
 
     pub fn finish(mut self, out: &Path) -> Result<Flora, Box<dyn Error>> {

@@ -7,9 +7,11 @@ use rayon::prelude::*;
 use embrume_world::climate::Biome;
 use embrume_world::grid::{draw, hash};
 use embrume_world::pack::{TILES, Tree};
+use embrume_world::floor::THINGS;
 use embrume_world::species::{PLANTS, UNDERGROWTH};
 
 use crate::models::Shape;
+use crate::scenery::{Form, Lying, Scenery};
 use crate::world::Land;
 
 /// Floats per instance: three rows of the transform, then the custom data.
@@ -19,7 +21,9 @@ pub const LEVELS: [f32; 3] = [9.5, 27.0, 75.0];
 /// The same for the small plants.
 const SMALL_LEVELS: [f32; 3] = [5.0, 16.0, 60.0];
 /// Side of the cells that hold one small plant at most.
-const SMALL_CELL: f32 = 1.3;
+const SMALL_CELL: f32 = 0.95;
+/// Distance at which the largest rocks and trunks are no longer drawn.
+const THING_REACH: f32 = 130.0;
 /// Trees closer than this are drawn behind the camera too, for their shadows.
 const AROUND: f32 = 40.0;
 
@@ -42,6 +46,7 @@ impl View {
 
 pub struct Placer {
     land: Arc<Land>,
+    pub scenery: Scenery,
     shapes: Vec<Shape>,
     /// First list of each model, the number of its meshes and whether another one casts its
     /// shadow; one more list, for the shadows, follows those of the meshes.
@@ -61,6 +66,17 @@ fn instance(at: [f32; 3], scale: f32, yaw: f32, custom: [f32; 4]) -> [f32; FLOAT
     [c, 0.0, s, x, 0.0, scale, 0.0, y, -s, 0.0, c, z, a, b, d, e]
 }
 
+/// The transform of a thing on the ground, which leans with it.
+fn lying(l: &Lying) -> [f32; FLOATS] {
+    let (s, c) = l.yaw.sin_cos();
+    let flat = Vector3::new(c, 0.0, -s);
+    let x = if l.is_log() { l.along } else { (flat - l.up * flat.dot(l.up)).normalized() };
+    let (y, z) = (l.up, x.cross(l.up));
+    let [x, y, z] = [x, y, z].map(|a| a * l.scale);
+    let phase = l.yaw / TAU;
+    [x.x, y.x, z.x, l.at.x, x.y, y.y, z.y, l.at.y, x.z, y.z, z.z, l.at.z, phase, (phase * 7.3).fract(), 0.0, 0.0]
+}
+
 impl Placer {
     pub fn new(land: Arc<Land>, shapes: Vec<Shape>, meshes: &[(usize, bool)]) -> Self {
         let mut slots = Vec::new();
@@ -69,14 +85,17 @@ impl Placer {
             slots.push((next, *n, *own));
             next += n + 1;
         }
-        let mut of_species = vec![Vec::new(); PLANTS.len() + UNDERGROWTH.len()];
+        let mut of_species = vec![Vec::new(); PLANTS.len() + UNDERGROWTH.len() + THINGS.len()];
         for (k, s) in shapes.iter().enumerate() {
             of_species[s.species].push(k);
         }
         for list in &mut of_species {
             list.sort_by(|a: &usize, b: &usize| shapes[*a].height.total_cmp(&shapes[*b].height));
         }
-        Self { land, shapes, slots, of_species }
+        let first = PLANTS.len() + UNDERGROWTH.len();
+        let form = |k: &usize| Form { height: shapes[*k].height, radius: shapes[*k].trunk_radius, half: shapes[*k].half };
+        let forms = of_species[first..].iter().map(|list| list.iter().map(form).collect()).collect();
+        Self { scenery: Scenery::new(land.clone(), forms), land, shapes, slots, of_species }
     }
 
     /// Model, scale and turn of a tree: of its species, one of the two closest in height.
@@ -135,6 +154,7 @@ impl Placer {
             })
             .reduce(empty, merge);
         self.undergrowth(view, &mut out);
+        self.things(view, &mut out);
         out
     }
 
@@ -172,6 +192,23 @@ impl Placer {
                 r[14] = start;
                 r[15] = end;
                 lists[first + k].extend_from_slice(&r);
+            }
+        }
+    }
+
+    fn things(&self, view: &View, lists: &mut Lists) {
+        let first = PLANTS.len() + UNDERGROWTH.len();
+        for plot in self.scenery.near(view.eye.x, view.eye.z, THING_REACH * view.quality) {
+            for l in plot.iter() {
+                let size = (l.form.half * l.scale).max(l.form.height * l.scale);
+                let reach = (30.0 + 55.0 * size).min(THING_REACH) * view.quality;
+                let d = l.at - view.eye;
+                let away = d.x.hypot(d.z);
+                if away > reach || (away > 12.0 && !view.sees(d, 6.0)) {
+                    continue;
+                }
+                let model = self.of_species[first + l.kind][l.which];
+                self.put(lists, model, &lying(l), away, &[0.10 * reach, 0.36 * reach, reach]);
             }
         }
     }
@@ -222,7 +259,7 @@ impl Placer {
         let (key, share, height) = if y < 0.0 {
             sea_plant(-y, temperature, dice, patch)?
         } else {
-            land_plant(self.land.biome[at], y, [m, light], dice, patch)?
+            land_plant(self.land.biome[at], [x, y, z], [m, light], cell, patch)?
         };
         let kind = UNDERGROWTH.iter().position(|u| u.key == key)?;
         // Weeds stay under the troughs of the waves.
@@ -252,32 +289,76 @@ fn sea_plant(depth: f32, temperature: f32, dice: f32, patch: f32) -> Option<Pick
     }
 }
 
-fn land_plant(biome: u8, y: f32, [moisture, light]: [f32; 2], dice: f32, patch: f32) -> Option<Pick> {
-    if y < 2.0 {
-        return None;
-    }
-    let is = |b: Biome| biome == b as u8;
+/// What may grow on land in a place: key, weight and height in meters.
+type Choice = (&'static str, f32, f32);
+
+/// The plants of a biome in the open and in the shade, chosen by eye, and the share of the
+/// cells they take where they are thickest.
+fn growing(biome: Biome, y: f32, [moisture, light]: [f32; 2]) -> (&'static [Choice], f32) {
     let open = light > 0.5;
-    if is(Biome::Tundra) || is(Biome::Snow) {
-        return Some(if dice < 0.5 { ("heath", 0.35 * patch, 0.25) } else { ("clump_grass", 0.25 * patch, 0.3) });
+    match biome {
+        Biome::Beach => (&[("beach_grass", 1.0, 0.8)], if y > 1.6 { 0.7 } else { 0.0 }),
+        _ if y < 2.6 && y > 1.6 => (&[("beach_grass", 1.0, 0.75)], 0.5),
+        _ if y < 2.0 => (&[], 0.0),
+        Biome::Tundra | Biome::Snow | Biome::Rock if moisture > 0.55 => {
+            (&[("cotton_grass", 1.0, 0.35), ("heather", 0.8, 0.28), ("fescue", 0.7, 0.25), ("heath", 0.5, 0.25)], 0.6)
+        }
+        Biome::Tundra | Biome::Snow | Biome::Rock => (&[("heather", 1.0, 0.28), ("fescue", 1.0, 0.25), ("heath", 0.7, 0.25)], 0.45),
+        Biome::Wetland => (
+            &[("reed", 1.6, 2.0), ("cotton_grass", 0.5, 0.45), ("clump_grass", 0.8, 1.1), ("buttercup", 0.4, 0.5), ("wood_sedge", 0.4, 0.5)],
+            0.85,
+        ),
+        Biome::Steppe => (&[("feather_grass", 1.4, 0.65), ("fescue", 1.0, 0.4), ("wild_barley", 0.7, 0.5), ("poppy", 0.5, 0.45), ("oxeye_daisy", 0.3, 0.45), ("heath", 0.2, 0.4)], 0.75),
+        Biome::Savanna => (&[("savanna_grass", 1.8, 1.1), ("clump_grass", 0.6, 0.75), ("heath", 0.2, 0.5)], 0.6),
+        Biome::Mediterranean if open => (
+            &[("lavender", 1.0, 0.55), ("poppy", 0.6, 0.5), ("wild_barley", 0.8, 0.5), ("feather_grass", 0.4, 0.6), ("heath", 0.7, 0.6)],
+            0.5,
+        ),
+        Biome::Mediterranean => (&[("heath", 1.0, 0.6), ("fescue", 0.8, 0.35), ("perennial", 0.6, 0.5)], 0.35),
+        Biome::TropicalDryForest | Biome::TropicalRainforest if open => {
+            (&[("lantana", 1.0, 1.1), ("savanna_grass", 0.5, 0.9), ("perennial", 0.6, 0.6), ("heliconia", 0.4, 1.5)], 0.45)
+        }
+        Biome::TropicalDryForest | Biome::TropicalRainforest => (&[("heliconia", 0.8, 1.7), ("fern", 1.2, 0.8), ("herb", 0.8, 0.4)], 0.5),
+        Biome::Boreal if open => (
+            &[
+                ("fireweed", 0.8, 1.1), ("hair_grass", 1.2, 0.7), ("heather", 0.8, 0.35), ("meadow_grass", 0.8, 0.3),
+                ("cotton_grass", 0.2, 0.4), ("buttercup", 0.7, 0.5), ("oxeye_daisy", 0.5, 0.5), ("cow_parsley", 0.4, 0.9),
+            ],
+            0.8,
+        ),
+        Biome::Boreal => {
+            (&[("fern", 1.0, 0.55), ("heath", 0.8, 0.3), ("stitchwort", 0.5, 0.22), ("lily_of_the_valley", 0.4, 0.2), ("hair_grass", 0.5, 0.5)], 0.45)
+        }
+        // Few of these woods are open: what is half in the light counts too.
+        _ if light > 0.36 => (
+            &[
+                ("meadow_grass", 1.2, 0.3), ("hair_grass", 0.9, 0.75), ("fescue", 0.6, 0.4), ("wild_barley", 0.4, 0.5),
+                ("oxeye_daisy", 0.8, 0.55), ("buttercup", 0.7, 0.5), ("dandelion", 0.5, 0.2), ("cow_parsley", 0.5, 0.95),
+                ("poppy", 0.3, 0.5), ("fireweed", 0.2, 1.1),
+            ],
+            0.8,
+        ),
+        // The stitchwort is the summer host of the rust that makes the witches' brooms of firs.
+        _ => (
+            &[
+                ("fern", 1.4, 0.7), ("wood_sedge", 0.8, 0.4), ("wood_anemone", 0.6, 0.16), ("bluebell", 0.7, 0.35),
+                ("lily_of_the_valley", 0.4, 0.2), ("stitchwort", 0.5, 0.25), ("foxglove", 0.25, 1.1), ("herb", 0.4, 0.3),
+            ],
+            0.5,
+        ),
     }
-    if is(Biome::Wetland) {
-        return Some(if dice < 0.75 { ("clump_grass", 0.8 * patch, 1.25) } else { ("perennial", 0.6 * patch, 0.9) });
-    }
-    if is(Biome::Steppe) || is(Biome::Savanna) {
-        return Some(if dice < 0.8 { ("clump_grass", 0.45 * patch, 0.75) } else { ("heath", 0.15 * patch, 0.5) });
-    }
-    if is(Biome::Mediterranean) {
-        return Some(if dice < 0.5 { ("heath", 0.3 * patch, 0.6) } else { ("perennial", 0.25 * patch, 0.5) });
-    }
-    if !open && moisture > 0.45 {
-        return Some(if dice < 0.7 { ("fern", 0.5 * patch, 0.7) } else { ("herb", 0.35 * patch, 0.35) });
-    }
-    Some(match dice {
-        v if v < 0.35 => ("clump_grass", 0.3 * patch, 0.6),
-        v if v < 0.7 => ("perennial", 0.3 * patch, 0.55),
-        _ => ("herb", 0.25 * patch, 0.3),
-    })
+}
+
+/// Plant of the land at a place. Each kind has drifts of its own some meters wide, which
+/// overlap at their edges.
+fn land_plant(biome: u8, [x, y, z]: [f32; 3], ground: [f32; 2], cell: [i32; 2], patch: f32) -> Option<Pick> {
+    let (choices, share) = growing(*Biome::ALL.get(usize::from(biome))?, y, ground);
+    let score = |k: usize, (_, weight, _): &Choice| {
+        let drift = embrume_world::grid::fbm(x / 13.0, z / 13.0, 2, 920 + k as u32);
+        weight.ln() + 5.0 * drift + 0.8 * draw(cell[0], cell[1], 940 + k as u32)
+    };
+    let best = choices.iter().enumerate().map(|(k, c)| (score(k, c), c)).max_by(|a, b| a.0.total_cmp(&b.0))?.1;
+    Some((best.0, share * (0.35 + patch).min(1.0), best.2))
 }
 
 fn merge(mut a: Lists, b: Lists) -> Lists {

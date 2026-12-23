@@ -14,6 +14,7 @@ varying vec3 world;
 varying flat float sunny;
 varying float open_sky;
 varying float above;
+varying flat float moist;
 // Place on the bark, of its own for every plant, that the wind does not move.
 varying vec2 still;
 
@@ -28,6 +29,7 @@ void vertex() {
 	vec3 foot = MODEL_MATRIX[3].xyz;
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	above = at.y - foot.y;
+	moist = smoothstep(0.38, 0.62, textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).g);
 	at = settle(at, MODEL_MATRIX);
 	vec3 rest = at - foot;
 	still = vec2(dot(rest.xz, vec2(1.7, 1.1)), rest.y) + 40.0 * hash12(foot.xz);
@@ -76,6 +78,12 @@ void fragment() {
 	// Moss and damp near the ground.
 	float damp = smoothstep(1.6, 0.0, above + 1.2 * (patches - 0.5)) * 0.75;
 	color = mix(color, color * vec3(0.48, 0.58, 0.30), damp);
+	// Cushions of moss where it is moist: over the roots, up the north side, thinner with the height.
+	vec3 facing = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float tufts = value_noise(still * 7.0) * 0.5 + value_noise(still * 38.0) * 0.5;
+	float cover = 0.75 * max(facing.y, 0.0) + 0.35 * max(-facing.z, 0.0) + 0.55 * smoothstep(1.1, 0.0, above) - 0.35 * smoothstep(0.8, 5.0, above);
+	float moss = moist * smoothstep(0.48, 0.62, cover + 0.6 * (patches - 0.5) + 0.35 * (tufts - 0.5));
+	color = mix(color, mix(vec3(0.030, 0.050, 0.010), vec3(0.105, 0.145, 0.030), tufts), moss * 0.92);
 	ALBEDO = color * (1.0 - 0.45 * wetness);
 	ROUGHNESS = mix(base_roughness, 0.45, wetness * 0.7);
 	ALBEDO *= under_leaves(open_sky);

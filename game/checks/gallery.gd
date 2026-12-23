@@ -10,6 +10,7 @@ const VIEWS := {
 	"boreal_forest": ["clearing 3", 1.7, 1, 9.0, "fair"],
 	"temperate_rainforest": ["woods 4", 1.7, 4, 11.0, "fair"],
 	"temperate_forest": ["woods 5", 1.7, 4, 10.5, "fair"],
+	"meadow": ["clearing 3", 1.1, -14, 10.5, "fair"],
 	"mediterranean": ["clearing 6", 1.7, 1, 16.5, "fair"],
 	"steppe": ["clearing 7", 1.7, 0, 9.5, "fair"],
 	"savanna": ["clearing 8", 1.7, 0, 17.0, "fair"],

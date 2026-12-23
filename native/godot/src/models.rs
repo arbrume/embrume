@@ -6,7 +6,9 @@ use godot::classes::{ArrayMesh, Image, ImageTexture, Material, Shader, ShaderMat
 use godot::obj::EngineBitfield;
 use godot::prelude::*;
 use embrume_world::flora::{Flora, Level, Part, Span, Texture};
+use embrume_world::floor::THINGS;
 use embrume_world::rounding::Rounded;
+use embrume_world::species::{PLANTS, UNDERGROWTH};
 
 /// How far the bark of the first two levels may stray from a round trunk, in meters: about
 /// two pixels at 2 m and at 9 m on a screen 1080 pixels high.
@@ -18,6 +20,8 @@ pub struct Shape {
     pub species: usize,
     pub height: f32,
     pub trunk_radius: f32,
+    /// Half its longest side, for a thing that is no plant.
+    pub half: f32,
     /// Layer of its impostor, height of its center and radius.
     pub impostor: Option<[f32; 3]>,
 }
@@ -39,6 +43,9 @@ struct Loader {
     textures: Vec<Option<Gd<ImageTexture>>>,
     bark: Gd<Shader>,
     leaf: Gd<Shader>,
+    /// Surface of rocks and dead wood, and the tufts of moss on them.
+    thing: Gd<Shader>,
+    tuft: Gd<Shader>,
 }
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
@@ -69,9 +76,14 @@ impl Loader {
         self.textures[index].clone()
     }
 
-    fn material(&mut self, part: &Part) -> Gd<ShaderMaterial> {
+    fn material(&mut self, part: &Part, thing: bool) -> Gd<ShaderMaterial> {
         let mut m = ShaderMaterial::new_gd();
-        m.set_shader(if part.leaf { &self.leaf } else { &self.bark });
+        m.set_shader(match (thing, part.leaf) {
+            (false, false) => &self.bark,
+            (false, true) => &self.leaf,
+            (true, false) => &self.thing,
+            (true, true) => &self.tuft,
+        });
         let [r, g, b, _] = part.base_color;
         m.set_shader_parameter("base_color", &Vector3::new(r, g, b).to_variant());
         m.set_shader_parameter("base_roughness", &part.roughness.to_variant());
@@ -124,7 +136,7 @@ impl Loader {
     }
 
     /// A level as a mesh, its bark rounded to within `error`.
-    fn mesh(&mut self, level: &Level, error: Option<f32>) -> Gd<ArrayMesh> {
+    fn mesh(&mut self, level: &Level, error: Option<f32>, thing: bool) -> Gd<ArrayMesh> {
         let mut mesh = ArrayMesh::new_gd();
         let custom = (ArrayCustomFormat::RGBA8_UNORM.ord() as u64) << ArrayFormat::CUSTOM0_SHIFT.ord();
         for part in &level.parts {
@@ -132,7 +144,7 @@ impl Loader {
             mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &arrays)
                 .flags(ArrayFormat::from_ord(custom))
                 .done();
-            let material = self.material(part);
+            let material = self.material(part, thing);
             let last = mesh.get_surface_count() - 1;
             mesh.surface_set_material(last, &material.upcast::<Material>());
         }
@@ -161,6 +173,12 @@ impl Loader {
     }
 }
 
+/// Place of a key among the trees, the small plants and the things.
+fn index(key: &str) -> Option<usize> {
+    let keys = PLANTS.iter().map(|p| p.key).chain(UNDERGROWTH.iter().map(|u| u.key)).chain(THINGS.iter().copied());
+    keys.enumerate().find(|(_, k)| *k == key).map(|(n, _)| n)
+}
+
 impl Models {
     pub fn open(folder: &Path) -> Fallible<Self> {
         let flora: Flora = serde_json::from_slice(&std::fs::read(folder.join("flora.json"))?)?;
@@ -169,6 +187,8 @@ impl Models {
             textures: vec![None; flora.textures.len()],
             bark: load::<Shader>("res://shaders/bark.gdshader"),
             leaf: load::<Shader>("res://shaders/leaf.gdshader"),
+            thing: load::<Shader>("res://shaders/thing.gdshader"),
+            tuft: load::<Shader>("res://shaders/tuft.gdshader"),
             bytes,
             flora: flora.clone(),
         };
@@ -182,10 +202,13 @@ impl Models {
                 layer += 1.0;
                 [layer, i.center[1], i.radius]
             });
-            shapes.push(Shape { species: m.species, height: m.height, trunk_radius: m.trunk_radius, impostor });
-            casters.push(m.levels.iter().find(|l| l.caster).map(|l| loader.mesh(l, None)));
+            let thing = THINGS.contains(&m.key.as_str());
+            // The numbers of the species change with the lists of the game; the keys do not.
+            let species = index(&m.key).unwrap_or(m.species);
+            shapes.push(Shape { species, height: m.height, trunk_radius: m.trunk_radius, half: m.crown_radius, impostor });
+            casters.push(m.levels.iter().find(|l| l.caster).map(|l| loader.mesh(l, None, thing)));
             let drawn = m.levels.iter().filter(|l| l.impostor.is_none() && !l.caster).enumerate();
-            meshes.push(drawn.map(|(k, l)| loader.mesh(l, ROUND.get(k).copied())).collect());
+            meshes.push(drawn.map(|(k, l)| loader.mesh(l, ROUND.get(k).copied().filter(|_| !thing), thing)).collect());
         }
         Ok(Self { shapes, meshes, casters, impostors, flora })
     }

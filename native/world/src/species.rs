@@ -5,6 +5,10 @@
 //! moisture, temperature of the growing season) are read from the usual ecological
 //! indicator values and set by hand, not fitted.
 
+use std::error::Error;
+use std::path::Path;
+
+use arbrume_ecosystem::variants::arbrume_species;
 use arbrume_ecosystem::{EcosystemData, EcosystemError, PlantData};
 use serde_json::{Value, json};
 
@@ -112,6 +116,68 @@ impl Plant {
     }
 }
 
+/// Roots that come out of the ground around the trunk, and the foot of the trunk that spreads
+/// into them (`flare` and lobes of its `[geometry]`). Those of a real tree run just under the
+/// ground; only what shows is meshed. Every number is chosen by eye.
+fn roots(key: &str) -> Option<[toml::Table; 2]> {
+    // Reach of the long roots, their number, length over which they show, how much, then the
+    // widening of the trunk at the ground and how deep it is cut between the roots.
+    let [reach, count, shown, rise, foot, cut] = match key {
+        "ceiba" => [8.0, 7.0, 4.0, 0.9, 2.2, 0.85],
+        "beech" | "mahogany" => [7.0, 7.0, 3.0, 0.66, 1.1, 0.7],
+        "norway_spruce" | "silver_fir" | "sycamore" => [6.5, 7.0, 2.6, 0.62, 0.9, 0.65],
+        "oak" | "chestnut" | "holm_oak" | "gumbo_limbo" | "azores_laurel" => [6.0, 7.0, 2.2, 0.6, 1.1, 0.65],
+        "scots_pine" | "canary_pine" | "aleppo_pine" | "larch" | "black_poplar" | "white_willow" => [5.5, 6.0, 1.9, 0.55, 0.8, 0.55],
+        "downy_birch" | "silver_birch" | "cypress" | "umbrella_acacia" | "cecropia" => [4.0, 6.0, 1.4, 0.5, 0.7, 0.5],
+        _ => return None,
+    };
+    let text = format!(
+        "habit = \"plate\"\nprimaries = {count:.0}\naxis_length = {{ by_order = [{reach:?}, {:?}, 0.4] }}\nexposed = {rise:?}\n\
+         exposed_length = {shown:?}\nexposed_wave = 0.5\nshown_depth = 0.06\nflare = 0.6\nflare_length = {:?}\ngnarl = 30.0",
+        0.25 * reach,
+        0.6 * shown,
+    );
+    let trunk = format!("flare = {foot:?}\nbuttress_lobes = {count:.0}\nbuttress_depth = {cut:?}");
+    Some([text.parse().ok()?, trunk.parse().ok()?])
+}
+
+/// Radius of the trunk without its roots, from that of its foot, which carries the pipes of
+/// both: as many of each, added by area.
+#[must_use]
+pub fn trunk(key: &str, foot: f32) -> f32 {
+    if roots(key).is_some() { foot * std::f32::consts::FRAC_1_SQRT_2 } else { foot }
+}
+
+/// What lives on the branches of a species: the witches' brooms that the rust
+/// *Melampsorella caryophyllacearum* makes silver fir grow, and mistletoe.
+fn guests(key: &str) -> &'static str {
+    match key {
+        "silver_fir" => {
+            "[[guests]]\nspecies = \"fir_broom\"\nprobability = 0.35\ncount = [1, 2]\nheight = [0.2, 0.75]\nalong = [0.25, 0.75]\n\
+             branch_radius = 0.012\nage = [6, 10]\nscale = [0.8, 1.7]\nupright = 0.9\nswelling = 0.9"
+        }
+        "black_poplar" => {
+            "[[guests]]\nspecies = \"mistletoe_like\"\nprobability = 0.5\ncount = [3, 7]\nheight = [0.35, 0.95]\nalong = [0.3, 0.8]\n\
+             branch_radius = 0.01\nage = [5, 9]\nscale = [0.6, 1.3]"
+        }
+        _ => "",
+    }
+}
+
+/// Writes the species file each tree is grown from in `folder`, and returns its name there.
+pub fn write_species(plant: &Plant, folder: &Path) -> Result<String, Box<dyn Error>> {
+    let mut file: toml::Table = arbrume_species(plant.model, Path::new(SPECIES))?.to_toml_string()?.parse()?;
+    file.extend(guests(plant.key).parse::<toml::Table>()?);
+    if let Some([roots, trunk]) = roots(plant.key) {
+        file.insert("roots".to_owned(), roots.into());
+        let geometry = file.entry("geometry").or_insert_with(|| toml::Table::new().into());
+        geometry.as_table_mut().ok_or("a species without geometry")?.extend(trunk);
+    }
+    let name = format!("{}.toml", plant.key);
+    std::fs::write(folder.join(&name), toml::to_string(&file)?)?;
+    Ok(name)
+}
+
 /// The species `which` as a preset of the simulation, with their light patterns.
 pub fn ecosystem(which: &[usize]) -> Result<EcosystemData, EcosystemError> {
     let mut data = EcosystemData {
@@ -129,20 +195,47 @@ pub struct Small {
     pub model: &'static str,
     /// Age it is grown to, in growth cycles.
     pub age: u16,
+    /// Quality of its finest mesh: flowers and heads of grass are lost below 1.
+    pub quality: f32,
 }
 
 /// Every small plant.
 pub const UNDERGROWTH: &[Small] = &[
-    Small { key: "fern", model: "fern_like", age: 2 },
-    Small { key: "clump_grass", model: "clump_grass_like", age: 2 },
-    Small { key: "herb", model: "rosette_herb", age: 1 },
-    Small { key: "perennial", model: "bed_perennial_like", age: 3 },
-    Small { key: "heath", model: "spreading_shrub", age: 3 },
-    Small { key: "seagrass", model: "seagrass_like", age: 3 },
-    Small { key: "kelp", model: "kelp_like", age: 4 },
-    Small { key: "sargassum", model: "sargassum_like", age: 4 },
-    Small { key: "staghorn_coral", model: "staghorn_coral_like", age: 6 },
-    Small { key: "table_coral", model: "table_coral_like", age: 6 },
-    Small { key: "sea_fan", model: "sea_fan_like", age: 5 },
-    Small { key: "tube_sponge", model: "tube_sponge_like", age: 3 },
+    Small { key: "fern", model: "fern_like", age: 2, quality: 0.35 },
+    Small { key: "clump_grass", model: "clump_grass_like", age: 2, quality: 0.35 },
+    Small { key: "herb", model: "rosette_herb", age: 1, quality: 0.35 },
+    Small { key: "perennial", model: "bed_perennial_like", age: 3, quality: 0.35 },
+    Small { key: "heath", model: "spreading_shrub", age: 3, quality: 0.35 },
+    Small { key: "seagrass", model: "seagrass_like", age: 3, quality: 0.35 },
+    Small { key: "kelp", model: "kelp_like", age: 4, quality: 0.35 },
+    Small { key: "sargassum", model: "sargassum_like", age: 4, quality: 0.35 },
+    Small { key: "staghorn_coral", model: "staghorn_coral_like", age: 6, quality: 0.35 },
+    Small { key: "table_coral", model: "table_coral_like", age: 6, quality: 0.35 },
+    Small { key: "sea_fan", model: "sea_fan_like", age: 5, quality: 0.35 },
+    Small { key: "tube_sponge", model: "tube_sponge_like", age: 3, quality: 0.35 },
+    Small { key: "meadow_grass", model: "meadow_grass_like", age: 2, quality: 1.0 },
+    Small { key: "fescue", model: "fescue_like", age: 2, quality: 1.0 },
+    Small { key: "hair_grass", model: "hair_grass_like", age: 2, quality: 1.0 },
+    Small { key: "wild_barley", model: "wild_barley_like", age: 2, quality: 1.0 },
+    Small { key: "feather_grass", model: "feather_grass_like", age: 2, quality: 1.0 },
+    Small { key: "savanna_grass", model: "savanna_grass_like", age: 2, quality: 1.0 },
+    Small { key: "beach_grass", model: "beach_grass_like", age: 2, quality: 1.0 },
+    Small { key: "wood_sedge", model: "wood_sedge_like", age: 2, quality: 1.0 },
+    Small { key: "reed", model: "reed_like", age: 2, quality: 1.0 },
+    Small { key: "cotton_grass", model: "cotton_grass_like", age: 2, quality: 1.0 },
+    Small { key: "oxeye_daisy", model: "oxeye_daisy_like", age: 2, quality: 1.0 },
+    Small { key: "buttercup", model: "buttercup_like", age: 2, quality: 1.0 },
+    Small { key: "dandelion", model: "dandelion_like", age: 2, quality: 1.0 },
+    Small { key: "poppy", model: "poppy_like", age: 2, quality: 1.0 },
+    Small { key: "cow_parsley", model: "cow_parsley_like", age: 2, quality: 1.0 },
+    Small { key: "fireweed", model: "fireweed_like", age: 2, quality: 1.0 },
+    Small { key: "foxglove", model: "foxglove_like", age: 2, quality: 1.0 },
+    Small { key: "bluebell", model: "bluebell_like", age: 2, quality: 1.0 },
+    Small { key: "wood_anemone", model: "wood_anemone_like", age: 2, quality: 1.0 },
+    Small { key: "lily_of_the_valley", model: "lily_of_the_valley_like", age: 2, quality: 1.0 },
+    Small { key: "stitchwort", model: "stitchwort_like", age: 2, quality: 1.0 },
+    Small { key: "heather", model: "heather_like", age: 2, quality: 1.0 },
+    Small { key: "lavender", model: "lavender_like", age: 2, quality: 1.0 },
+    Small { key: "lantana", model: "lantana_like", age: 3, quality: 1.0 },
+    Small { key: "heliconia", model: "heliconia_like", age: 2, quality: 1.0 },
 ];

@@ -10,6 +10,7 @@ license = "GPL-3.0-or-later"
 [workspace.dependencies]
 arbrume-core = { git = "https://github.com/arbrume/arbrume", rev = "04004e8f34569b1b04cc6847d7c48f0abd9ba677" }
 arbrume-ecosystem = { git = "https://github.com/arbrume/arbrume", rev = "04004e8f34569b1b04cc6847d7c48f0abd9ba677" }
+arbrume-floor = { git = "https://github.com/arbrume/arbrume", rev = "04004e8f34569b1b04cc6847d7c48f0abd9ba677" }
 arbrume-forest = { git = "https://github.com/arbrume/arbrume", rev = "04004e8f34569b1b04cc6847d7c48f0abd9ba677" }
 arbrume-gen = { git = "https://github.com/arbrume/arbrume", rev = "04004e8f34569b1b04cc6847d7c48f0abd9ba677" }
 arbrume-lod = { git = "https://github.com/arbrume/arbrume", rev = "04004e8f34569b1b04cc6847d7c48f0abd9ba677" }

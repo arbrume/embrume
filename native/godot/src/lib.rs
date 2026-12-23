@@ -5,6 +5,7 @@ mod air;
 mod forest;
 mod models;
 mod placing;
+mod scenery;
 mod world;
 
 struct Embrume;

@@ -26,7 +26,6 @@ dependencies = [
 [[package]]
 name = "arbrume-core"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "glam 0.34.4",
  "libm",
@@ -38,7 +37,6 @@ dependencies = [
 [[package]]
 name = "arbrume-ecosystem"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "arbrume-forest",
@@ -58,7 +56,6 @@ dependencies = [
 [[package]]
 name = "arbrume-export"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "arbrume-texture",
@@ -71,9 +68,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "arbrume-floor"
+version = "0.1.0"
+dependencies = [
+ "arbrume-core",
+ "arbrume-gen",
+ "arbrume-lod",
+ "arbrume-mesh",
+ "arbrume-texture",
+ "glam 0.34.4",
+ "rayon",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "arbrume-forest"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "arbrume-export",
@@ -92,7 +103,6 @@ dependencies = [
 [[package]]
 name = "arbrume-gen"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "arbrume-grow",
@@ -110,7 +120,6 @@ dependencies = [
 [[package]]
 name = "arbrume-grow"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "glam 0.34.4",
@@ -121,7 +130,6 @@ dependencies = [
 [[package]]
 name = "arbrume-lod"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "arbrume-raster",
@@ -132,7 +140,6 @@ dependencies = [
 [[package]]
 name = "arbrume-mesh"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "glam 0.34.4",
@@ -143,7 +150,6 @@ dependencies = [
 [[package]]
 name = "arbrume-pack"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "arbrume-gen",
@@ -160,7 +166,6 @@ dependencies = [
 [[package]]
 name = "arbrume-raster"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "glam 0.34.4",
@@ -171,7 +176,6 @@ dependencies = [
 [[package]]
 name = "arbrume-texture"
 version = "0.1.0"
-source = "git+https://github.com/arbrume/arbrume?rev=04004e8f34569b1b04cc6847d7c48f0abd9ba677#04004e8f34569b1b04cc6847d7c48f0abd9ba677"
 dependencies = [
  "arbrume-core",
  "glam 0.34.4",
@@ -411,6 +415,7 @@ version = "0.1.0"
 dependencies = [
  "arbrume-core",
  "arbrume-ecosystem",
+ "arbrume-floor",
  "arbrume-forest",
  "arbrume-gen",
  "arbrume-lod",
@@ -421,6 +426,7 @@ dependencies = [
  "serde",
  "serde_json",
  "texpresso",
+ "toml",
 ]
 
 [[package]]

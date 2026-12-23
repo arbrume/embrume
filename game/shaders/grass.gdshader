@@ -13,6 +13,7 @@ varying vec3 world;
 varying vec3 tint;
 varying flat float sunny;
 varying float up_blade;
+varying flat float open_sky;
 
 void vertex() {
 	vec2 center = floor(CAMERA_POSITION_WORLD.xz / spacing);
@@ -30,10 +31,11 @@ void vertex() {
 		vec3 n = land_normal(xz, 2.0);
 		float meadow = smoothstep(0.30, 0.55, fractal(xz / 21.0) + 0.25 * fractal(xz / 5.0));
 		float room = smoothstep(0.25, 0.75, light) * smoothstep(2.4, 3.6, y) * smoothstep(0.78, 0.86, n.y) * smoothstep(-2.0, 2.0, temperature) * smoothstep(14.0, 11.5, ground.a * 20.0);
-		float cover = room * mix(0.25, 1.0, meadow) * mix(0.45, 1.0, smoothstep(0.05, 0.4, moist));
+		float cover = room * mix(0.7, 1.0, meadow) * mix(0.6, 1.0, smoothstep(0.05, 0.4, moist));
 		float grown = step(hash12(own + 33.1), cover) * smoothstep(reach.y, reach.y * 0.8, away) * (reach.x > 0.0 ? smoothstep(reach.x * 0.8, reach.x, away) : 1.0);
 		float tall = mix(0.16, 0.55, smoothstep(0.08, 0.6, moist)) * mix(0.45, 1.0, meadow) * (0.6 + 0.8 * dice.x) * mix(0.3, 1.0, smoothstep(1.0, 8.0, temperature));
 		up_blade = UV.y;
+		open_sky = 0.12 + 0.88 * light * light;
 		float turn = dice.y * 6.2832;
 		mat2 r = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
 		vec3 p = VERTEX;
@@ -47,7 +49,7 @@ void vertex() {
 		p.y -= dot(blow, blow) * 0.5 / max(tall, 0.1);
 		world = vec3(xz.x, y - 0.02, xz.y) + p * grown;
 		float dry = smoothstep(0.42, 0.14, moist) + (hash12(own + 7.7) - 0.5) * 0.35;
-		tint = mix(vec3(0.075, 0.155, 0.028), vec3(0.42, 0.33, 0.13), clamp(dry, 0.0, 1.0));
+		tint = mix(vec3(0.095, 0.165, 0.032), vec3(0.42, 0.33, 0.13), clamp(dry, 0.0, 1.0));
 		tint = mix(tint, vec3(0.20, 0.17, 0.06), smoothstep(6.0, 1.0, temperature) * 0.6) * (0.8 + 0.4 * dice.y);
 		sunny = cloud_light(vec3(xz.x, y, xz.y));
 		POSITION = grown <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
@@ -58,9 +60,12 @@ void vertex() {
 }
 
 void fragment() {
-	NORMAL = FRONT_FACING ? NORMAL : normalize(NORMAL);
-	ALBEDO = tint * mix(0.35, 1.25, up_blade) * (1.0 - 0.15 * wetness);
-	AO = mix(0.3, 1.0, up_blade);
+	// Godot turns the normals of back faces: both sides keep the light of the ground.
+	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	// The tips are paler, the foot is in the shade of the other blades.
+	ALBEDO = mix(tint * mix(0.55, 1.2, up_blade), vec3(0.34, 0.31, 0.13), smoothstep(0.7, 1.0, up_blade) * 0.35 * smoothstep(0.4, 0.8, open_sky)) * (1.0 - 0.15 * wetness);
+	ALBEDO *= under_leaves(open_sky);
+	AO = mix(0.5, 1.0, up_blade) * open_sky;
 	ROUGHNESS = 0.65;
 	SPECULAR = 0.0;
 }

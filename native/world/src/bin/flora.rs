@@ -9,9 +9,10 @@ use arbrume_forest::Terrain;
 use arbrume_forest::{LibrarySettings, VariantSpec, build_library};
 use arbrume_lod::ImpostorOptions;
 use embrume_world::flora::Packer;
+use embrume_world::floor::{self, THINGS};
 use embrume_world::grid::{SIZE, draw};
 use embrume_world::pack::{TILE, TILES, read_trees};
-use embrume_world::species::{PLANTS, SPECIES, UNDERGROWTH, ecosystem};
+use embrume_world::species::{PLANTS, SPECIES, UNDERGROWTH, ecosystem, write_species};
 
 const USAGE: &str = "usage: flora WORLD_DIR OUT_DIR";
 
@@ -22,16 +23,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let trees = sample(&world.join("trees.bin"))?;
     eprintln!("{} trees read {:.1?}", trees.len(), start.elapsed());
     let mut packer = Packer::new(&out)?;
+    let kinds = out.join("species");
+    std::fs::create_dir_all(&kinds)?;
     // One species at a time: a library holds every mesh of its variants in memory.
     for (s, plant) in PLANTS.iter().enumerate() {
         let of: Vec<TreeInfo> = trees.iter().filter(|t| t.s == s).map(|t| TreeInfo { s: 0, ..*t }).collect();
         if of.is_empty() {
             continue;
         }
-        let data = ecosystem(&[s])?;
+        let mut data = ecosystem(&[s])?;
+        data.plants[0].model = write_species(plant, &kinds)?;
         let half = SIZE * 0.5;
         let flat = Terrain::from_grid([-half, -half], [SIZE, SIZE], 2, 2, vec![0.0; 4])?;
-        let grown = grouped_forest(&of, &data, &flat, Path::new(SPECIES), &settings(s as u64))?;
+        let grown = grouped_forest(&of, &data, &flat, &kinds, &settings(s as u64))?;
         for group in &grown.forest.library {
             packer.add(s, plant.key, group)?;
         }
@@ -48,12 +52,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             seed: 40 + k as u64,
         };
         let mut library = settings(0).library;
-        library.quality = 0.35;
+        library.quality = plant.quality;
         for group in build_library(&[spec], &library)? {
             packer.add(PLANTS.len() + k, plant.key, &group)?;
         }
         eprintln!("{:16} {:.1?}", plant.key, start.elapsed());
     }
+    let species = |key: &str| {
+        let plant = PLANTS.iter().find(|p| p.key == key).ok_or(format!("no tree {key}"))?;
+        Ok(arbrume_species(plant.model, Path::new(SPECIES))?)
+    };
+    for thing in floor::make(&species)? {
+        let kind = THINGS.iter().position(|k| *k == thing.key).ok_or("a thing without a kind")?;
+        packer.thing(PLANTS.len() + UNDERGROWTH.len() + kind, &thing)?;
+    }
+    eprintln!("{:16} {:.1?}", "things", start.elapsed());
     let flora = packer.finish(&out)?;
     let triangles: Vec<usize> = flora.models.iter().map(|m| m.levels.iter().map(|l| l.triangles).max().unwrap_or(0)).collect();
     eprintln!("{} models, {} textures, {} triangles at the first level on average", flora.models.len(), flora.textures.len(), triangles.iter().sum::<usize>() / triangles.len().max(1));

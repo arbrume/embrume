@@ -8,6 +8,7 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, QuadMesh, ShaderMaterial};
 use godot::prelude::*;
+use embrume_world::floor::THINGS;
 use embrume_world::grid::SIZE;
 use embrume_world::pack::{TILE, TILES};
 
@@ -221,6 +222,44 @@ impl EmbrumeForest {
         let level = m.flora.models[model].levels.iter().find(|l| !l.caster)?;
         let part = level.parts.iter().position(|p| !p.leaf)?;
         m.meshes[model].first()?.surface_get_material(part as i32)?.try_cast().ok()
+    }
+
+    /// Where a walker at `at` stands: stopped by rocks, stumps and fallen trunks, or on them.
+    #[func]
+    fn stand(&self, at: Vector3) -> Vector3 {
+        self.placer.as_ref().map_or(at, |p| p.scenery.stand(at))
+    }
+
+    /// Whether a place is within `margin` meters of a rock, a stump or a fallen trunk.
+    #[func]
+    fn holds(&self, at: Vector3, margin: f32) -> bool {
+        self.placer.as_ref().is_some_and(|p| p.scenery.holds(at, margin))
+    }
+
+    /// The rocks, stumps and fallen trunks around a place: kind, model, place, size.
+    #[func]
+    fn things(&self, at: Vector3, reach: f32) -> Array<VarDictionary> {
+        let mut out = Array::new();
+        let Some(p) = &self.placer else { return out };
+        for l in p.scenery.near(at.x, at.z, reach).iter().flat_map(|plot| plot.iter()).filter(|l| l.at.distance_to(at) < reach) {
+            let mut d = VarDictionary::new();
+            d.set("what", THINGS[l.kind]);
+            d.set("model", l.which as i32);
+            d.set("place", l.at);
+            d.set("size", l.form.half * l.scale * 2.0);
+            d.set("height", l.form.height * l.scale);
+            d.set("along", l.along);
+            out.push(&d);
+        }
+        out
+    }
+
+    /// The finest mesh of a thing, by its key.
+    #[func]
+    fn thing(&self, key: GString) -> Option<Gd<ArrayMesh>> {
+        let m = self.models.as_ref()?;
+        let model = m.flora.models.iter().position(|f| key == f.key.as_str())?;
+        m.meshes[model].first().cloned()
     }
 
     #[func]

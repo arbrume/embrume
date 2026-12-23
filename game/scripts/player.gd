@@ -198,7 +198,7 @@ func _room(from: Vector3, to: Vector3) -> float:
 	var free := crafting.under_roof(from, to)
 	for k in range(1, 13):
 		var at := from.lerp(to, k / 12.0)
-		if at.y < landscape.world.height(at.x, at.z) + 0.2 or woods.in_trunk(at, 0.2):
+		if at.y < landscape.world.height(at.x, at.z) + 0.2 or woods.in_trunk(at, 0.2) or landscape.forest.holds(at, 0.15):
 			free = (k - 1) / 12.0
 			break
 	var a := Vector2(from.x, from.z)
@@ -287,7 +287,11 @@ func _walk(delta: float) -> void:
 		soaked = maxf(soaked, wade * 0.6)
 	var blow := 0.0
 	position += velocity * delta
-	ground = landscape.world.height(position.x, position.z)
+	# Low rocks and trunks are stepped on, the others stop the walker.
+	var rest: Vector3 = landscape.forest.stand(position)
+	position.x = rest.x
+	position.z = rest.z
+	ground = rest.y
 	if not swimming:
 		if position.y <= ground or (not _airborne and position.y < ground + 0.45):
 			if velocity.y < -9.0:

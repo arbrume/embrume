@@ -50,6 +50,8 @@ cargo test --release --manifest-path native/Cargo.toml
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.gd  # plays by itself, two minutes; --parts=build,sail,save plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/mouse.gd  # the captured mouse, some seconds
 godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/sounds.gd  # steps on every ground, one minute; --record=FOLDER keeps what is heard
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/floor.gd  # rocks, stumps, fallen trunks, mushrooms; --pictures=FOLDER shows each
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/plants.gd --pictures=FOLDER  # the small plants up close
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker and cost of the clouds
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu

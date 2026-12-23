@@ -4,8 +4,8 @@ extends Node3D
 
 
 func _ready() -> void:
-	_field(170, 0.24, Vector2(0.0, 20.0), 6)
-	_field(210, 0.55, Vector2(20.0, 57.0), 7)
+	_field(170, 0.24, Vector2(0.0, 20.0), 16)
+	_field(210, 0.55, Vector2(20.0, 57.0), 11)
 
 
 func _field(side: int, spacing: float, reach: Vector2, blades: int) -> void:
@@ -42,10 +42,10 @@ func _tuft(blades: int, spread: float) -> ArrayMesh:
 	for b in blades:
 		var turn := random.randf() * TAU
 		var lean := Vector3(cos(turn), 0, sin(turn))
-		var across := Vector3(-lean.z, 0, lean.x) * 0.006 * (1.0 + spread * 2.4)
-		var foot := Vector3(random.randf() - 0.5, 0, random.randf() - 0.5) * spread * 1.3
+		var across := Vector3(-lean.z, 0, lean.x) * random.randf_range(0.003, 0.0055) * (1.0 + spread * 2.4)
+		var foot := Vector3(random.randf() - 0.5, 0, random.randf() - 0.5) * spread * 2.0
 		var tall := random.randf_range(0.55, 1.0)
-		var bend := random.randf_range(0.1, 0.45)
+		var bend := random.randf_range(0.1, 0.8)
 		var rows := []
 		for t: float in [0.0, 0.4, 0.75, 1.0]:
 			var at := foot + Vector3.UP * t * tall * (1.0 - 0.25 * bend * t) + lean * bend * t * t * 0.6

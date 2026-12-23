@@ -31,6 +31,11 @@ Keys are named by their place on a US keyboard, and work at the same place on an
 beside the saved one, in the `user://` folder of Godot, as `save-….json.before`, until the next
 restart; take `.before` off its name to play it again.
 
+The ground tells of the place too: daisies and buttercups in the light, bluebells and ferns in the
+shade, heather and cotton grass in the cold, lavender where it is dry, reeds in the wet. Low rocks and
+fallen trunks can be walked over, the higher ones stop you. Yellow tufts on some silver firs are
+witches' brooms, the work of a rust fungus.
+
 What you hear tells of the place: steps sound of the ground they fall on, streams and surf get louder
 as you come closer, crowns rustle in the wind. Birds sing where the climate suits them, most around
 dawn, crickets on warm nights and cicadas in the heat.
@@ -40,7 +45,8 @@ dawn, crickets on warm nights and cicadas in the heat.
 - **Warmth** follows the air, the height, the wind and wet clothes. Fire dries and warms;
   a shelter stops wind and rain. Swimming in cold water is quick to kill.
 - **Food** runs out in half an hour of play. Mussels at the water's edge, berries in clearings,
-  mushrooms under trees, coconuts on warm beaches.
+  mushrooms under trees, coconuts on warm beaches. Only the single brown mushrooms can be
+  picked: the groups that grow in the woods are there to be looked at.
 - **Stamina** goes in running, swimming, chopping and paddling: a rested swimmer has 130 m in them.
 - Dying empties the bag and brings you back to the last shelter built, or the first beach.
 
