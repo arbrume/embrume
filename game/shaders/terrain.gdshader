@@ -60,6 +60,17 @@ Surface over(Surface low, Surface high, float share) {
 			mix(low.rough, high.rough, w), mix(low.ao, high.ao, w));
 }
 
+// The photographed ground covers are brighter and warmer than most of the soils they stand for.
+Surface soil(int layer, vec2 at, float away) {
+	Surface s = read_layer(layer, at, away);
+	if (layer == DRY_GRASS) {
+		s.color *= 0.72;
+	} else if (layer == LEAVES) {
+		s.color = mix(vec3(dot(s.color, vec3(0.2126, 0.7152, 0.0722))), s.color, 0.62) * 0.8;
+	}
+	return s;
+}
+
 void fragment() {
 	if (covered_by_finer(world.xz)) {
 		discard;
@@ -78,9 +89,9 @@ void fragment() {
 	int open_ground = temperature < 3.5 ? MOSS : moist < 0.16 ? (temperature > 21.0 ? RED_EARTH : DRY_GRASS) : moist < 0.36 ? DRY_GRASS : GRASS;
 	int litter = temperature < 8.5 ? NEEDLES : temperature > 21.5 && moist > 0.5 ? DARK_LITTER : LEAVES;
 	int second = temperature < 8.5 ? MOSS : moist > 0.55 ? GRASS : moist < 0.3 ? RED_EARTH : MUD;
-	Surface s = read_layer(open_ground, world.xz, away);
+	Surface s = soil(open_ground, world.xz, away);
 	s = over(s, read_layer(second, world.xz, away), smoothstep(0.42, 0.75, patchy) * 0.8);
-	s = over(s, read_layer(litter, world.xz, away), clamp(shade * 1.15 + (fine - 0.5) * 0.5, 0.0, 1.0));
+	s = over(s, soil(litter, world.xz, away), clamp(shade * 1.15 + (fine - 0.5) * 0.5, 0.0, 1.0));
 	// The grass texture was photographed in late summer: green it where water allows.
 	float green = smoothstep(0.25, 0.6, moist) * (1.0 - 0.7 * shade) * smoothstep(1.0, 6.0, temperature);
 	s.color = mix(s.color, s.color * vec3(0.52, 0.80, 0.42), green * 0.85);

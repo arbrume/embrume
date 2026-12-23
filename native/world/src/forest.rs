@@ -1,5 +1,7 @@
 //! The forests: Arbrume's ecosystem simulation over the archipelago, window by window.
 
+use std::collections::HashMap;
+
 use arbrume_ecosystem::gpu::{GpuBackend, GpuOptions};
 use arbrume_ecosystem::resource_map::ScalarField2;
 use arbrume_ecosystem::saplings::{Sapling, SaplingSettings, instantiate_saplings};
@@ -234,7 +236,37 @@ pub fn grow(
     }
     out.trees.extend(strand(heights, climate));
     out.trees.extend(banks(heights, climate, water));
+    out.trees = spaced(out.trees);
     Ok(out)
+}
+
+/// Share of the sum of their crown radii that two tall trees keep between their trunks.
+const APART: f64 = 0.38;
+/// Widest crown radius that [`spaced`] looks for, in meters.
+const REACH: f64 = 12.0;
+
+/// Drops the trees that stand under the crown of one about as tall: the simulation lets
+/// two old trees grow in neighbouring cells of 2 m. The understorey stays.
+fn spaced(mut trees: Vec<TreeInfo>) -> Vec<TreeInfo> {
+    let radius = |t: &TreeInfo| (f64::from(PLANTS[t.s].crown) * t.h).min(REACH);
+    let bin = |t: &TreeInfo| ((t.x / REACH) as i32, (t.y / REACH) as i32);
+    trees.sort_by(|a, b| b.h.total_cmp(&a.h).then(a.x.total_cmp(&b.x)).then(a.y.total_cmp(&b.y)));
+    let mut tall: HashMap<(i32, i32), Vec<TreeInfo>> = HashMap::new();
+    trees.retain(|t| {
+        if t.h < 6.0 {
+            return true;
+        }
+        let (i, j) = bin(t);
+        let near = (-1..=1).flat_map(|b| (-1..=1).map(move |a| (i + a, j + b)));
+        let crowded = near.filter_map(|k| tall.get(&k)).flatten().any(|o| {
+            o.h < 1.8 * t.h && (o.x - t.x).hypot(o.y - t.y) < APART * (radius(o) + radius(t))
+        });
+        if !crowded {
+            tall.entry((i, j)).or_default().push(*t);
+        }
+        !crowded
+    });
+    trees
 }
 
 fn index(key: &str) -> Option<usize> {
@@ -354,4 +386,19 @@ fn channels(water: &Water) -> Grid {
     }
     debug_assert!(to_world(0, cell) < 0.0);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_trees_keep_their_distance_and_the_understorey_stays() {
+        let oak = index("oak").expect("the oak is a species of the game");
+        let at = |x: f32, h: f64| TreeInfo { h, ..planted(oak, x, 0.0, 0.5) };
+        let kept = spaced(vec![at(0.0, 24.0), at(3.0, 26.0), at(20.0, 25.0), at(3.5, 9.0), at(4.0, 3.0)]);
+        let mut left: Vec<f64> = kept.iter().map(|t| t.h).collect();
+        left.sort_by(f64::total_cmp);
+        assert_eq!(left, [3.0, 9.0, 25.0, 26.0]);
+    }
 }

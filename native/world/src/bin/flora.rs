@@ -11,7 +11,7 @@ use arbrume_lod::ImpostorOptions;
 use rive_world::flora::Packer;
 use rive_world::grid::{SIZE, draw};
 use rive_world::pack::{TILE, TILES, read_trees};
-use rive_world::species::{PLANTS, UNDERGROWTH, ecosystem};
+use rive_world::species::{PLANTS, SPECIES, UNDERGROWTH, ecosystem};
 
 const USAGE: &str = "usage: flora WORLD_DIR OUT_DIR";
 
@@ -31,7 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let data = ecosystem(&[s])?;
         let half = SIZE * 0.5;
         let flat = Terrain::from_grid([-half, -half], [SIZE, SIZE], 2, 2, vec![0.0; 4])?;
-        let grown = grouped_forest(&of, &data, &flat, Path::new("."), &settings(s as u64))?;
+        let grown = grouped_forest(&of, &data, &flat, Path::new(SPECIES), &settings(s as u64))?;
         for group in &grown.forest.library {
             packer.add(s, plant.key, group)?;
         }
@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (k, plant) in UNDERGROWTH.iter().enumerate() {
         let spec = VariantSpec {
             name: plant.key.to_owned(),
-            species: arbrume_species(plant.model, Path::new("."))?,
+            species: arbrume_species(plant.model, Path::new(SPECIES))?,
             age: plant.age,
             count: 2,
             seed: 40 + k as u64,

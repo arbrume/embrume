@@ -17,7 +17,7 @@ const VIEWS := {
 	"wetland": ["clearing 11", 1.7, -2, 9.0, "fair"],
 	"stream": ["stream", 2.2, -10, 11.0, "fair"],
 	"beach": ["beach", 1.7, 1, 9.0, "fair"],
-	"summit": ["summit", 14.0, -10, 17.0, "fair"],
+	"summit": ["summit", 40.0, -10, 17.0, "fair"],
 	"islands": ["sea", 450.0, -14, 9.5, "fair"],
 	"open_sea": ["sea", 3.0, 2, 11.0, "fair"],
 	"sunset": ["sea", 4.0, 4, 19.4, "fair"],
@@ -111,8 +111,8 @@ func _worth(parts: PackedStringArray, x: float, z: float) -> float:
 	for a in 8:
 		worth += 0.3 * float(_world.biome(x + cos(a * TAU / 8) * 60.0, z + sin(a * TAU / 8) * 60.0) == int(parts[1]))
 	# Room for the eye between the branches.
-	for t in _world.trees_near(x, z, 3.5):
-		worth -= 0.8
+	for t in _world.trees_near(x, z, 14.0 if parts[0] == "clearing" else 3.5):
+		worth -= 0.3 if parts[0] == "clearing" else 0.8
 	return worth
 
 
@@ -147,7 +147,7 @@ func _wait_for(kind: String, x: float, z: float, hour: float) -> float:
 		var w: Dictionary = _main.sky.weather.at(x, z, day * 24.0 + hour)
 		var worth: float = {
 			fair = -absf(w.cover - 0.4) - 5.0 * w.rain - 3.0 * w.fog,
-			gale = minf(w.wind.length(), 22.0) + 3.0 * minf(w.rain, 3.0), rain = w.rain, fog = w.fog,
+			gale = minf(w.wind.length(), 22.0) + 3.0 * minf(w.rain, 3.0), rain = w.rain, fog = w.fog - 2.0 * w.rain,
 		}[kind]
 		if worth > score:
 			score = worth

@@ -32,7 +32,7 @@ void vertex() {
 		float room = smoothstep(0.25, 0.75, light) * smoothstep(2.4, 3.6, y) * smoothstep(0.78, 0.86, n.y) * smoothstep(-2.0, 2.0, temperature) * smoothstep(14.0, 11.5, ground.a * 20.0);
 		float cover = room * mix(0.25, 1.0, meadow) * mix(0.45, 1.0, smoothstep(0.05, 0.4, moist));
 		float grown = step(hash12(own + 33.1), cover) * smoothstep(reach.y, reach.y * 0.8, away) * (reach.x > 0.0 ? smoothstep(reach.x * 0.8, reach.x, away) : 1.0);
-		float tall = mix(0.16, 0.55, smoothstep(0.08, 0.6, moist)) * mix(0.45, 1.0, meadow) * (0.6 + 0.8 * dice.x) * smoothstep(-2.0, 7.0, temperature + 2.0);
+		float tall = mix(0.16, 0.55, smoothstep(0.08, 0.6, moist)) * mix(0.45, 1.0, meadow) * (0.6 + 0.8 * dice.x) * mix(0.3, 1.0, smoothstep(1.0, 8.0, temperature));
 		up_blade = UV.y;
 		float turn = dice.y * 6.2832;
 		mat2 r = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));

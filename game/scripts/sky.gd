@@ -149,12 +149,14 @@ func _air(eye: Vector3) -> void:
 	if under_water:
 		environment.fog_density = 0.055
 		environment.fog_aerial_perspective = 0.0
+		environment.fog_sky_affect = 0.0
 		environment.fog_light_color = Color(0.03, 0.17, 0.20)
 		environment.fog_light_energy = 0.8 * day_light() + 0.01
 		return
 	var lit := day_light()
 	environment.fog_aerial_perspective = 0.85
 	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.00018 * here.rain
+	environment.fog_sky_affect = smoothstep(0.2, 0.8, here.fog)
 	environment.fog_light_color = Color(0.62, 0.72, 0.84).lerp(Color(0.70, 0.74, 0.78), gloom)
 	environment.fog_light_energy = 0.9 * lit * (1.0 - 0.6 * gloom) + 0.006
 	environment.fog_sun_scatter = 0.12

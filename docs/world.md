@@ -25,12 +25,14 @@ they were a little over twice as great, so that summits reach the tree line and 
 
 Arbrume's ecosystem simulation runs for 250 years over windows of the map, on cells of 2 m.
 Trees sprout, shade each other, thin and die by their light, moisture and temperature ranges.
-Three things are added to it: willows and poplars on stream banks and coconut palms on warm
-strands, which grow in belts narrower than its cells can favour; and in dry open woods, whose
-trees stand too close in the simulation, some are left out.
+Two things are added to it, in belts narrower than its cells can favour: willows and poplars on
+stream banks, and coconut palms on warm strands. Three are taken away: part of the trees of dry
+open woods, all of them where the warmest month stays cold (gone at 8 °C, whole at 11 °C), and
+the ones standing under the crown of a tree about as tall.
 
 `flora` then grows each species with Arbrume at three ages, two plants each, and makes their
-levels of detail. The small plants of the ground and of the sea floor are grown the same way,
+levels of detail. Each uses a preset of Arbrume, except the Norway spruce, whose species file is in
+`native/world/species`. The small plants of the ground and of the sea floor are grown the same way,
 but the game scatters them around you.
 
 ## Weather and sky (`weather.rs`, `sky.gdshader`)
@@ -53,4 +55,4 @@ A boat is cut into columns, each pushed up by the water it displaces (`game/scri
 
 A worker thread sorts the trees around the camera into one multimesh per model and level: three
 meshes, then an impostor out to 3 200 m. Beyond, the terrain takes the colour and the height of
-the canopy. Shadows come from the lightest mesh.
+the canopy. Close trees cast their own shadow, the others that of a lighter mesh.

@@ -143,7 +143,8 @@ void fragment() {
 	float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(view, below ? -n : n), 0.0, 1.0), 5.0);
 	vec3 through = (bottom * passed + body * (1.0 - passed)) * (1.0 - f);
 	if (below) {
-		through = bottom * exp(-absorbed * away * 0.3);
+		vec3 crossed = exp(-absorbed * away * 0.3);
+		through = bottom * crossed + scattered * day * 6.0 * (1.0 - crossed);
 	}
 	ALBEDO = vec3(0.82, 0.86, 0.88) * foam;
 	EMISSION = through * (1.0 - foam);
