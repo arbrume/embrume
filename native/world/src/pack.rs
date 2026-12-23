@@ -20,6 +20,8 @@ pub const TILE: f32 = 256.0;
 pub const TILES: usize = 64;
 /// Samples per side of the maps other than the heights.
 pub const MAPS: usize = 2048;
+/// Wetness stored as 255, which marks the beds of the streams.
+pub const STREAM_BED: f32 = 20.0;
 /// Range of the temperatures stored in one byte, in degrees Celsius.
 pub const TEMPERATURE: [f32; 2] = [-15.0, 30.0];
 
@@ -111,8 +113,14 @@ fn canopy(trees: &[TreeInfo]) -> Vec<[u8; 4]> {
         .collect()
 }
 
-/// Biome of a place.
-pub fn biome_at(climate: &Climate, x: f32, z: f32, y: f32, wetness: f32) -> Biome {
+/// Rise over run of the ground, over 16 m.
+pub fn slope(h: &Grid, x: f32, z: f32) -> f32 {
+    let run = |dx: f32, dz: f32| h.sample(x + dx, z + dz) - h.sample(x - dx, z - dz);
+    run(8.0, 0.0).hypot(run(0.0, 8.0)) / 16.0
+}
+
+/// Biome of a place; flat land that gathers water is a marsh.
+pub fn biome_at(climate: &Climate, x: f32, z: f32, y: f32, wetness: f32, slope: f32) -> Biome {
     if y <= 0.0 {
         return Biome::Sea;
     }
@@ -121,7 +129,7 @@ pub fn biome_at(climate: &Climate, x: f32, z: f32, y: f32, wetness: f32) -> Biom
     match zonal {
         Biome::Snow | Biome::Tundra => zonal,
         _ if y < 2.2 => Biome::Beach,
-        _ if wetness > 11.5 => Biome::Wetland,
+        _ if wetness > 8.3 && slope < 0.07 && y < 90.0 => Biome::Wetland,
         _ => zonal,
     }
 }
@@ -136,9 +144,23 @@ pub struct World<'a> {
 }
 
 impl World<'_> {
+    /// The cells of the maps that a stream crosses.
+    fn streams(&self) -> Vec<bool> {
+        let mut out = vec![false; MAPS * MAPS];
+        let cell = |v: f32| (((v / SIZE + 0.5) * MAPS as f32).max(0.0) as usize).min(MAPS - 1);
+        for pair in self.water.streams.iter().flat_map(|s| s.points.windows(2)) {
+            for s in 0..=8 {
+                let at = |c: usize| pair[0][c] + (pair[1][c] - pair[0][c]) * s as f32 / 8.0;
+                out[cell(at(2)) * MAPS + cell(at(0))] = true;
+            }
+        }
+        out
+    }
+
     /// Temperature, moisture, light under the trees and wetness, one byte each.
     fn ground(&self) -> (Vec<[u8; 4]>, Vec<u8>) {
         let cell = SIZE / MAPS as f32;
+        let streams = self.streams();
         (0..MAPS * MAPS)
             .into_par_iter()
             .map(|k| {
@@ -153,9 +175,9 @@ impl World<'_> {
                     unit((t - TEMPERATURE[0]) / (TEMPERATURE[1] - TEMPERATURE[0])),
                     unit(moisture(t, rain, wetness)),
                     unit(self.forests.light[k]),
-                    unit(wetness / 20.0),
+                    if streams[k] { 255 } else { unit(wetness / STREAM_BED) },
                 ];
-                (ground, biome_at(self.climate, x, z, y, wetness) as u8)
+                (ground, biome_at(self.climate, x, z, y, wetness, slope(self.heights, x, z)) as u8)
             })
             .unzip()
     }

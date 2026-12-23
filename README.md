@@ -8,7 +8,7 @@ The world is made by simulation rather than painted:
 
 - **Land.** Islands of 16 × 16 km with mountains, shaped by uplift and river erosion.
 - **Climate.** Temperature from latitude and height, rain from the prevailing winds and the
-  relief. The map squeezes 70° N to 14° N into its 16 km.
+  relief. The map squeezes 74° N to 11° N into its 16 km.
 - **Forests.** Arbrume's ecosystem model grows 28 real species for 250 years; they compete for
   light, water and warmth. A world holds about five million trees, each with its own place,
   height and species, and each can be felled.

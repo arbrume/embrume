@@ -107,6 +107,9 @@ func _content(cell: Vector2i) -> Dictionary:
 	if y < -1.1:
 		return {}
 	var ground := landscape.world.ground(x, z)
+	# Nothing lies in the beds of the streams.
+	if ground.w > 15.0:
+		return {}
 	var luck := _dice(cell, 3)
 	var kind := ""
 	if y < 0.35:

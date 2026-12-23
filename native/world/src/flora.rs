@@ -309,6 +309,8 @@ const MESHES: usize = 3;
 /// Share of the triangles of the grown plant under which a tree loses its look: the few
 /// leaves left are drawn huge to keep the crown full.
 const COARSEST: f32 = 0.035;
+/// Triangles that are enough for any tree from afar.
+const AMPLE: f32 = 9000.0;
 /// Fewest triangles of a tree.
 const FEWEST: usize = 700;
 /// Fewest triangles of the mesh that casts the shadow of a tree.
@@ -330,7 +332,7 @@ fn in_shape(level: &LodMesh, finest: Option<[f32; 2]>) -> bool {
 /// The levels the game draws: the first meshes under [`FINEST`], then the impostor.
 fn kept(levels: &[LodMesh], height: f32) -> impl Iterator<Item = &LodMesh> {
     let full = levels.first().map_or(0, |l| l.triangles) as f32;
-    let fair = move |l: &&LodMesh| height < 1.6 || (l.triangles >= FEWEST && l.triangles as f32 >= COARSEST * full);
+    let fair = move |l: &&LodMesh| height < 1.6 || (l.triangles >= FEWEST && l.triangles as f32 >= (COARSEST * full).min(AMPLE));
     let meshes = levels.iter().filter(|l| l.impostor.is_none());
     let light = meshes.filter(|l| l.triangles <= FINEST).enumerate().filter(move |(k, l)| *k == 0 || fair(l));
     let finest = levels.first().map(extent);

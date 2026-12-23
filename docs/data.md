@@ -17,7 +17,7 @@ the map, a square of 16 384 m, and the sea lies at height 0. Rows run from north
 |---|---|
 | `world.json` | seed, sizes, number of trees, species, streams; written last |
 | `heights.bin` | 4096 × 4096 `f32`, meters |
-| `ground.bin` | 2048 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20) |
+| `ground.bin` | 2048 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20; 255 marks the bed of a stream) |
 | `biome.bin` | 2048 × 2048 bytes, the order of `Biome` in `climate.rs` |
 | `canopy.bin` | 2048 × 2048 × 4 bytes: height of the canopy in 0.25 m, cover, most common species + 1, unused |
 | `trees.bin` | see below |

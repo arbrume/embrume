@@ -1,8 +1,7 @@
 ## Starts the game: loads the world, then runs the sky, the landscape and the player.
 ##
 ## Options after `--`: `--world=FOLDER`, `--data=FOLDER`, `--new` to ignore the saved game,
-## `--script=res://FILE.gd` to run a scripted check, and for pictures
-## `--shot=x,z,height,yaw,pitch,hour,FILE` (repeated; yaw 0 looks north, 90 east).
+## `--script=res://FILE.gd` to run a script of `checks/`, which gets this node.
 extends Node3D
 
 var data := "C:/rivebrume/data"
@@ -21,7 +20,6 @@ var rain := Rain.new()
 var time := 0.0
 var playing := false
 var ready_to_run := false
-var _shots: Array[PackedStringArray] = []
 var _fresh := false
 var _check := ""
 
@@ -34,7 +32,6 @@ func _ready() -> void:
 			"--data": data = parts[1]
 			"--new": _fresh = true
 			"--script": _check = parts[1]
-			"--shot": _shots.append(parts[1].split(","))
 	_bind_keys()
 	if not world.open(folder):
 		get_tree().quit(1)
@@ -51,19 +48,17 @@ func _ready() -> void:
 	# The eye gets used to the shade of the woods and to the glare of the sea.
 	var eye := CameraAttributesPractical.new()
 	eye.auto_exposure_enabled = true
-	eye.auto_exposure_scale = 0.27
-	eye.auto_exposure_speed = 1.2
-	eye.auto_exposure_min_sensitivity = 22.0
-	eye.auto_exposure_max_sensitivity = 110.0
+	eye.auto_exposure_scale = 0.19
+	eye.auto_exposure_speed = 8.0
+	get_tree().create_timer(3.0).timeout.connect(eye.set.bind("auto_exposure_speed", 1.2))
+	eye.auto_exposure_min_sensitivity = 10.0
+	eye.auto_exposure_max_sensitivity = 155.0
 	camera.attributes = eye
 	add_child(camera)
 	camera.make_current()
 	add_child(rain)
 	ready_to_run = true
-	if not _shots.is_empty():
-		_take_pictures()
-	else:
-		_start_game()
+	_start_game()
 
 
 func _bind_keys() -> void:
@@ -213,18 +208,6 @@ func _process(delta: float) -> void:
 	if playing:
 		hud.advance(delta)
 	landscape.listen(eye, sky)
-
-
-func _take_pictures() -> void:
-	sky.speed = 0.0
-	for s in _shots:
-		var x := float(s[0])
-		var z := float(s[1])
-		camera.global_position = Vector3(x, maxf(world.height(x, z), 0.0) + float(s[2]), z)
-		camera.rotation_degrees = Vector3(float(s[4]), -float(s[3]), 0)
-		sky.hours = float(s[5])
-		await picture(s[6])
-	get_tree().quit()
 
 
 ## Waits until everything in sight is loaded, then writes the picture.

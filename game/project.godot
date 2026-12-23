@@ -34,7 +34,15 @@ clock={
 "type": "float",
 "value": 0.0
 }
+frame={
+"type": "float",
+"value": 0.0
+}
 weather_map={
+"type": "sampler2D",
+"value": ""
+}
+noise_map={
 "type": "sampler2D",
 "value": ""
 }

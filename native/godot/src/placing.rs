@@ -15,7 +15,7 @@ use crate::world::Land;
 /// Floats per instance: three rows of the transform, then the custom data.
 pub const FLOATS: usize = 16;
 /// Distances at which the mesh levels end, in meters. The shaders fade over the last tenth.
-pub const LEVELS: [f32; 3] = [12.0, 32.0, 75.0];
+pub const LEVELS: [f32; 3] = [9.5, 27.0, 75.0];
 /// The same for the small plants.
 const SMALL_LEVELS: [f32; 3] = [5.0, 16.0, 60.0];
 /// Side of the cells that hold one small plant at most.
@@ -157,8 +157,10 @@ impl Placer {
     /// Files an instance under every level that shows at this distance: two where they fade.
     fn put(&self, lists: &mut Lists, model: usize, row: &[f32; FLOATS], away: f32, ends: &[f32; 3]) {
         let (first, meshes, own) = self.slots[model];
-        // The lightest mesh casts the shadow of the nearer, finer ones; a caster that of all.
-        if own || meshes > 1 && away <= ends[meshes.min(3) - 2] * 0.95 {
+        // The light caster takes over from the finest mesh, up to a last one that casts too.
+        let until = if own { ends[2] } else { ends[meshes.clamp(2, 3) - 2] * 0.95 };
+        let from = if meshes > 1 { ends[0] * 0.95 } else { ends[2] };
+        if away > from && away <= until {
             lists[first + meshes].extend_from_slice(row);
         }
         for k in 0..meshes.min(3) {
@@ -208,8 +210,11 @@ impl Placer {
     /// The small plant of a cell, if any, and its height.
     fn small(&self, x: f32, z: f32, y: f32, cell: [i32; 2]) -> Option<(usize, f32)> {
         let at = Land::cell(x, z);
-        let [t, m, light, _] = self.land.ground[at].map(|v| f32::from(v) / 255.0);
+        let [t, m, light, wet] = self.land.ground[at].map(|v| f32::from(v) / 255.0);
         let temperature = -15.0 + 45.0 * t;
+        if wet > 0.99 {
+            return None;
+        }
         let dice = draw(cell[0], cell[1], 907);
         let size = 0.7 + 0.6 * draw(cell[0], cell[1], 908);
         // Plants stand in patches some meters wide.
@@ -255,6 +260,9 @@ fn land_plant(biome: u8, y: f32, [moisture, light]: [f32; 2], dice: f32, patch: 
     let open = light > 0.5;
     if is(Biome::Tundra) || is(Biome::Snow) {
         return Some(if dice < 0.5 { ("heath", 0.35 * patch, 0.25) } else { ("clump_grass", 0.25 * patch, 0.3) });
+    }
+    if is(Biome::Wetland) {
+        return Some(if dice < 0.75 { ("clump_grass", 0.8 * patch, 1.25) } else { ("perennial", 0.6 * patch, 0.9) });
     }
     if is(Biome::Steppe) || is(Biome::Savanna) {
         return Some(if dice < 0.8 { ("clump_grass", 0.45 * patch, 0.75) } else { ("heath", 0.15 * patch, 0.5) });

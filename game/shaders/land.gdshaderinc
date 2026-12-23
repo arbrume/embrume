@@ -5,11 +5,13 @@
 global uniform sampler2D height_map : filter_linear, repeat_disable;
 global uniform sampler2D ground_map : filter_linear, repeat_disable;
 global uniform sampler2D weather_map : filter_linear, repeat_disable;
+global uniform sampler2D noise_map : filter_linear, repeat_enable;
 global uniform float weather_span;
 global uniform vec2 cloud_drift;
 global uniform vec4 wind;
 global uniform vec4 sun;
 global uniform float clock;
+global uniform float frame;
 global uniform float wetness;
 
 const float WORLD = 16384.0;
@@ -20,10 +22,11 @@ float hash12(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
+// Random values joined smoothly: the filter of the texture does the mixing.
 float value_noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
+	vec2 i = floor(p), f = p - i;
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+	return textureLod(noise_map, (i + f + 0.5) / 512.0, 0.0).r;
 }
 
 float fractal(vec2 p) {
@@ -88,8 +91,8 @@ float interleaved_noise(vec2 pixel) {
 }
 
 // Noise that changes every frame, for the temporal antialiasing to average.
-float moving_noise(vec2 pixel, float frame) {
-	return interleaved_noise(pixel + 5.588238 * mod(floor(frame), 64.0));
+float moving_noise(vec2 pixel, float count) {
+	return interleaved_noise(pixel + 5.588238 * mod(count, 64.0));
 }
 
 // Colour of the light that `open` of the sky and the leaves above let through.

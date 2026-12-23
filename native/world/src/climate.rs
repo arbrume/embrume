@@ -1,7 +1,7 @@
 //! Climate and biomes.
 //!
 //! The map stands for a much larger archipelago: from its north to its south edge it goes
-//! through 56 degrees of latitude, so that one voyage meets the biomes of an ocean margin
+//! through 63 degrees of latitude, so that one voyage meets the biomes of an ocean margin
 //! in their real order. Everything else follows from usual relations: sea-level
 //! temperature by latitude, a lapse rate, the wind belts, rain forced by relief, and
 //! Holdridge's evapotranspiration.
@@ -12,16 +12,18 @@ use serde::Serialize;
 use crate::grid::{Grid, SIZE, fbm, smoothstep};
 
 /// Virtual latitude of the north and the south edge of the map, in degrees north.
-pub const LATITUDE: [f32; 2] = [70.0, 14.0];
-/// Fall of temperature with altitude, in degrees Celsius per meter.
-const LAPSE: f32 = 0.0065;
+pub const LATITUDE: [f32; 2] = [74.0, 11.0];
+/// Fall of temperature with altitude, in degrees Celsius per meter: 6.5 per kilometer in
+/// nature. Here 900 m stand for 2 000, or no summit would reach the tree line.
+pub const LAPSE: f32 = 0.0145;
 /// Samples per side of the climate maps.
 pub const SAMPLES: usize = 512;
 
 /// Climate of the sea shore by latitude: mean annual temperature in degrees Celsius and
 /// annual rain in millimeters. Close to the Atlantic coasts, with the desert belt as narrow
 /// and as wet as its islands (Canaries, Cape Verde).
-const SHORE: [(f32, f32, f32); 9] = [
+const SHORE: [(f32, f32, f32); 11] = [
+    (10.0, 27.5, 2300.0),
     (14.0, 27.0, 1900.0),
     (20.0, 25.5, 1350.0),
     (25.0, 23.5, 800.0),
@@ -30,7 +32,8 @@ const SHORE: [(f32, f32, f32); 9] = [
     (42.0, 15.0, 720.0),
     (49.0, 11.3, 950.0),
     (57.0, 7.5, 1050.0),
-    (70.0, 1.5, 750.0),
+    (70.0, 1.0, 750.0),
+    (74.0, -3.0, 500.0),
 ];
 
 /// Temperature and rain of [`SHORE`] at a latitude.
@@ -219,5 +222,28 @@ impl Biome {
             Self::Rock => [0.55, 0.53, 0.50],
             Self::Snow => [0.96, 0.97, 1.0],
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zone(latitude: f32, height: f32) -> Biome {
+        let t = sea_temperature(latitude) - LAPSE * height;
+        Biome::of_climate(t, t + seasonality(latitude), base_rain(latitude))
+    }
+
+    #[test]
+    fn zones_follow_latitude_and_height() {
+        assert_eq!(zone(72.0, 10.0), Biome::Tundra);
+        assert_eq!(zone(62.0, 10.0), Biome::Boreal);
+        assert_eq!(zone(50.0, 10.0), Biome::TemperateForest);
+        assert_eq!(zone(40.0, 10.0), Biome::Mediterranean);
+        assert_eq!(zone(12.0, 10.0), Biome::TropicalRainforest);
+        // Up a mountain of the temperate zone: conifers, meadows, snow.
+        assert_eq!(zone(50.0, 450.0), Biome::Boreal);
+        assert_eq!(zone(50.0, 700.0), Biome::Tundra);
+        assert_eq!(zone(66.0, 700.0), Biome::Snow);
     }
 }

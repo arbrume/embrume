@@ -20,6 +20,7 @@ func setup(loaded: RiveWorld, data: String) -> bool:
 	_data = data
 	RenderingServer.global_shader_parameter_set("height_map", _keep(world.height_image()))
 	RenderingServer.global_shader_parameter_set("ground_map", _keep(world.ground_image()))
+	RenderingServer.global_shader_parameter_set("noise_map", _keep(_noise()))
 	add_child(forest)
 	if not forest.open(world, data + "/flora"):
 		return false
@@ -44,6 +45,17 @@ func _keep(image: Image) -> Texture2D:
 	var texture := ImageTexture.create_from_image(image)
 	_kept.append(texture)
 	return texture
+
+
+## Independent random values, 512 a side (`value_noise` in the shaders).
+func _noise() -> Image:
+	var random := RandomNumberGenerator.new()
+	random.seed = world.seed()
+	var values := PackedFloat32Array()
+	values.resize(512 * 512)
+	for k in values.size():
+		values[k] = random.randf()
+	return Image.create_from_data(512, 512, false, Image.FORMAT_RF, values.to_byte_array())
 
 
 func _setup_ground(folder: String) -> void:

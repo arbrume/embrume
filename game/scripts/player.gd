@@ -225,7 +225,7 @@ func _live(delta: float) -> void:
 	stamina = clampf(stamina, 0.0, 100.0)
 	var sheltered := crafting.sheltered(position)
 	var fire := crafting.fire_heat(position)
-	var lapse := 0.0065 * maxf(position.y, 0.0)
+	var lapse := RiveWorld.lapse() * maxf(position.y, 0.0)
 	var rain: float = 0.0 if sheltered else sky.here.rain
 	soaked = clampf(soaked + pace * (rain * 0.004 - 0.004 - 0.03 * fire), 0.0, 1.0)
 	var gale := sky.wind.length() * (0.25 if sheltered else 1.0)

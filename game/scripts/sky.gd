@@ -102,6 +102,7 @@ func advance(delta: float, eye: Vector3, world: RiveWorld, time: float) -> void:
 	var strength := maxf(wind.length(), 0.01)
 	RenderingServer.global_shader_parameter_set("wind", Vector4(wind.x / strength, wind.y / strength, strength, 0))
 	RenderingServer.global_shader_parameter_set("clock", time)
+	RenderingServer.global_shader_parameter_set("frame", float(Engine.get_process_frames() % 64))
 	RenderingServer.global_shader_parameter_set("cloud_drift", _drift)
 	RenderingServer.global_shader_parameter_set("wetness", _wetness)
 

@@ -84,6 +84,8 @@ void fragment() {
 	// The grass texture was photographed in late summer: green it where water allows.
 	float green = smoothstep(0.25, 0.6, moist) * (1.0 - 0.7 * shade) * smoothstep(1.0, 6.0, temperature);
 	s.color = mix(s.color, s.color * vec3(0.52, 0.80, 0.42), green * 0.85);
+	// Marsh.
+	s = over(s, read_layer(MUD, world.xz, away), smoothstep(8.2, 9.2, wet) * smoothstep(0.3, 0.6, patchy));
 	s.color *= mix(vec3(0.82), vec3(1.12), broad);
 
 	// Shores: sand in the bays, pebbles on open coasts, wet below the swash.
@@ -96,6 +98,11 @@ void fragment() {
 		// Coral sand is pale.
 		shore.color *= mix(vec3(1.0), vec3(1.9, 1.95, 2.1), smoothstep(20.0, 24.0, temperature) * (1.0 - stony));
 		s = over(s, shore, beach);
+	}
+	// Pebbles in the beds of the streams.
+	float bed = smoothstep(11.0, 14.5, wet);
+	if (bed > 0.0) {
+		s = over(s, read_layer(PEBBLES, world.xz, away), bed);
 	}
 	// Rock where the soil slides off, scree below it.
 	float bare = smoothstep(0.20, 0.34, slope + (patchy - 0.5) * 0.18);
@@ -143,7 +150,7 @@ void fragment() {
 	up = normalize(n + (t * s.normal.x - b * s.normal.y) * 0.8);
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	float soaked = max(wetness * 0.7, smoothstep(0.9, 0.1, level) * 0.85);
-	soaked = max(soaked, smoothstep(10.5, 13.0, wet) * 0.6);
+	soaked = max(soaked, smoothstep(8.0, 10.0, wet) * 0.6);
 	ALBEDO = s.color * (1.0 - 0.45 * soaked) * under_leaves(light);
 	ROUGHNESS = mix(s.rough, 0.38, soaked * 0.7);
 	AO = s.ao * mix(0.14 + 0.86 * light * light, 0.55, smoothstep(200.0, 500.0, away) * shade);

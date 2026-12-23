@@ -106,7 +106,11 @@ func _change(key: String, value: Variant) -> void:
 
 func _apply() -> void:
 	_landscape.forest.quality = values.quality
-	get_viewport().scaling_3d_scale = values.scale
+	# Below full resolution, FSR 2 rebuilds the picture and does the antialiasing too.
+	var view := get_viewport()
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if values.scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	view.use_taa = values.scale >= 0.99
+	view.scaling_3d_scale = values.scale
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(values.volume, 0.0001)))
 	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if values.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if values.fullscreen != (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):

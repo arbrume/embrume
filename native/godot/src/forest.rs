@@ -19,6 +19,9 @@ use crate::world::RiveWorld;
 const FAR: f32 = 3200.0;
 /// Up to this distance every tree of a tile is drawn; beyond, the tallest first.
 const FULL: f32 = 700.0;
+/// Widest crown and tallest plant, with the bend of the wind, in meters.
+const CROWN: f32 = 22.0;
+const TALLEST: f32 = 60.0;
 /// Tiles asked at once from the worker.
 const BATCH: usize = 6;
 
@@ -64,14 +67,26 @@ fn multimesh(mesh: &Gd<godot::classes::Mesh>) -> Gd<MultiMesh> {
     m
 }
 
-/// The meshes of a model with their part in the shadows: its own caster, or else the
-/// lightest mesh, casts them all.
+/// The meshes of a model with their part in the shadows: the finest casts its own, and a
+/// light one, its caster or else its last mesh, those of the others.
 fn casters(meshes: &[Gd<ArrayMesh>], caster: Option<&Gd<ArrayMesh>>) -> Vec<(Gd<ArrayMesh>, ShadowCastingSetting)> {
     let last = if caster.is_some() { meshes.len() } else { meshes.len().saturating_sub(1) };
-    let own = |k: usize| if k == last { ShadowCastingSetting::ON } else { ShadowCastingSetting::OFF };
+    let own = |k: usize| if k == 0 || k == last { ShadowCastingSetting::ON } else { ShadowCastingSetting::OFF };
     let mut out: Vec<_> = meshes.iter().enumerate().map(|(k, m)| (m.clone(), own(k))).collect();
     out.extend(caster.or(meshes.last()).map(|m| (m.clone(), ShadowCastingSetting::SHADOWS_ONLY)));
     out
+}
+
+/// A box around the plants of a list, so that the shadow passes skip those out of theirs.
+fn bounds(data: &[f32]) -> Aabb {
+    let (mut low, mut high) = (Vector3::splat(f32::MAX), Vector3::splat(f32::MIN));
+    for row in data.chunks_exact(FLOATS) {
+        let at = Vector3::new(row[3], row[7], row[11]);
+        (low, high) = (low.coord_min(at), high.coord_max(at));
+    }
+    let room = Vector3::new(CROWN, 3.0, CROWN);
+    low -= room;
+    Aabb::new(low, high + room + Vector3::new(0.0, TALLEST, 0.0) - low)
 }
 
 fn fill(m: &mut Gd<MultiMesh>, data: &[f32]) {
@@ -109,8 +124,6 @@ impl RiveForest {
             node.set_cast_shadows_setting(setting);
             node.set_multimesh(&multimesh(&mesh.clone().upcast()));
             node.set_visible(false);
-            let half = SIZE;
-            node.set_custom_aabb(Aabb::new(Vector3::new(-half, -400.0, -half), Vector3::new(2.0 * half, 2000.0, 2.0 * half)));
             self.base_mut().add_child(&node);
             self.near.push(node);
         }
@@ -228,6 +241,7 @@ impl RiveForest {
                         node.set_visible(!data.is_empty());
                         if let Some(mut m) = node.get_multimesh().filter(|_| !data.is_empty()) {
                             fill(&mut m, data);
+                            node.set_custom_aabb(bounds(data));
                         }
                     }
                 }

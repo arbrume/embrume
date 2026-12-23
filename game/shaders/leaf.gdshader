@@ -23,17 +23,19 @@ void vertex() {
 	float above = at.y - foot.y;
 	at = sway(at, foot, CUSTOM0, max(above / max(CUSTOM0.x, 0.05), 1.0), INSTANCE_CUSTOM.x);
 	world = at;
-	sunny = cloud_light(foot);
-	// The light that reaches this height under the canopy.
-	float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
-	open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x) * smoothstep(4.0, 14.0, at.y - foot.y));
+	if (!IN_SHADOW_PASS) {
+		sunny = cloud_light(foot);
+		// The light that reaches this height under the canopy.
+		float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
+		open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x) * smoothstep(4.0, 14.0, at.y - foot.y));
+	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
 	vec4 texel = texture(albedo_map, UV);
 	float away = distance(CAMERA_POSITION_WORLD.xz, world.xz);
-	if ((cutoff > 0.0 && texel.a < cutoff) || (range.y > 0.0 && level_share(away, range) <= moving_noise(FRAGCOORD.xy, clock * 60.0))) {
+	if ((cutoff > 0.0 && texel.a < cutoff) || (range.y > 0.0 && level_share(away, range) <= moving_noise(FRAGCOORD.xy, frame))) {
 		discard;
 	}
 	// Trees of one species differ a little in hue and in brightness.

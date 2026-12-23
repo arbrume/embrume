@@ -14,11 +14,12 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 
 ## Climate (`climate.rs`)
 
-The latitude goes from 70° N to 14° N down the map. Temperature falls with latitude and height.
+The latitude goes from 74° N to 11° N down the map. Temperature falls with latitude and height.
 West winds in the north and trades in the south bring rain, which relief wrings out on one side
 and withholds on the other. Biomes follow Whittaker's diagram, with the tree line of Köppen.
 
-This squeeze is the one great liberty: 16 km stand for 6 000.
+This squeeze is the one great liberty: 16 km stand for 7 000, and heights cool the air as if
+they were a little over twice as great, so that summits reach the tree line and the snow.
 
 ## Forests (`forest.rs`, `species.rs`)
 

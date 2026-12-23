@@ -25,9 +25,13 @@ pub struct Water {
     pub wetness: Grid,
 }
 
-/// Bankfull width of a stream of mean flow `q` (hydraulic geometry of Leopold and Maddock).
+/// Width of a stream, `w = a + b q^0.5` (hydraulic geometry of Leopold and Maddock): their
+/// form, three times as wide, since the basins are squeezed with the map.
+const WIDTH: [f32; 2] = [1.5, 24.0];
+
+/// Bankfull width of a stream of mean flow `q`.
 fn width(q: f32) -> f32 {
-    1.0 + 8.0 * q.sqrt()
+    WIDTH[0] + WIDTH[1] * q.sqrt()
 }
 
 fn depth(q: f32) -> f32 {
@@ -182,7 +186,7 @@ fn carve(h: &mut Grid, streams: &[Stream]) {
         for s in 0..=steps {
             let t = s as f32 / steps as f32;
             let p: [f32; 4] = std::array::from_fn(|c| a[c] + (b[c] - a[c]) * t);
-            let q = ((p[3] - 1.0) / 8.0).powi(2);
+            let q = ((p[3] - WIDTH[0]) / WIDTH[1]).powi(2);
             let (half, bank) = (p[3] * 0.5 + 1.0, p[3] * 0.5 + 9.0);
             let (ci, cj) = ((p[0] + SIZE * 0.5) / cell - 0.5, (p[2] + SIZE * 0.5) / cell - 0.5);
             let r = (bank / cell).ceil() as i32;

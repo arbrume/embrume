@@ -37,7 +37,7 @@ pub struct TerrainOptions {
 
 impl Default for TerrainOptions {
     fn default() -> Self {
-        Self { seed: 7, summit: 960.0, land: 0.21, samples: 4096 }
+        Self { seed: 7, summit: 960.0, land: 0.235, samples: 4096 }
     }
 }
 
@@ -51,7 +51,7 @@ struct Massif {
 }
 
 /// The blocks of an archipelago: one large island off the centre, a few middle ones on a
-/// jittered ring, and many small ones.
+/// jittered ring, two at each end of the map, and many small ones.
 fn massifs(seed: u32) -> Vec<Massif> {
     let r = |k: i32, d: i32| draw(k, d, seed ^ 0x51AB);
     let mut out = Vec::new();
@@ -71,6 +71,18 @@ fn massifs(seed: u32) -> Vec<Massif> {
             half: [size * (1.2 + 0.7 * r(k, 3)), size * 0.8],
             axis: r(k, 4) * std::f32::consts::PI,
             uplift: 0.35 + 0.5 * r(k, 5),
+        });
+    }
+    // The coldest and the warmest shores need land too.
+    for k in 80..84 {
+        let north = if k < 82 { -1.0 } else { 1.0 };
+        let east = if k % 2 == 0 { -1.0 } else { 1.0 };
+        let size = 850.0 + 450.0 * r(k, 2);
+        out.push(Massif {
+            at: [east * (1200.0 + 3600.0 * r(k, 0)), north * (6050.0 + 350.0 * r(k, 1))],
+            half: [size * (1.3 + 0.7 * r(k, 3)), size * 0.75],
+            axis: 0.6 * (r(k, 4) - 0.5),
+            uplift: 0.25 + 0.3 * r(k, 5),
         });
     }
     for k in 8..80 {

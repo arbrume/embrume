@@ -183,7 +183,7 @@ void sky() {
 		}
 		float high = clamp(light.y * 1.6 + 0.12, 0.0, 1.0);
 		vec3 ambient = vec3(0.20, 0.30, 0.48) * SUN * 0.13 * high + vec3(0.0012, 0.0018, 0.003);
-		vec4 c = clouds(dir, by, color, ambient, interleaved_noise(FRAGCOORD.xy + 5.588238 * mod(TIME * 60.0, 64.0)));
+		vec4 c = clouds(dir, by, color, ambient, moving_noise(FRAGCOORD.xy, frame));
 		COLOR = c.rgb;
 		ALPHA = 1.0 - c.a;
 	} else {

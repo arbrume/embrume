@@ -139,6 +139,12 @@ impl RiveWorld {
         Vector4::new(TEMPERATURE[0] + t * (TEMPERATURE[1] - TEMPERATURE[0]), m, light, w * 20.0)
     }
 
+    /// Fall of temperature with altitude, in degrees Celsius per meter.
+    #[func]
+    fn lapse() -> f32 {
+        rive_world::climate::LAPSE
+    }
+
     /// Latitude, in degrees, and half the yearly range of temperature.
     #[func]
     fn latitude(&self, z: f32) -> Vector2 {

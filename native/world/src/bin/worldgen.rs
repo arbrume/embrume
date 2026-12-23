@@ -58,7 +58,7 @@ fn draw_biomes(small: &Grid, climate: &Climate, water: &Water, out: &std::path::
     let cell = small.cell();
     let biome = |k: usize| {
         let (x, z) = (to_world(k % small.n, cell), to_world(k / small.n, cell));
-        pack::biome_at(climate, x, z, small.v[k], water.wetness.sample(x, z))
+        pack::biome_at(climate, x, z, small.v[k], water.wetness.sample(x, z), pack::slope(small, x, z))
     };
     let mut map = image::shaded(small, |k| biome(k).color());
     for p in water.streams.iter().flat_map(|s| &s.points) {
