@@ -1,4 +1,5 @@
-## The start of a game: the man and the woman stand on the beach, and the player picks one.
+## The man and the woman stand on the beach, and the player picks one: at the start of a game,
+## or later from the pause menu.
 class_name Choice
 extends CanvasLayer
 

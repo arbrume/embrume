@@ -22,8 +22,8 @@ A new game asks who washes ashore, a man or a woman; the saved game keeps the an
 | Escape | pause, settings, quit; while choosing, keep the castaway, or leave a game not begun |
 
 From behind, the camera comes closer where ground, trunks or a roof leave no room, and goes to
-the eyes where there is none at all. What is in the middle of the picture is what E takes and
-the axe strikes.
+the eyes where less than about a meter is left. What is in the middle of the picture is what E
+takes and the axe strikes.
 
 Keys are named by their place on a US keyboard, and work at the same place on any other.
 
