@@ -9,7 +9,7 @@ const LIMBED := 0.62
 
 var landscape: Landscape
 var felled := PackedInt64Array()
-## Trunks on the ground: species, volume, diameter, length, node.
+## Trunks on the ground: species, volume, diameter, length, node, and the ends `a` and `b`.
 var trunks: Array[Dictionary] = []
 
 var _wounds := {}
