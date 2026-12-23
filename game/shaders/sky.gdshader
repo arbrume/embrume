@@ -4,6 +4,8 @@ render_mode use_half_res_pass;
 
 uniform vec3 eye = vec3(0.0);
 uniform float haze = 1.0;
+// Share of the light of the sky that a layer of clouds overhead takes from the air below.
+uniform float gloom = 0.0;
 uniform vec3 moon_direction = vec3(0.0, 1.0, 0.0);
 uniform sampler3D cloud_noise : repeat_enable, filter_linear;
 
@@ -156,7 +158,7 @@ vec4 clouds(vec3 dir, vec3 light, vec3 light_color, vec3 sky_color, float noise)
 	}
 	// Far clouds sink into the haze.
 	float far = weight > 0.0 ? mean_way / weight : 0.0;
-	float veil = exp(-far / (26000.0 / haze)) * (1.0 - smoothstep(30000.0, 45000.0, start));
+	float veil = exp(-far / (26000.0 / min(haze, 3.0))) * (1.0 - smoothstep(30000.0, 45000.0, start));
 	return vec4(sum * veil, mix(1.0, passed, veil));
 }
 
@@ -187,14 +189,21 @@ void sky() {
 	} else {
 		vec3 seen = dir;
 		seen.y = max(seen.y, -0.002);
+		if (AT_CUBEMAP_PASS && dir.y < 0.02) {
+			// What the waves and the undersides of things see below the horizon is the sea.
+			seen.y = 0.03 + 0.5 * abs(dir.y);
+		}
 		vec3 color = atmosphere(normalize(seen), light, passed);
+		color = mix(color, vec3(dot(color, vec3(0.25, 0.6, 0.15))) * vec3(0.92, 1.0, 1.08) * 0.34, gloom);
 		float disc = smoothstep(0.99996, 0.99999, dot(dir, light));
 		vec3 night = vec3(0.0010, 0.0016, 0.0030) + vec3(stars(dir)) * 0.35 * smoothstep(0.02, 0.2, dir.y);
 		float moon = smoothstep(0.99994, 0.99997, dot(dir, moon_direction));
 		night += vec3(0.9, 0.88, 0.8) * moon * 1.5 + vec3(0.02, 0.025, 0.035) * pow(max(dot(dir, moon_direction), 0.0), 60.0) * 0.2;
 		color += night * smoothstep(0.02, -0.18, light.y) * passed;
-		if (!AT_CUBEMAP_PASS) {
-			color += vec3(900.0) * disc * passed;
+		if (AT_CUBEMAP_PASS) {
+			color *= mix(1.0, 0.25, smoothstep(0.0, -0.25, dir.y));
+		} else {
+			color += vec3(900.0) * disc * passed * (1.0 - gloom);
 		}
 		vec4 c = vec4(HALF_RES_COLOR.rgb, HALF_RES_COLOR.a);
 		COLOR = color * (1.0 - c.a) + c.rgb;

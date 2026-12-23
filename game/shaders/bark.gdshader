@@ -25,13 +25,13 @@ void vertex() {
 	sunny = cloud_light(foot);
 	// The light that reaches this height under the canopy.
 	float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
-	open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x));
+	open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x) * smoothstep(4.0, 14.0, at.y - foot.y));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
 	float away = distance(CAMERA_POSITION_WORLD.xz, world.xz);
-	if (range.y > 0.0 && level_share(away, range) <= interleaved_noise(FRAGCOORD.xy)) {
+	if (range.y > 0.0 && level_share(away, range) <= moving_noise(FRAGCOORD.xy, clock * 60.0)) {
 		discard;
 	}
 	vec3 color = texture(albedo_map, UV).rgb * base_color * COLOR.rgb;
@@ -50,6 +50,7 @@ void fragment() {
 	color = mix(color, color * vec3(0.55, 0.62, 0.42), damp);
 	ALBEDO = color * (1.0 - 0.45 * wetness);
 	ROUGHNESS = mix(base_roughness, 0.45, wetness * 0.7);
+	ALBEDO *= under_leaves(open_sky);
 	AO = open_sky;
 	SPECULAR = mix(0.02, 0.25, wetness);
 }

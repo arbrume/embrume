@@ -23,7 +23,7 @@ func can_make(recipe: Dictionary) -> String:
 	if recipe.has("timber"):
 		var near := _timber(recipe)
 		if near.is_empty() and not woods.near(player.position).is_empty() and recipe.has("floats"):
-			return "green %s sinks: needs lighter trunks" % landscape.world.species(woods.near(player.position)[0].species).name.to_lower()
+			return "fresh %s sinks: needs lighter trunks" % landscape.world.species(woods.near(player.position)[0].species).name
 		if recipe.has("trunk"):
 			if not near.any(func(t: Dictionary) -> bool: return t.diameter >= recipe.trunk and t.volume >= recipe.timber * 0.5):
 				return "needs a thicker trunk nearby"

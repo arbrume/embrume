@@ -28,6 +28,7 @@ void fragment() {
 	ROUGHNESS = texture(rough_map, uv).r * base_roughness * (1.0 - 0.45 * wetness);
 	NORMAL_MAP = texture(normal_map, uv).rgb;
 	SPECULAR = 0.3 * open_sky;
+	ALBEDO *= under_leaves(open_sky);
 	AO = open_sky;
 	AO_LIGHT_AFFECT = 0.0;
 	if (!FRONT_FACING) {

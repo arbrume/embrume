@@ -81,19 +81,20 @@ void fragment() {
 		vec4 w = waves[i];
 		float k = length(w.xy);
 		float a = w.z * tanh(k * max(depth, 0.0) * 1.6);
-		float seen = smoothstep(0.45, 0.15, k * texel / 6.2832);
+		float seen = smoothstep(0.32, 0.10, k * texel / 6.2832);
 		float angle = dot(w.xy, rest) + w.w;
 		slope -= w.xy * a * sin(angle) * seen;
 		fold -= k * a * cos(angle) * seen;
 		unseen += 0.5 * k * k * a * a * (1.0 - seen);
 	}
 	// Ripples too short for the spectrum, stronger in the wind.
-	float breeze = clamp(wind.z / 12.0, 0.08, 1.0) * mix(0.55, 1.15, fractal(rest / 140.0 - wind.xy * clock * 0.03));
+	float breeze = clamp(wind.z / 9.0, 0.12, 1.2) * mix(0.55, 1.15, fractal(rest / 140.0 - wind.xy * clock * 0.03));
 	vec2 r1 = texture(ripples, rest / 2.7 - wind.xy * clock * 0.22).xy * 2.0 - 1.0;
 	vec2 r2 = texture(ripples, rest.yx / 6.1 - wind.yx * clock * 0.13 + 0.37).xy * 2.0 - 1.0;
 	vec2 r3 = texture(ripples, rest / 23.0 - wind.xy * clock * 0.05).xy * 2.0 - 1.0;
 	float near = exp(-away / 160.0);
-	slope += ((r1 + r2) * 0.16 * near + r3 * 0.10 * exp(-away / 900.0)) * breeze;
+	vec2 r4 = texture(ripples, rest.yx / 71.0 - wind.yx * clock * 0.03 + 0.61).xy * 2.0 - 1.0;
+	slope += ((r1 + r2) * 0.24 * near + r3 * 0.20 * exp(-away / 900.0) + r4 * 0.12 * exp(-away / 3000.0)) * breeze;
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	bool below = !FRONT_FACING;
@@ -132,7 +133,7 @@ void fragment() {
 
 	// Foam where crests fold over and where the waves run up the shore.
 	float lace = fractal(rest / 1.7 + r3 * 0.5) * 0.6 + fractal(rest / 0.42 - wind.xy * clock * 0.1) * 0.4;
-	float break_line = smoothstep(0.60, 0.22, fold) * smoothstep(6.0, 15.0, wind.z);
+	float break_line = smoothstep(0.88, 0.55, fold) * smoothstep(6.0, 17.0, wind.z);
 	float swash = 0.5 + 0.5 * sin(depth * 2.4 + clock * 0.75 + fractal(rest / 9.0) * 5.0);
 	float shore = smoothstep(1.7 + significant, 0.0, depth) * mix(0.35, 1.0, swash) * clamp(0.35 + significant, 0.0, 1.0);
 	float foam = smoothstep(0.72, 0.92, lace + max(break_line, shore) * 0.45) * smoothstep(0.0, 0.35, break_line + shore);

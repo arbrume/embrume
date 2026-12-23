@@ -38,7 +38,7 @@ func check(good: bool, what: String) -> void:
 
 func picture(called: String) -> void:
 	if folder != "":
-		while not game.landscape.forest.settled():
+		while not get_tree().paused and not game.landscape.forest.settled():
 			await get_tree().process_frame
 		await wait(0.5)
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [folder, called])
@@ -154,6 +154,10 @@ func build() -> void:
 	game.hud.open_map(true)
 	await picture("map")
 	game.hud.open_map(false)
+	game.menu.open(true)
+	await picture("menu")
+	game.menu.open(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## The nearest water deep enough for a hull, from where the game begins.

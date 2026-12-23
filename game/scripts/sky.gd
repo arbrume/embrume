@@ -41,8 +41,8 @@ func setup(world_seed: int) -> void:
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.adjustment_enabled = true
-	environment.adjustment_contrast = 1.12
-	environment.adjustment_saturation = 1.18
+	environment.adjustment_contrast = 1.16
+	environment.adjustment_saturation = 0.98
 	environment.ssao_enabled = true
 	environment.ssao_radius = 1.6
 	environment.ssao_intensity = 1.6
@@ -142,7 +142,9 @@ func _light(eye: Vector3) -> void:
 
 func _air(eye: Vector3) -> void:
 	var haze: float = 1.0 + 2.0 * here.cover + 9.0 * here.fog + 0.35 * here.rain
+	var gloom: float = smoothstep(0.55, 0.95, here.cover) * lerpf(0.5, 1.0, here.layer)
 	_material.set_shader_parameter("haze", minf(haze, 14.0))
+	_material.set_shader_parameter("gloom", gloom)
 	if under_water:
 		environment.fog_density = 0.055
 		environment.fog_aerial_perspective = 0.0
@@ -152,8 +154,8 @@ func _air(eye: Vector3) -> void:
 	var lit := day_light()
 	environment.fog_aerial_perspective = 0.85
 	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.00018 * here.rain
-	environment.fog_light_color = Color(0.62, 0.72, 0.84)
-	environment.fog_light_energy = 0.9 * lit + 0.006
+	environment.fog_light_color = Color(0.62, 0.72, 0.84).lerp(Color(0.70, 0.74, 0.78), gloom)
+	environment.fog_light_energy = 0.9 * lit * (1.0 - 0.6 * gloom) + 0.006
 	environment.fog_sun_scatter = 0.12
 	# Fog lies on the sea and in the valleys.
 	environment.fog_height = 60.0

@@ -26,20 +26,21 @@ void vertex() {
 	sunny = cloud_light(foot);
 	// The light that reaches this height under the canopy.
 	float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
-	open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x));
+	open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x) * smoothstep(4.0, 14.0, at.y - foot.y));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
 void fragment() {
 	vec4 texel = texture(albedo_map, UV);
 	float away = distance(CAMERA_POSITION_WORLD.xz, world.xz);
-	if ((cutoff > 0.0 && texel.a < cutoff) || (range.y > 0.0 && level_share(away, range) <= interleaved_noise(FRAGCOORD.xy))) {
+	if ((cutoff > 0.0 && texel.a < cutoff) || (range.y > 0.0 && level_share(away, range) <= moving_noise(FRAGCOORD.xy, clock * 60.0))) {
 		discard;
 	}
 	// Trees of one species differ a little in hue and in brightness.
 	vec3 tint = mix(vec3(0.86, 0.94, 0.90), vec3(1.14, 1.05, 0.92), variety.y) * mix(0.88, 1.12, variety.x);
 	ALBEDO = texel.rgb * base_color * COLOR.rgb * tint * (1.0 - 0.18 * wetness);
 	ROUGHNESS = mix(base_roughness, 0.45, wetness * 0.6);
+	ALBEDO *= under_leaves(open_sky);
 	AO = open_sky;
 	AO_LIGHT_AFFECT = 0.0;
 	// No mirror image of the sky: normals bent with the crown would catch it edge-on.

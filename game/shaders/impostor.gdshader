@@ -90,7 +90,7 @@ vec2 atlas_uv(vec2 cell, vec2 uv) {
 }
 
 void fragment() {
-	float noise = interleaved_noise(FRAGCOORD.xy);
+	float noise = moving_noise(FRAGCOORD.xy, floor(clock * 60.0));
 	float away = distance(CAMERA_POSITION_WORLD.xz, foot.xz);
 	if (smoothstep(start * 0.9, start, away) < noise) {
 		discard;

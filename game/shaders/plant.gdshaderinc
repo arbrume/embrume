@@ -1,8 +1,6 @@
 // Wind sway and level fading, shared by bark, leaves and impostors.
 #include "res://shaders/land.gdshaderinc"
 
-uniform float frame_index;
-
 // Wind over a place: gusts roll over the land at the speed of the wind.
 float gust(vec2 xz) {
 	vec2 p = xz - wind.xy * wind.z * clock * 0.8;

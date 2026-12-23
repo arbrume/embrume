@@ -64,12 +64,13 @@ fn multimesh(mesh: &Gd<godot::classes::Mesh>) -> Gd<MultiMesh> {
     m
 }
 
-/// The meshes of a model with their part in the shadows: the lightest casts them all.
-fn casters(meshes: &[Gd<ArrayMesh>]) -> Vec<(Gd<ArrayMesh>, ShadowCastingSetting)> {
-    let last = meshes.len().saturating_sub(1);
+/// The meshes of a model with their part in the shadows: its own caster, or else the
+/// lightest mesh, casts them all.
+fn casters(meshes: &[Gd<ArrayMesh>], caster: Option<&Gd<ArrayMesh>>) -> Vec<(Gd<ArrayMesh>, ShadowCastingSetting)> {
+    let last = if caster.is_some() { meshes.len() } else { meshes.len().saturating_sub(1) };
     let own = |k: usize| if k == last { ShadowCastingSetting::ON } else { ShadowCastingSetting::OFF };
     let mut out: Vec<_> = meshes.iter().enumerate().map(|(k, m)| (m.clone(), own(k))).collect();
-    out.extend(meshes.last().map(|m| (m.clone(), ShadowCastingSetting::SHADOWS_ONLY)));
+    out.extend(caster.or(meshes.last()).map(|m| (m.clone(), ShadowCastingSetting::SHADOWS_ONLY)));
     out
 }
 
@@ -101,9 +102,9 @@ impl RiveForest {
                 return false;
             }
         };
-        let meshes: Vec<usize> = models.meshes.iter().map(Vec::len).collect();
+        let meshes: Vec<(usize, bool)> = models.meshes.iter().zip(&models.casters).map(|(m, c)| (m.len(), c.is_some())).collect();
         let placer = Arc::new(Placer::new(land, models.shapes.clone(), &meshes));
-        for (mesh, setting) in models.meshes.iter().flat_map(|m| casters(m)) {
+        for (mesh, setting) in models.meshes.iter().zip(&models.casters).flat_map(|(m, c)| casters(m, c.as_ref())) {
             let mut node = MultiMeshInstance3D::new_alloc();
             node.set_cast_shadows_setting(setting);
             node.set_multimesh(&multimesh(&mesh.clone().upcast()));
@@ -199,7 +200,7 @@ impl RiveForest {
     fn bark(&self, species: i32) -> Option<Gd<ShaderMaterial>> {
         let m = self.models.as_ref()?;
         let model = m.shapes.iter().rposition(|s| s.species == species as usize)?;
-        let level = m.flora.models[model].levels.first()?;
+        let level = m.flora.models[model].levels.iter().find(|l| !l.caster)?;
         let part = level.parts.iter().position(|p| !p.leaf)?;
         m.meshes[model].first()?.surface_get_material(part as i32)?.try_cast().ok()
     }

@@ -144,7 +144,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	float soaked = max(wetness * 0.7, smoothstep(0.9, 0.1, level) * 0.85);
 	soaked = max(soaked, smoothstep(10.5, 13.0, wet) * 0.6);
-	ALBEDO = s.color * (1.0 - 0.45 * soaked);
+	ALBEDO = s.color * (1.0 - 0.45 * soaked) * under_leaves(light);
 	ROUGHNESS = mix(s.rough, 0.38, soaked * 0.7);
 	AO = s.ao * mix(0.14 + 0.86 * light * light, 0.55, smoothstep(200.0, 500.0, away) * shade);
 	SPECULAR = mix(0.05, 0.3, soaked);

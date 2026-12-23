@@ -89,6 +89,11 @@ float interleaved_noise(vec2 pixel) {
 
 // Noise that changes every frame, for the temporal antialiasing to average.
 float moving_noise(vec2 pixel, float frame) {
-	return interleaved_noise(pixel + 5.588238 * mod(frame, 64.0));
+	return interleaved_noise(pixel + 5.588238 * mod(floor(frame), 64.0));
+}
+
+// Colour of the light that `open` of the sky and the leaves above let through.
+vec3 under_leaves(float open) {
+	return mix(vec3(0.98, 1.0, 0.74), vec3(1.0), open);
 }
 #endif

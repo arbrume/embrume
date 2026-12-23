@@ -68,6 +68,9 @@ pub struct Level {
     pub parts: Vec<Part>,
     pub impostor: Option<Impostor>,
     pub triangles: usize,
+    /// Too coarse to be seen: it only casts the shadow of the plant.
+    #[serde(default)]
+    pub caster: bool,
     /// Height on screen, in pixels, up to which the level is meant.
     pub pixels: f32,
 }
@@ -262,11 +265,18 @@ impl Packer {
                 parts.push(self.part(part)?);
             }
         }
-        Ok(Level { parts, impostor, triangles: level.triangles, pixels: level.max_screen_height })
+        Ok(Level { parts, impostor, triangles: level.triangles, caster: false, pixels: level.max_screen_height })
     }
 
     fn variant(&mut self, species: usize, key: &str, variant: &Variant) -> Result<(), Box<dyn Error>> {
-        let levels = kept(&variant.levels, variant.height).map(|l| self.level(l)).collect::<Result<_, _>>()?;
+        let drawn: Vec<&LodMesh> = kept(&variant.levels, variant.height).collect();
+        let mut levels = Vec::new();
+        if let Some(l) = caster(&variant.levels, &drawn) {
+            levels.push(Level { caster: true, ..self.level(l)? });
+        }
+        for l in drawn {
+            levels.push(self.level(l)?);
+        }
         self.flora.models.push(Model {
             species,
             key: key.to_owned(),
@@ -292,7 +302,7 @@ impl Packer {
 }
 
 /// Most triangles of the finest level: some tens of trees are drawn with it.
-const FINEST: usize = 130_000;
+const FINEST: usize = 220_000;
 /// Mesh levels of a model.
 const MESHES: usize = 3;
 
@@ -301,6 +311,21 @@ const MESHES: usize = 3;
 const COARSEST: f32 = 0.035;
 /// Fewest triangles of a tree.
 const FEWEST: usize = 700;
+/// Fewest triangles of the mesh that casts the shadow of a tree.
+const CASTER: usize = 250;
+
+/// Top and radius of a mesh.
+fn extent(level: &LodMesh) -> [f32; 2] {
+    let points = level.mesh.parts.iter().flat_map(|p| &p.buffers.positions);
+    points.fold([0.0; 2], |[top, radius], p| [top.max(p[1]), radius.max(p[0].hypot(p[2]))])
+}
+
+/// Whether a level keeps the shape of the finest: with few leaves left, those of a small
+/// plant are stretched far out of it.
+fn in_shape(level: &LodMesh, finest: Option<[f32; 2]>) -> bool {
+    let [top, radius] = extent(level);
+    finest.is_none_or(|f| top <= 1.15 * f[0] && radius <= 1.35 * f[1])
+}
 
 /// The levels the game draws: the first meshes under [`FINEST`], then the impostor.
 fn kept(levels: &[LodMesh], height: f32) -> impl Iterator<Item = &LodMesh> {
@@ -308,8 +333,17 @@ fn kept(levels: &[LodMesh], height: f32) -> impl Iterator<Item = &LodMesh> {
     let fair = move |l: &&LodMesh| height < 1.6 || (l.triangles >= FEWEST && l.triangles as f32 >= COARSEST * full);
     let meshes = levels.iter().filter(|l| l.impostor.is_none());
     let light = meshes.filter(|l| l.triangles <= FINEST).enumerate().filter(move |(k, l)| *k == 0 || fair(l));
-    let light = light.map(|(_, l)| l).take(MESHES);
+    let finest = levels.first().map(extent);
+    let light = light.map(|(_, l)| l).filter(move |l| in_shape(l, finest)).take(MESHES);
     light.chain(levels.iter().filter(|l| l.impostor.is_some()))
+}
+
+/// The lightest mesh good enough for the shadow, when it is not drawn itself.
+fn caster<'a>(levels: &'a [LodMesh], kept: &[&LodMesh]) -> Option<&'a LodMesh> {
+    let finest = levels.first().map(extent);
+    let meshes = levels.iter().filter(|l| l.impostor.is_none() && l.triangles >= CASTER && in_shape(l, finest));
+    let drawn = kept.iter().filter(|l| l.impostor.is_none()).map(|l| l.triangles).min()?;
+    meshes.min_by_key(|l| l.triangles).filter(|l| l.triangles < drawn)
 }
 
 fn color_key(m: &Material) -> Option<(Use, Vec<u8>)> {

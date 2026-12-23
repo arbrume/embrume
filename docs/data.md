@@ -50,6 +50,7 @@ finds by offset and length. The structures are in `native/world/src/flora.rs`.
 - Species below 28 are those of `world.json`; the next ones are the undergrowth.
 - A model has up to three meshes, the finest first, then an impostor: 8 × 8 views of 256
   texels in octahedral order.
+- A level marked `caster` is never seen: it casts the shadow of the plant.
 - Vertex colours carry the occlusion of the crown. The four wind bytes are the place along the
   trunk, the place along the branch, the flutter of the leaf and the phase of the branch.
 - Textures are BC1, or BC3 when their alpha matters, with all their levels.

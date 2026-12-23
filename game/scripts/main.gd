@@ -16,6 +16,7 @@ var gathering := Gathering.new()
 var crafting := Crafting.new()
 var player := Player.new()
 var hud := Hud.new()
+var menu := Menu.new()
 var rain := Rain.new()
 var time := 0.0
 var playing := false
@@ -50,10 +51,10 @@ func _ready() -> void:
 	# The eye gets used to the shade of the woods and to the glare of the sea.
 	var eye := CameraAttributesPractical.new()
 	eye.auto_exposure_enabled = true
-	eye.auto_exposure_scale = 0.42
+	eye.auto_exposure_scale = 0.27
 	eye.auto_exposure_speed = 1.2
 	eye.auto_exposure_min_sensitivity = 22.0
-	eye.auto_exposure_max_sensitivity = 170.0
+	eye.auto_exposure_max_sensitivity = 110.0
 	camera.attributes = eye
 	add_child(camera)
 	camera.make_current()
@@ -95,6 +96,12 @@ func _start_game() -> void:
 	player.setup(landscape, sky, camera)
 	add_child(hud)
 	hud.setup(player, sky, landscape, crafting)
+	add_child(menu)
+	menu.setup(landscape)
+	menu.save_asked.connect(_save)
+	menu.quit_asked.connect(func() -> void:
+		_save()
+		get_tree().quit())
 	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
 		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
 	crafting.home = first_beach()
@@ -146,7 +153,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not playing:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		player.look(event.relative)
+		player.look(event.relative * menu.values.mouse)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not hud.bag_open:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -161,8 +168,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("map"):
 		hud.open_map(not hud.map_open)
 	elif event.is_action_pressed("save"):
-		Saving.write(self)
-		hud.say("Saved.")
+		_save()
 	elif event.is_action_pressed("faster"):
 		sky.speed = 20.0 if sky.speed < 2.0 else 1.0
 	elif event.is_action_pressed("ui_cancel"):
@@ -170,7 +176,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.open_bag(false)
 			hud.open_map(false)
 		else:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_viewport().set_input_as_handled()
+			menu.open(true)
+
+
+func _save() -> void:
+	Saving.write(self)
+	hud.say("Saved.")
 
 
 func _notification(what: int) -> void:

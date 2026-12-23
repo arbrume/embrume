@@ -14,6 +14,7 @@ boat takes you between islands.
 | R, F | hoist, lower the sail |
 | T | pass the time twenty times faster, and back |
 | F5 | save; closing the window saves too |
+| Escape | pause, settings, quit |
 
 Keys are named by their place on a US keyboard, and work at the same place on any other.
 

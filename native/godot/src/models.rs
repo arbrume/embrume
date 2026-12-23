@@ -21,6 +21,8 @@ pub struct Models {
     pub shapes: Vec<Shape>,
     /// Meshes of each model, from the finest.
     pub meshes: Vec<Vec<Gd<ArrayMesh>>>,
+    /// Meshes that only cast the shadow of a model, for those that have one.
+    pub casters: Vec<Option<Gd<ArrayMesh>>>,
     pub impostors: Option<Gd<ShaderMaterial>>,
     /// Bark and leaf materials, for the parameters that change with time.
     pub flora: Flora,
@@ -159,14 +161,16 @@ impl Models {
         let mut layer = -1.0;
         let mut shapes = Vec::new();
         let mut meshes = Vec::new();
+        let mut casters = Vec::new();
         for m in &flora.models {
             let impostor = m.levels.last().and_then(|l| l.impostor.as_ref()).map(|i| {
                 layer += 1.0;
                 [layer, i.center[1], i.radius]
             });
             shapes.push(Shape { species: m.species, height: m.height, trunk_radius: m.trunk_radius, impostor });
-            meshes.push(m.levels.iter().filter(|l| l.impostor.is_none()).map(|l| loader.mesh(l)).collect());
+            casters.push(m.levels.iter().find(|l| l.caster).map(|l| loader.mesh(l)));
+            meshes.push(m.levels.iter().filter(|l| l.impostor.is_none() && !l.caster).map(|l| loader.mesh(l)).collect());
         }
-        Ok(Self { shapes, meshes, impostors, flora })
+        Ok(Self { shapes, meshes, casters, impostors, flora })
     }
 }

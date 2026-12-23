@@ -55,7 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("{:16} {:.1?}", plant.key, start.elapsed());
     }
     let flora = packer.finish(&out)?;
-    let triangles: Vec<usize> = flora.models.iter().map(|m| m.levels[0].triangles).collect();
+    let triangles: Vec<usize> = flora.models.iter().map(|m| m.levels.iter().map(|l| l.triangles).max().unwrap_or(0)).collect();
     eprintln!("{} models, {} textures, {} triangles at the first level on average", flora.models.len(), flora.textures.len(), triangles.iter().sum::<usize>() / triangles.len().max(1));
     Ok(())
 }

@@ -43,9 +43,9 @@ impl View {
 pub struct Placer {
     land: Arc<Land>,
     shapes: Vec<Shape>,
-    /// First list of each model and the number of its meshes; one more list, for the
-    /// shadows, follows those of the meshes.
-    slots: Vec<(usize, usize)>,
+    /// First list of each model, the number of its meshes and whether another one casts its
+    /// shadow; one more list, for the shadows, follows those of the meshes.
+    slots: Vec<(usize, usize, bool)>,
     /// Models by species, from the shortest.
     of_species: Vec<Vec<usize>>,
 }
@@ -62,11 +62,11 @@ fn instance(at: [f32; 3], scale: f32, yaw: f32, custom: [f32; 4]) -> [f32; FLOAT
 }
 
 impl Placer {
-    pub fn new(land: Arc<Land>, shapes: Vec<Shape>, meshes: &[usize]) -> Self {
+    pub fn new(land: Arc<Land>, shapes: Vec<Shape>, meshes: &[(usize, bool)]) -> Self {
         let mut slots = Vec::new();
         let mut next = 0;
-        for n in meshes {
-            slots.push((next, *n));
+        for (n, own) in meshes {
+            slots.push((next, *n, *own));
             next += n + 1;
         }
         let mut of_species = vec![Vec::new(); PLANTS.len() + UNDERGROWTH.len()];
@@ -156,9 +156,9 @@ impl Placer {
 
     /// Files an instance under every level that shows at this distance: two where they fade.
     fn put(&self, lists: &mut Lists, model: usize, row: &[f32; FLOATS], away: f32, ends: &[f32; 3]) {
-        let (first, meshes) = self.slots[model];
-        // The lightest mesh casts the shadow of the nearer, finer ones.
-        if meshes > 1 && away <= ends[meshes.min(3) - 2] * 0.95 {
+        let (first, meshes, own) = self.slots[model];
+        // The lightest mesh casts the shadow of the nearer, finer ones; a caster that of all.
+        if own || meshes > 1 && away <= ends[meshes.min(3) - 2] * 0.95 {
             lists[first + meshes].extend_from_slice(row);
         }
         for k in 0..meshes.min(3) {
