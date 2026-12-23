@@ -1,7 +1,8 @@
 ## Starts the game: loads the world, then runs the sky, the landscape and the player.
 ##
-## Options after `--`: `--world=FOLDER`, `--data=FOLDER`, and for pictures
-## `--shot=x,z,height,yaw,pitch,hour,FILE` (repeated; yaw 0 looks north).
+## Options after `--`: `--world=FOLDER`, `--data=FOLDER`, `--new` to ignore the saved game,
+## `--script=res://FILE.gd` to run a scripted check, and for pictures
+## `--shot=x,z,height,yaw,pitch,hour,FILE` (repeated; yaw 0 looks north, 90 east).
 extends Node3D
 
 var data := "C:/rivebrume/data"
@@ -10,8 +11,18 @@ var world := RiveWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()
 var camera := Camera3D.new()
+var woods := Woodcutting.new()
+var gathering := Gathering.new()
+var crafting := Crafting.new()
+var player := Player.new()
+var hud := Hud.new()
+var rain := Rain.new()
 var time := 0.0
+var playing := false
+var ready_to_run := false
 var _shots: Array[PackedStringArray] = []
+var _fresh := false
+var _check := ""
 
 
 func _ready() -> void:
@@ -20,7 +31,10 @@ func _ready() -> void:
 		match parts[0]:
 			"--world": folder = parts[1]
 			"--data": data = parts[1]
+			"--new": _fresh = true
+			"--script": _check = parts[1]
 			"--shot": _shots.append(parts[1].split(","))
+	_bind_keys()
 	if not world.open(folder):
 		get_tree().quit(1)
 		return
@@ -31,21 +45,148 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	camera.far = 40000.0
-	camera.near = 0.12
+	camera.near = 0.1
 	camera.fov = 65.0
 	add_child(camera)
 	camera.make_current()
+	add_child(rain)
+	ready_to_run = true
 	if not _shots.is_empty():
 		_take_pictures()
+	else:
+		_start_game()
+
+
+func _bind_keys() -> void:
+	var keys := {
+		forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, run = KEY_SHIFT, use = KEY_E,
+		hoist = KEY_R, lower = KEY_F, bag = KEY_TAB, map = KEY_M, save = KEY_F5, faster = KEY_T,
+	}
+	for action: String in keys:
+		InputMap.add_action(action)
+		var event := InputEventKey.new()
+		# The place of the key, so that every keyboard layout works.
+		event.physical_keycode = keys[action]
+		InputMap.action_add_event(action, event)
+
+
+func _start_game() -> void:
+	add_child(woods)
+	woods.setup(landscape)
+	add_child(gathering)
+	gathering.setup(landscape)
+	add_child(crafting)
+	add_child(player)
+	crafting.player = player
+	crafting.landscape = landscape
+	crafting.sky = sky
+	crafting.woods = woods
+	player.woods = woods
+	player.gathering = gathering
+	player.crafting = crafting
+	player.setup(landscape, sky, camera)
+	add_child(hud)
+	hud.setup(player, sky, landscape, crafting)
+	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
+		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
+	crafting.home = first_beach()
+	player.position = crafting.home
+	player.yaw = PI
+	if _fresh or not Saving.read(self):
+		hud.say("Rivebrume. Gather sticks, flint and fibre; make an axe.")
+	sky.settle(player.position)
+	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	playing = true
+	if _check != "":
+		var script: Node = load(_check).new()
+		add_child(script)
+		script.run(self)
+
+
+## A low sandy shore of the temperate zone to begin on.
+func first_beach() -> Vector3:
+	var random := RandomNumberGenerator.new()
+	random.seed = world.seed()
+	var best := Vector3(0, -INF, 0)
+	var score := -INF
+	for k in 60000:
+		var at := Vector2(random.randf_range(-6500, 6500), random.randf_range(-2600, 900))
+		var y := world.height(at.x, at.y)
+		if y < 1.2 or y > 2.2:
+			continue
+		var flat := world.normal(at.x, at.y).y
+		var ground := world.ground(at.x, at.y)
+		var worth := flat * 30.0 + minf(ground.y, 0.6)
+		# Water deep enough for a boat close by.
+		for a in 8:
+			var d := -world.height(at.x + cos(a * PI / 4) * 32.0, at.y + sin(a * PI / 4) * 32.0)
+			if d > 1.0 and d < 6.0:
+				worth += 0.25
+		if worth > score:
+			score = worth
+			best = Vector3(at.x, y, at.y)
+	return best
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not playing:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		player.look(event.relative)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not hud.bag_open:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			player.swing()
+	elif event.is_action_pressed("use"):
+		var offer := player.offer()
+		if offer.has("act"):
+			offer.act.call()
+	elif event.is_action_pressed("bag"):
+		hud.open_bag(not hud.bag_open)
+	elif event.is_action_pressed("map"):
+		hud.open_map(not hud.map_open)
+	elif event.is_action_pressed("save"):
+		Saving.write(self)
+		hud.say("Saved.")
+	elif event.is_action_pressed("faster"):
+		sky.speed = 20.0 if sky.speed < 2.0 else 1.0
+	elif event.is_action_pressed("ui_cancel"):
+		if hud.bag_open or hud.map_open:
+			hud.open_bag(false)
+			hud.open_map(false)
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and playing and _check == "":
+		Saving.write(self)
 
 
 func _process(delta: float) -> void:
-	if landscape.world == null:
+	if not ready_to_run:
 		return
+	delta = minf(delta, 0.1)
 	time += delta
-	sky.advance(delta, camera.global_position, world, time)
+	if playing:
+		player.busy = hud.bag_open
+		player.advance(delta)
+		gathering.follow(player.position)
+		for boat in crafting.boats:
+			boat.time = time
+	var eye := camera.global_position
+	var depth := landscape.depth(eye.x, eye.z)
+	var surface := landscape.sea_height(eye.x, eye.z, time) if depth > 0.0 else -INF
+	sky.under_water = eye.y < surface
+	sky.advance(delta, eye, world, time)
 	landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
+	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
+	if playing:
+		hud.advance(delta)
+	landscape.listen(eye, sky)
 
 
 func _take_pictures() -> void:
@@ -56,16 +197,23 @@ func _take_pictures() -> void:
 		camera.global_position = Vector3(x, maxf(world.height(x, z), 0.0) + float(s[2]), z)
 		camera.rotation_degrees = Vector3(float(s[4]), -float(s[3]), 0)
 		sky.hours = float(s[5])
-		sky.settle(camera.global_position)
-		landscape.sea.blow(sky.weather.at(x, z, sky.hours).wind, 4000.0)
-		for k in 20:
-			await get_tree().process_frame
-		while not landscape.forest.settled():
-			await get_tree().process_frame
-		var start := Time.get_ticks_usec()
-		for k in 60:
-			await get_tree().process_frame
-		var each := (Time.get_ticks_usec() - start) / 60000.0
-		get_viewport().get_texture().get_image().save_png(s[6])
-		print("%s: %.1f ms a frame, %s, %s" % [s[6], each, landscape.forest.statistics(), sky.here])
+		await picture(s[6])
 	get_tree().quit()
+
+
+## Waits until everything in sight is loaded, then writes the picture.
+func picture(file: String) -> void:
+	var eye := camera.global_position
+	sky.settle(eye)
+	landscape.sea.blow(sky.weather.at(eye.x, eye.z, sky.hours).wind, 4000.0)
+	for k in 20:
+		await get_tree().process_frame
+	while not landscape.forest.settled():
+		await get_tree().process_frame
+	var start := Time.get_ticks_usec()
+	for k in 60:
+		await get_tree().process_frame
+	var each := (Time.get_ticks_usec() - start) / 60000.0
+	get_viewport().get_texture().get_image().save_png(file)
+	var tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0
+	print("%s: %.1f ms a frame, %.1f M triangles, %s, %s" % [file, each, tris, landscape.forest.statistics(), sky.here])

@@ -40,6 +40,9 @@ func setup(world_seed: int) -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.12
+	environment.adjustment_saturation = 1.18
 	environment.ssao_enabled = true
 	environment.ssao_radius = 1.6
 	environment.ssao_intensity = 1.6
@@ -55,10 +58,10 @@ func setup(world_seed: int) -> void:
 	add_child(holder)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 420.0
-	sun.directional_shadow_split_1 = 0.045
-	sun.directional_shadow_split_2 = 0.14
-	sun.directional_shadow_split_3 = 0.4
+	sun.directional_shadow_max_distance = 170.0
+	sun.directional_shadow_split_1 = 0.06
+	sun.directional_shadow_split_2 = 0.18
+	sun.directional_shadow_split_3 = 0.45
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
@@ -148,7 +151,7 @@ func _air(eye: Vector3) -> void:
 		return
 	var lit := day_light()
 	environment.fog_aerial_perspective = 0.85
-	environment.fog_density = 0.000028 * haze + 0.0045 * pow(here.fog, 2.0) + 0.00018 * here.rain
+	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.00018 * here.rain
 	environment.fog_light_color = Color(0.62, 0.72, 0.84)
 	environment.fog_light_energy = 0.9 * lit + 0.006
 	environment.fog_sun_scatter = 0.12

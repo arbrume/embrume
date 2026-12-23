@@ -8,12 +8,16 @@ var sea := RiveSea.new()
 var ground := Clipmap.new()
 var water := Clipmap.new()
 var water_material := ShaderMaterial.new()
+var sounds := Sounds.new()
 
 var _ground_material := ShaderMaterial.new()
+var _materials := {}
+var _data := ""
 
 
 func setup(loaded: RiveWorld, data: String) -> bool:
 	world = loaded
+	_data = data
 	RenderingServer.global_shader_parameter_set("height_map", _keep(world.height_image()))
 	RenderingServer.global_shader_parameter_set("ground_map", _keep(world.ground_image()))
 	add_child(forest)
@@ -24,6 +28,9 @@ func setup(loaded: RiveWorld, data: String) -> bool:
 	water_material.set_shader_parameter("ripples", ImageTexture.create_from_image(RiveNoise.ripples()))
 	add_child(ground)
 	add_child(water)
+	add_child(Grass.new())
+	add_child(sounds)
+	_add_streams()
 	ground.setup(_ground_material, 8, 0.5, true)
 	water.setup(water_material, 11, 0.25, false)
 	return true
@@ -64,6 +71,85 @@ func _setup_ground(folder: String) -> void:
 	var canopy := ImageTexture.create_from_image(world.canopy_image())
 	material.set_shader_parameter("canopy_map", canopy)
 	material.set_shader_parameter("species_map", canopy)
+
+
+## Bark of a species, as Arbrume textures it, for logs.
+func bark_material(species: int) -> Material:
+	var key := "bark%d" % species
+	if not _materials.has(key):
+		var material := StandardMaterial3D.new()
+		var source := forest.bark(species)
+		if source:
+			material.albedo_texture = source.get_shader_parameter("albedo_map")
+			var tint: Vector3 = source.get_shader_parameter("base_color")
+			material.albedo_color = Color(tint.x, tint.y, tint.z).linear_to_srgb()
+			material.normal_enabled = source.get_shader_parameter("has_normal")
+			material.normal_texture = source.get_shader_parameter("normal_map")
+		material.roughness = 0.95
+		_materials[key] = material
+	return _materials[key]
+
+
+## Sawn or hewn wood: "planks" or "cut".
+func wood_material(kind: String) -> Material:
+	if not _materials.has(kind):
+		var material := StandardMaterial3D.new()
+		var read := func(part: String) -> Texture2D:
+			var image := Image.load_from_file("%s/wood/%s_%s.png" % [_data, kind, part])
+			image.generate_mipmaps()
+			return ImageTexture.create_from_image(image)
+		material.albedo_texture = read.call("color")
+		material.normal_enabled = true
+		material.normal_texture = read.call("normal")
+		material.roughness_texture = read.call("rough")
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_materials[kind] = material
+	return _materials[kind]
+
+
+## Ribbons of water along the streams.
+func _add_streams() -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for line in world.streams():
+		var way := 0.0
+		var before := []
+		for k in line.size():
+			var p := line[k]
+			var ahead := line[mini(k + 1, line.size() - 1)]
+			var behind := line[maxi(k - 1, 0)]
+			var along := Vector3(ahead.x - behind.x, 0, ahead.z - behind.z).normalized()
+			var side := Vector3(-along.z, 0, along.x) * (p.w * 0.5 + 0.8)
+			var middle := Vector3(p.x, p.y, p.z)
+			if k > 0:
+				way += middle.distance_to(Vector3(behind.x, behind.y, behind.z))
+			var pair := [middle - side, middle + side, way]
+			if k > 0:
+				for c: Array in [[before[0], 0.0, before[2]], [before[1], 1.0, before[2]], [pair[0], 0.0, way], [before[1], 1.0, before[2]], [pair[1], 1.0, way], [pair[0], 0.0, way]]:
+					tool.set_normal(Vector3.UP)
+					tool.set_uv(Vector2(c[1], c[2]))
+					tool.set_uv2(Vector2(clampf((behind.y - p.y) / maxf(middle.distance_to(Vector3(behind.x, behind.y, behind.z)), 0.1), 0.0, 1.0), p.w))
+					tool.add_vertex(c[0])
+			before = pair
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/stream.gdshader")
+	material.set_shader_parameter("ripples", water_material.get_shader_parameter("ripples"))
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## Sets the level of the sounds around: the surf grows with the sea and dies inland.
+func listen(eye: Vector3, sky: Sky3D) -> void:
+	var near := 0.0
+	for k in 8:
+		for reach: float in [12.0, 45.0, 110.0]:
+			if world.height(eye.x + cos(k * PI / 4) * reach, eye.z + sin(k * PI / 4) * reach) < 0.0:
+				near = maxf(near, 1.0 / (1.0 + reach / 30.0))
+	var surf := near * clampf(0.25 + sea.significant_height() * 0.5, 0.0, 1.0)
+	sounds.ambience(sky.wind.length(), surf, sky.here.rain, sky.under_water)
 
 
 ## Depth of the water over a place, in meters; negative on land.

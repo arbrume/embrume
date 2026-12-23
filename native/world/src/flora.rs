@@ -27,6 +27,8 @@ pub struct Span {
 pub struct Texture {
     pub width: u32,
     pub height: u32,
+    /// BC1 with one bit of alpha; BC3 otherwise.
+    pub one_bit: bool,
     pub span: Span,
 }
 
@@ -94,6 +96,7 @@ pub struct Flora {
 struct Packed {
     width: u32,
     height: u32,
+    one_bit: bool,
     bytes: Vec<u8>,
 }
 
@@ -105,6 +108,8 @@ enum Use {
     Atlas(u32),
     /// Normals, whose alpha may hold a height.
     Normal,
+    /// The same for an impostor, at half the size of its colours.
+    AtlasNormal,
 }
 
 fn mips(image: &Image, usage: Use) -> Result<Vec<MipLevel>, String> {
@@ -112,6 +117,7 @@ fn mips(image: &Image, usage: Use) -> Result<Vec<MipLevel>, String> {
         Use::Color(cutoff) => mip_chain(image, MipAlpha::Coverage, f32::from(cutoff) / 255.0),
         Use::Atlas(tile) => mip_chain(image, MipAlpha::Dither { tile }, 0.5),
         Use::Normal => Ok(plain_mips(image)),
+        Use::AtlasNormal => Ok(plain_mips(image).split_off(1)),
     }
 }
 
@@ -154,14 +160,18 @@ fn rgba(image: Image) -> Image {
 fn compress(png: &[u8], usage: Use) -> Result<Packed, String> {
     let image = rgba(arbrume_texture::decode_image(png)?);
     let mut bytes = Vec::new();
-    for level in mips(&image, usage)? {
+    // The coverage of an atlas is dithered: one bit of alpha holds it.
+    let format = if matches!(usage, Use::Atlas(_)) { Format::Bc1 } else { Format::Bc3 };
+    let levels = mips(&image, usage)?;
+    let (width, height) = (levels[0].width, levels[0].height);
+    for level in levels {
         let (w, h) = (level.width as usize, level.height as usize);
         let start = bytes.len();
-        bytes.resize(start + Format::Bc3.compressed_size(w, h), 0);
+        bytes.resize(start + format.compressed_size(w, h), 0);
         let params = Params { algorithm: texpresso::Algorithm::RangeFit, ..Params::default() };
-        Format::Bc3.compress(&level.rgba, w, h, params, &mut bytes[start..]);
+        format.compress(&level.rgba, w, h, params, &mut bytes[start..]);
     }
-    Ok(Packed { width: image.width, height: image.height, bytes })
+    Ok(Packed { width, height, one_bit: format == Format::Bc1, bytes })
 }
 
 /// Writes `flora.bin` and gathers `flora.json`.
@@ -198,7 +208,7 @@ impl Packer {
         for (key, p) in fresh.into_iter().zip(packed) {
             let span = self.put(&p.bytes)?;
             self.known.insert(key, self.flora.textures.len());
-            self.flora.textures.push(Texture { width: p.width, height: p.height, span });
+            self.flora.textures.push(Texture { width: p.width, height: p.height, one_bit: p.one_bit, span });
         }
         Ok(())
     }
@@ -230,7 +240,7 @@ impl Packer {
                 let png = |p: &Option<Vec<u8>>| p.clone().ok_or("an impostor without its atlas");
                 let keys = [
                     (Use::Atlas(layout.frame_size), png(&part.material.base_color_texture)?),
-                    (Use::Normal, png(&part.material.normal_texture)?),
+                    (Use::AtlasNormal, png(&part.material.normal_texture)?),
                 ];
                 self.textures(keys.to_vec())?;
                 Some(Impostor {
@@ -281,8 +291,8 @@ impl Packer {
     }
 }
 
-/// Most triangles of the finest level: some hundred trees are drawn with it.
-const FINEST: usize = 70_000;
+/// Most triangles of the finest level: some tens of trees are drawn with it.
+const FINEST: usize = 130_000;
 /// Mesh levels of a model.
 const MESHES: usize = 3;
 

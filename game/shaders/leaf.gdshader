@@ -12,6 +12,7 @@ uniform bool has_normal = false;
 varying flat vec2 range;
 varying flat vec2 variety;
 varying vec3 world;
+varying flat float sunny;
 
 void vertex() {
 	range = INSTANCE_CUSTOM.zw;
@@ -21,6 +22,7 @@ void vertex() {
 	float above = at.y - foot.y;
 	at = sway(at, foot, CUSTOM0, max(above / max(CUSTOM0.x, 0.05), 1.0), INSTANCE_CUSTOM.x);
 	world = at;
+	sunny = cloud_light(foot);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
@@ -36,16 +38,16 @@ void fragment() {
 	ROUGHNESS = mix(base_roughness, 0.3, wetness * 0.6);
 	SPECULAR = 0.35;
 	// A share of the light goes through the blade and leaves it yellower.
-	BACKLIGHT = ALBEDO * vec3(0.95, 1.0, 0.45) * 0.9;
+	BACKLIGHT = ALBEDO * vec3(0.95, 1.0, 0.45) * 0.75;
 }
 
 void light() {
-	float through = LIGHT_IS_DIRECTIONAL ? cloud_light(world) : 1.0;
+	float through = LIGHT_IS_DIRECTIONAL ? sunny : 1.0;
 	float n = dot(NORMAL, LIGHT);
 	vec3 lit = ATTENUATION * LIGHT_COLOR / PI * through;
 	DIFFUSE_LIGHT += lit * (0.12 + 0.88 * clamp(n, 0.0, 1.0));
 	DIFFUSE_LIGHT += lit * BACKLIGHT / max(ALBEDO, vec3(0.001)) * clamp(-n, 0.0, 1.0) * 0.7;
 	vec3 h = normalize(LIGHT + VIEW);
-	float gloss = exp2(9.0 * (1.0 - ROUGHNESS));
-	SPECULAR_LIGHT += lit * SPECULAR_AMOUNT * 0.09 * (gloss + 2.0) * 0.5 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss) * step(0.0, n);
+	float gloss = exp2(8.0 * (1.0 - ROUGHNESS));
+	SPECULAR_LIGHT += lit * SPECULAR_AMOUNT * 0.08 * (gloss + 8.0) * 0.125 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss) * step(0.0, n);
 }

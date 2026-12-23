@@ -65,7 +65,7 @@ fn settings(seed: u64) -> GroupSettings {
     library.lod.lod.levels = 6;
     library.lod.lod.triangle_ratio = 0.22;
     library.lod.wind = true;
-    library.lod.impostor = Some(ImpostorOptions::default());
+    library.lod.impostor = Some(ImpostorOptions { frame_size: 256, supersampling: 2, ..ImpostorOptions::default() });
     GroupSettings { age_bands: 3, vigor_bands: 1, variants: 2, seed, library, ..GroupSettings::default() }
 }
 

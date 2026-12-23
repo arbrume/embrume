@@ -91,10 +91,10 @@ float cloud_density(vec3 p, vec4 w, bool detailed) {
 	if (body <= 0.0) {
 		return 0.0;
 	}
-	float n = texture(cloud_noise, q / 2300.0).r;
-	body = clamp((body - (1.0 - n) * 0.62) / 0.42, 0.0, 1.0);
+	float n = texture(cloud_noise, q / 1900.0).r;
+	body = clamp((body - (1.0 - n) * mix(0.95, 0.6, layer)) / 0.35, 0.0, 1.0);
 	if (detailed && body > 0.0) {
-		float small = texture(cloud_noise, q / 520.0 + vec3(0.0, -clock * 0.004, 0.0)).g;
+		float small = texture(cloud_noise, q / 430.0 + vec3(0.0, -clock * 0.004, 0.0)).g;
 		body = clamp(body - (1.0 - small) * 0.42 * (1.0 - body * 0.6), 0.0, 1.0);
 	}
 	return body * 0.045 * mix(1.0, 1.4, layer);

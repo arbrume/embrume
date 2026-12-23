@@ -11,6 +11,7 @@ uniform bool has_normal = false;
 
 varying flat vec2 range;
 varying vec3 world;
+varying flat float sunny;
 varying float above;
 
 void vertex() {
@@ -20,6 +21,7 @@ void vertex() {
 	above = at.y - foot.y;
 	at = sway(at, foot, CUSTOM0, max(above / max(CUSTOM0.x, 0.05), 1.0), INSTANCE_CUSTOM.x);
 	world = at;
+	sunny = cloud_light(foot);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
@@ -49,6 +51,6 @@ void fragment() {
 
 void light() {
 	float n = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
-	float through = LIGHT_IS_DIRECTIONAL ? cloud_light(world) : 1.0;
+	float through = LIGHT_IS_DIRECTIONAL ? sunny : 1.0;
 	DIFFUSE_LIGHT += n * ATTENUATION * LIGHT_COLOR / PI * through;
 }

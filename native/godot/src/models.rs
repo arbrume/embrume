@@ -50,7 +50,8 @@ impl Loader {
 
     fn image(&self, t: &Texture) -> Option<Gd<Image>> {
         let bytes = PackedByteArray::from(self.slice(t.span));
-        Image::create_from_data(t.width as i32, t.height as i32, true, image::Format::DXT5, &bytes)
+        let format = if t.one_bit { image::Format::DXT1 } else { image::Format::DXT5 };
+        Image::create_from_data(t.width as i32, t.height as i32, true, format, &bytes)
     }
 
     fn texture(&mut self, index: usize) -> Option<Gd<ImageTexture>> {

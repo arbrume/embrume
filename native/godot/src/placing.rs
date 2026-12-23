@@ -15,13 +15,13 @@ use crate::world::Land;
 /// Floats per instance: three rows of the transform, then the custom data.
 pub const FLOATS: usize = 16;
 /// Distances at which the mesh levels end, in meters. The shaders fade over the last tenth.
-pub const LEVELS: [f32; 3] = [18.0, 52.0, 135.0];
+pub const LEVELS: [f32; 3] = [12.0, 32.0, 75.0];
 /// The same for the small plants.
 const SMALL_LEVELS: [f32; 3] = [5.0, 16.0, 60.0];
 /// Side of the cells that hold one small plant at most.
 const SMALL_CELL: f32 = 1.3;
 /// Trees closer than this are drawn behind the camera too, for their shadows.
-const AROUND: f32 = 70.0;
+const AROUND: f32 = 40.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct View {
@@ -43,7 +43,8 @@ impl View {
 pub struct Placer {
     land: Arc<Land>,
     shapes: Vec<Shape>,
-    /// First mesh of each model among all meshes, and the number of its meshes.
+    /// First list of each model and the number of its meshes; one more list, for the
+    /// shadows, follows those of the meshes.
     slots: Vec<(usize, usize)>,
     /// Models by species, from the shortest.
     of_species: Vec<Vec<usize>>,
@@ -66,7 +67,7 @@ impl Placer {
         let mut next = 0;
         for n in meshes {
             slots.push((next, *n));
-            next += n;
+            next += n + 1;
         }
         let mut of_species = vec![Vec::new(); PLANTS.len() + UNDERGROWTH.len()];
         for (k, s) in shapes.iter().enumerate() {
@@ -119,7 +120,7 @@ impl Placer {
 
     /// The instances of every mesh for one view.
     pub fn near(&self, view: &View) -> Lists {
-        let count = self.slots.last().map_or(0, |s| s.0 + s.1);
+        let count = self.slots.last().map_or(0, |s| s.0 + s.1 + 1);
         let empty = || vec![Vec::new(); count];
         let reach = LEVELS[2] * view.quality;
         let tiles: Vec<usize> = Land::tiles_near(view.eye.x, view.eye.z, reach).collect();
@@ -156,6 +157,10 @@ impl Placer {
     /// Files an instance under every level that shows at this distance: two where they fade.
     fn put(&self, lists: &mut Lists, model: usize, row: &[f32; FLOATS], away: f32, ends: &[f32; 3]) {
         let (first, meshes) = self.slots[model];
+        // The lightest mesh casts the shadow of the nearer, finer ones.
+        if meshes > 1 && away <= ends[meshes.min(3) - 2] {
+            lists[first + meshes].extend_from_slice(row);
+        }
         for k in 0..meshes.min(3) {
             let start = if k == 0 { 0.0 } else { ends[k - 1] * 0.9 };
             if away >= start && away <= ends[k] {

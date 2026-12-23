@@ -107,10 +107,10 @@ void fragment() {
 
 	// Foam where crests fold over and where the waves run up the shore.
 	float lace = fractal(rest / 1.7 + r3 * 0.5) * 0.6 + fractal(rest / 0.42 - wind.xy * clock * 0.1) * 0.4;
-	float break_line = smoothstep(0.62, 0.30, fold) * smoothstep(5.0, 11.0, wind.z);
+	float break_line = smoothstep(0.60, 0.22, fold) * smoothstep(6.0, 15.0, wind.z);
 	float swash = 0.5 + 0.5 * sin(depth * 2.4 + clock * 0.75 + fractal(rest / 9.0) * 5.0);
 	float shore = smoothstep(1.7 + significant, 0.0, depth) * mix(0.35, 1.0, swash) * clamp(0.35 + significant, 0.0, 1.0);
-	float foam = smoothstep(0.62, 0.85, lace + max(break_line * 0.55, shore * 0.5)) * clamp(break_line + shore, 0.0, 1.0);
+	float foam = smoothstep(0.72, 0.92, lace + max(break_line, shore) * 0.45) * smoothstep(0.0, 0.35, break_line + shore);
 	foam = clamp(foam + smoothstep(0.12, 0.0, behind) * 0.4, 0.0, 1.0);
 	foam *= exp(-away / 2500.0);
 

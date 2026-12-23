@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::multi_mesh::TransformFormat;
-use godot::classes::{MultiMesh, MultiMeshInstance3D, QuadMesh};
+use godot::classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, QuadMesh, ShaderMaterial};
 use godot::prelude::*;
 use rive_world::grid::SIZE;
 use rive_world::pack::{TILE, TILES};
@@ -64,6 +64,15 @@ fn multimesh(mesh: &Gd<godot::classes::Mesh>) -> Gd<MultiMesh> {
     m
 }
 
+/// The meshes of a model with their part in the shadows: the lightest casts them all.
+fn casters(meshes: &[Gd<ArrayMesh>]) -> Vec<(Gd<ArrayMesh>, ShadowCastingSetting)> {
+    let last = meshes.len().saturating_sub(1);
+    let own = |k: usize| if k == last { ShadowCastingSetting::ON } else { ShadowCastingSetting::OFF };
+    let mut out: Vec<_> = meshes.iter().enumerate().map(|(k, m)| (m.clone(), own(k))).collect();
+    out.extend(meshes.last().map(|m| (m.clone(), ShadowCastingSetting::SHADOWS_ONLY)));
+    out
+}
+
 fn fill(m: &mut Gd<MultiMesh>, data: &[f32]) {
     let count = (data.len() / FLOATS) as i32;
     // Growing by powers of two spares most reallocations.
@@ -94,8 +103,9 @@ impl RiveForest {
         };
         let meshes: Vec<usize> = models.meshes.iter().map(Vec::len).collect();
         let placer = Arc::new(Placer::new(land, models.shapes.clone(), &meshes));
-        for mesh in models.meshes.iter().flatten() {
+        for (mesh, setting) in models.meshes.iter().flat_map(|m| casters(m)) {
             let mut node = MultiMeshInstance3D::new_alloc();
+            node.set_cast_shadows_setting(setting);
             node.set_multimesh(&multimesh(&mesh.clone().upcast()));
             node.set_visible(false);
             let half = SIZE;
@@ -182,6 +192,16 @@ impl RiveForest {
             *e = (e.0 + Vector3::new(r, g, b), e.1 + 1.0);
         }
         sum.into_iter().map(|(c, n)| c / n.max(1.0)).collect()
+    }
+
+    /// Material of the bark of a species.
+    #[func]
+    fn bark(&self, species: i32) -> Option<Gd<ShaderMaterial>> {
+        let m = self.models.as_ref()?;
+        let model = m.shapes.iter().rposition(|s| s.species == species as usize)?;
+        let level = m.flora.models[model].levels.first()?;
+        let part = level.parts.iter().position(|p| !p.leaf)?;
+        m.meshes[model].first()?.surface_get_material(part as i32)?.try_cast().ok()
     }
 
     #[func]

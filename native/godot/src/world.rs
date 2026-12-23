@@ -4,7 +4,7 @@ use std::sync::{Arc, RwLock};
 
 use godot::classes::{Image, image};
 use godot::prelude::*;
-use rive_world::climate::{latitude, seasonality};
+use rive_world::climate::{Biome, latitude, seasonality};
 use rive_world::grid::{Grid, SIZE};
 use rive_world::pack::{MAPS, Meta, TEMPERATURE, TILE, TILES, Tree, read_trees};
 
@@ -177,6 +177,20 @@ impl RiveWorld {
     fn biome_image(&self) -> Option<Gd<Image>> {
         let bytes = PackedByteArray::from(self.land.as_ref()?.biome.as_slice());
         Image::create_from_data(MAPS as i32, MAPS as i32, false, image::Format::R8, &bytes)
+    }
+
+    /// The chart of the islands: biomes under a hill shade, 1024 texels per side.
+    #[func]
+    fn map_image(&self) -> Option<Gd<Image>> {
+        let l = self.land.as_ref()?;
+        let small = l.heights.reduced(l.heights.n / 1024);
+        let k = MAPS / 1024;
+        let texels = rive_world::image::shaded(&small, |c| {
+            let code = l.biome[(c / 1024) * k * MAPS + (c % 1024) * k];
+            Biome::ALL.get(usize::from(code)).map_or([0.5; 3], |b| b.color())
+        });
+        let bytes: PackedByteArray = texels.iter().flatten().copied().collect();
+        Image::create_from_data(1024, 1024, false, image::Format::RGB8, &bytes)
     }
 
     /// The streams, each a line of (x, level, z, width).

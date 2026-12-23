@@ -7,7 +7,7 @@ uniform sampler2DArray albedo_atlas : source_color, repeat_disable, filter_neare
 uniform sampler2DArray normal_atlas : repeat_disable, filter_linear_mipmap;
 uniform float frames = 8.0;
 // Distance at which the impostors take over from the meshes.
-uniform float start = 135.0;
+uniform float start = 75.0;
 
 varying flat vec2 cell_a;
 varying flat vec2 cell_b;
@@ -20,6 +20,7 @@ varying flat float layer;
 varying flat float seed;
 varying flat vec2 turn;
 varying vec3 world;
+varying flat float sunny;
 varying flat vec3 foot;
 
 vec2 grid_point(vec3 d) {
@@ -75,7 +76,7 @@ void vertex() {
 	uv_a = frame_uv(cell_a, local, view, radius);
 	uv_b = frame_uv(cell_b, local, view, radius);
 	uv_c = frame_uv(cell_c, local, view, radius);
-	// Slightly towards the eye, so that slopes do not cut the crowns.
+	sunny = cloud_light(center);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 	NORMAL = to_eye;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
@@ -104,7 +105,8 @@ void fragment() {
 	vec3 at = vec3(atlas_uv(cell, uv), layer);
 	vec2 dx = dFdx(uv_a) * 0.5 / frames, dy = dFdy(uv_a) * 0.5 / frames;
 	vec4 texel = textureGrad(albedo_atlas, at, dx, dy);
-	if (texel.a < 0.5) {
+	// Godot reads BC1 without its alpha: the empty texels come out black.
+	if (max(texel.r, max(texel.g, texel.b)) < 0.002) {
 		discard;
 	}
 	vec3 n = textureGrad(normal_atlas, at, dx, dy).xyz * 2.0 - 1.0;
@@ -120,7 +122,7 @@ void fragment() {
 
 void light() {
 	float n = dot(NORMAL, LIGHT);
-	float through = LIGHT_IS_DIRECTIONAL ? cloud_light(world) : 1.0;
+	float through = LIGHT_IS_DIRECTIONAL ? sunny : 1.0;
 	vec3 lit = ATTENUATION * LIGHT_COLOR / PI * through;
 	DIFFUSE_LIGHT += lit * (clamp(n, 0.0, 1.0) * 0.8 + 0.12 + 0.18 * clamp(-n, 0.0, 1.0));
 }

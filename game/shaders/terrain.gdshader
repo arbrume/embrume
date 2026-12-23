@@ -135,10 +135,10 @@ void fragment() {
 	vec3 t = normalize(vec3(n.y, -n.x, 0.0)), b = normalize(cross(t, n));
 	up = normalize(n + (t * s.normal.x - b * s.normal.y) * 0.8);
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
-	float soaked = max(wetness * 0.8, smoothstep(1.1, 0.2, level));
+	float soaked = max(wetness * 0.7, smoothstep(0.9, 0.1, level) * 0.85);
 	soaked = max(soaked, smoothstep(10.5, 13.0, wet) * 0.6);
 	ALBEDO = s.color * (1.0 - 0.45 * soaked);
-	ROUGHNESS = mix(s.rough, 0.25, soaked * 0.7);
+	ROUGHNESS = mix(s.rough, 0.38, soaked * 0.7);
 	AO = s.ao * mix(1.0, 0.55, shade * smoothstep(200.0, 500.0, away));
 	SPECULAR = 0.35;
 }
@@ -151,5 +151,5 @@ void light() {
 	DIFFUSE_LIGHT += lit;
 	vec3 h = normalize(LIGHT + VIEW);
 	float gloss = exp2(10.0 * (1.0 - ROUGHNESS));
-	SPECULAR_LIGHT += lit * SPECULAR_AMOUNT * 0.08 * (gloss + 2.0) * 0.5 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss);
+	SPECULAR_LIGHT += lit * SPECULAR_AMOUNT * 0.08 * (gloss + 8.0) * 0.125 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss);
 }

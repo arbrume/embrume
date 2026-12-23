@@ -1,4 +1,4 @@
-"""Packs the ground materials of the terrain: `ground.py TEXTURES OUT_DIR`.
+"""Packs the ground materials of the terrain: `ground.py TEXTURES OUT_DIR/ground`.
 
 TEXTURES holds one folder per Poly Haven texture (CC0) with its 2k JPEG maps. Each layer
 becomes two PNG files of 1024 texels: `<layer>_a.png`, colour and height, and
@@ -33,6 +33,8 @@ LAYERS = [
     ("sea_rock", "rock_face_04", 4.0),
 ]
 SIDE = 1024
+# Materials of the things the player builds: colour, normals and roughness apart.
+WOOD = {"planks": "weathered_brown_planks", "cut": "rough_wood"}
 
 
 def read(folder: Path, *names: str, mode: str = "L") -> np.ndarray:
@@ -60,12 +62,22 @@ def pack(source: Path, out: Path, layer: tuple[str, str, float]) -> dict:
     return {"name": name, "source": f"polyhaven:{texture}", "size": size, "mean": linear.mean((0, 1)).round(4).tolist()}
 
 
+def copy_wood(source: Path, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    for name, texture in WOOD.items():
+        folder = source / texture
+        Image.fromarray(read(folder, "diff", "diffuse", mode="RGB")).save(out / f"{name}_color.png")
+        Image.fromarray(read(folder, "nor_gl", mode="RGB")).save(out / f"{name}_normal.png")
+        Image.fromarray(read(folder, "rough")).save(out / f"{name}_rough.png")
+
+
 def main() -> None:
     source, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as pool:
         layers = list(pool.map(lambda layer: pack(source, out, layer), LAYERS))
     (out / "ground.json").write_text(json.dumps(layers, indent=1), encoding="utf-8")
+    copy_wood(source, out.parent / "wood")
 
 
 if __name__ == "__main__":
