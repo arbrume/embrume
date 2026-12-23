@@ -7,7 +7,7 @@ extends Node
 
 const SIZE := Vector2i(4096, 1024)
 const STRIPS := 32
-## Meters in less than a second that only waking elsewhere can cover.
+## Meters that only waking elsewhere can cover while two panoramas are drawn.
 const JUMP := 500.0
 
 var weather: Image
