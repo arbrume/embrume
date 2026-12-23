@@ -121,6 +121,8 @@ func _build_texts(root: Control) -> void:
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dot.offset_right = 3
 	dot.offset_bottom = 3
+	# A captured pointer sits on the dot, which would keep every motion and click for itself.
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dot)
 
 

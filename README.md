@@ -48,6 +48,8 @@ Tried on Windows with an RTX 5070. The plants alone take about 2 GB of video mem
 ```sh
 cargo test --release --manifest-path native/Cargo.toml
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.gd  # plays by itself, two minutes
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/mouse.gd  # the captured mouse, some seconds
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker and cost of the clouds
 ```
 
 ## Documentation
