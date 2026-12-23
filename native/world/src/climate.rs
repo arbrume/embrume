@@ -1,0 +1,222 @@
+//! Climate and biomes.
+//!
+//! The map stands for a much larger archipelago: from its north to its south edge it goes
+//! through 56 degrees of latitude, so that one voyage meets the biomes of an ocean margin
+//! in their real order. Everything else follows from usual relations: sea-level
+//! temperature by latitude, a lapse rate, the wind belts, rain forced by relief, and
+//! Holdridge's evapotranspiration.
+
+use rayon::prelude::*;
+use serde::Serialize;
+
+use crate::grid::{Grid, SIZE, fbm, smoothstep};
+
+/// Virtual latitude of the north and the south edge of the map, in degrees north.
+pub const LATITUDE: [f32; 2] = [70.0, 14.0];
+/// Fall of temperature with altitude, in degrees Celsius per meter.
+const LAPSE: f32 = 0.0065;
+/// Samples per side of the climate maps.
+pub const SAMPLES: usize = 512;
+
+/// Climate of the sea shore by latitude: mean annual temperature in degrees Celsius and
+/// annual rain in millimeters. Close to the Atlantic coasts, with the desert belt as narrow
+/// and as wet as its islands (Canaries, Cape Verde).
+const SHORE: [(f32, f32, f32); 9] = [
+    (14.0, 27.0, 1900.0),
+    (20.0, 25.5, 1350.0),
+    (25.0, 23.5, 800.0),
+    (30.0, 21.0, 430.0),
+    (35.0, 18.5, 470.0),
+    (42.0, 15.0, 720.0),
+    (49.0, 11.3, 950.0),
+    (57.0, 7.5, 1050.0),
+    (70.0, 1.5, 750.0),
+];
+
+/// Temperature and rain of [`SHORE`] at a latitude.
+fn shore(latitude: f32) -> (f32, f32) {
+    let last = SHORE.len() - 1;
+    let k = SHORE.iter().rposition(|r| r.0 <= latitude).unwrap_or(0).min(last - 1);
+    let (a, b) = (SHORE[k], SHORE[k + 1]);
+    let t = ((latitude - a.0) / (b.0 - a.0)).clamp(0.0, 1.0);
+    (a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
+}
+
+pub fn latitude(z: f32) -> f32 {
+    let t = (z / SIZE + 0.5).clamp(0.0, 1.0);
+    LATITUDE[0] + (LATITUDE[1] - LATITUDE[0]) * t
+}
+
+/// Mean annual temperature at sea level.
+pub fn sea_temperature(latitude: f32) -> f32 {
+    shore(latitude).0
+}
+
+/// Half the difference between the warmest and the coldest month.
+pub fn seasonality(latitude: f32) -> f32 {
+    1.2 + 5.8 * smoothstep(14.0, 44.0, latitude)
+}
+
+fn base_rain(latitude: f32) -> f32 {
+    shore(latitude).1
+}
+
+/// Maps of the climate, `SAMPLES` per side.
+#[derive(Debug, Clone)]
+pub struct Climate {
+    /// Mean annual temperature, in degrees Celsius.
+    pub temperature: Grid,
+    /// Annual rain, in millimeters.
+    pub rain: Grid,
+}
+
+/// The prevailing wind blows from the west north of the horse latitudes and from the east
+/// in the trades.
+fn westerly(latitude: f32) -> bool {
+    latitude > 30.0
+}
+
+/// Rain factor of one row: moist air drops water where the ground lifts it and dries the
+/// lee, then takes up water again over the sea.
+fn orographic(row: &[f32], cell: f32, west: bool) -> Vec<f32> {
+    let n = row.len();
+    let at = |k: usize| if west { k } else { n - 1 - k };
+    let mut out = vec![1.0; n];
+    let (mut water, mut before) = (1.0_f32, 0.0_f32);
+    for k in 0..n {
+        let h = row[at(k)].max(0.0);
+        let lift = (h - before) / cell;
+        before = h;
+        let forced = (lift * 6.0).max(-0.55);
+        let rate = water * (0.85 + forced).max(0.12);
+        out[at(k)] = rate * (1.0 + h / 1400.0);
+        water -= rate * cell / 14_000.0;
+        let gain = if h <= 0.0 { cell / 1800.0 } else { cell / 9000.0 };
+        water += (1.0 - water) * gain;
+    }
+    out
+}
+
+impl Climate {
+    pub fn new(h: &Grid, seed: u32) -> Self {
+        let h = h.reduced(h.n / SAMPLES);
+        let broad = h.map(|v| v.max(0.0)).blurred(6);
+        let (n, cell) = (h.n, h.cell());
+        let factor: Vec<f32> = broad
+            .v
+            .par_chunks(n)
+            .enumerate()
+            .flat_map_iter(|(j, row)| orographic(row, cell, westerly(latitude((j as f32 + 0.5) * cell - SIZE * 0.5))))
+            .collect();
+        let factor = Grid { n, v: factor }.blurred(8);
+        let rain = Grid::from_fn(n, |x, z| {
+            let drift = 2.5 * fbm(x / 5000.0, z / 5000.0, 2, seed ^ 41);
+            base_rain(latitude(z) + drift) * factor.sample(x, z)
+        });
+        let temperature = Grid::from_fn(n, |x, z| sea_temperature(latitude(z)) - LAPSE * h.sample(x, z).max(0.0));
+        Self { temperature, rain }
+    }
+
+    /// Mean annual temperature at a point of altitude `y`.
+    pub fn temperature_at(&self, z: f32, y: f32) -> f32 {
+        sea_temperature(latitude(z)) - LAPSE * y.max(0.0)
+    }
+}
+
+/// Rain over potential evapotranspiration (Holdridge 1967): under 1 the land is dry.
+pub fn humidity(temperature: f32, rain: f32) -> f32 {
+    rain / (58.93 * temperature.clamp(1.0, 30.0))
+}
+
+/// The biomes, in the order of their codes in the maps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[repr(u8)]
+pub enum Biome {
+    Sea,
+    Beach,
+    Tundra,
+    Boreal,
+    TemperateRainforest,
+    TemperateForest,
+    Mediterranean,
+    Steppe,
+    Savanna,
+    TropicalDryForest,
+    TropicalRainforest,
+    Wetland,
+    Rock,
+    Snow,
+}
+
+impl Biome {
+    pub const ALL: [Self; 14] = [
+        Self::Sea,
+        Self::Beach,
+        Self::Tundra,
+        Self::Boreal,
+        Self::TemperateRainforest,
+        Self::TemperateForest,
+        Self::Mediterranean,
+        Self::Steppe,
+        Self::Savanna,
+        Self::TropicalDryForest,
+        Self::TropicalRainforest,
+        Self::Wetland,
+        Self::Rock,
+        Self::Snow,
+    ];
+
+    /// The zonal biome of a climate: trees stop where the warmest month is under 10
+    /// degrees (Köppen), the rest follows Whittaker's diagram.
+    pub fn of_climate(temperature: f32, warmest: f32, rain: f32) -> Self {
+        let wet = humidity(temperature, rain);
+        if warmest < 3.0 {
+            Self::Snow
+        } else if warmest < 10.0 {
+            Self::Tundra
+        } else if temperature < 6.0 {
+            Self::Boreal
+        } else if temperature < 13.0 {
+            if wet < 0.45 {
+                Self::Steppe
+            } else if rain > 1700.0 {
+                Self::TemperateRainforest
+            } else {
+                Self::TemperateForest
+            }
+        } else if temperature < 20.0 {
+            match wet {
+                w if w < 0.36 => Self::Steppe,
+                w if w < 1.15 => Self::Mediterranean,
+                _ => Self::TemperateRainforest,
+            }
+        } else {
+            match wet {
+                w if w < 0.3 => Self::Steppe,
+                w if w < 0.62 => Self::Savanna,
+                w if w < 1.05 => Self::TropicalDryForest,
+                _ => Self::TropicalRainforest,
+            }
+        }
+    }
+
+    /// Colour on the map.
+    pub fn color(self) -> [f32; 3] {
+        match self {
+            Self::Sea => [0.1, 0.3, 0.45],
+            Self::Beach => [0.93, 0.87, 0.68],
+            Self::Tundra => [0.68, 0.70, 0.52],
+            Self::Boreal => [0.24, 0.42, 0.34],
+            Self::TemperateRainforest => [0.16, 0.46, 0.30],
+            Self::TemperateForest => [0.36, 0.60, 0.28],
+            Self::Mediterranean => [0.60, 0.62, 0.32],
+            Self::Steppe => [0.84, 0.75, 0.50],
+            Self::Savanna => [0.80, 0.70, 0.32],
+            Self::TropicalDryForest => [0.55, 0.62, 0.22],
+            Self::TropicalRainforest => [0.10, 0.45, 0.16],
+            Self::Wetland => [0.35, 0.55, 0.50],
+            Self::Rock => [0.55, 0.53, 0.50],
+            Self::Snow => [0.96, 0.97, 1.0],
+        }
+    }
+}
