@@ -1,7 +1,7 @@
 ## Starts the game: loads the world, then runs the sky, the landscape and the player.
 ##
 ## Options after `--`: `--world=FOLDER`, `--data=FOLDER`, `--new` to ignore the saved game,
-## `--who=man` or `--who=woman` to pick the castaway,
+## `--who=man` or `--who=woman` to pick the castaway, `--live` for the debug mode,
 ## `--script=res://FILE.gd` to run a script of `checks/`, which gets this node.
 extends Node3D
 
@@ -31,6 +31,9 @@ var _choice: Choice
 var _beach := Vector3.ZERO
 ## The hour of the game while the choice shows its morning.
 var _hours := 0.0
+var _live := false
+## Where the game that this one takes over from looks.
+var _resume := ""
 
 
 func _ready() -> void:
@@ -41,7 +44,11 @@ func _ready() -> void:
 			"--data": data = parts[1]
 			"--new": _fresh = true
 			"--who": _who = parts[1]
+			"--live": _live = true
+			"--resume": _resume = parts[1]
 			"--script": _check = parts[1]
+	if _resume != "":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 	_bind_keys()
 	if not world.open(folder):
 		get_tree().quit(1)
@@ -88,6 +95,12 @@ func _bind_keys() -> void:
 
 
 func _start_game() -> void:
+	var taken := {}
+	if _resume != "" and not restarted:
+		var eye := _resume.split_floats(",")
+		taken = await Live.take_over(self, Vector3(eye[0], eye[1], eye[2]))
+		if taken.is_empty():
+			return
 	add_child(woods)
 	woods.setup(landscape)
 	add_child(gathering)
@@ -120,10 +133,17 @@ func _start_game() -> void:
 	crafting.home = _beach
 	player.position = crafting.home
 	player.yaw = PI
-	if _fresh or restarted or not Saving.read(self):
+	if not taken.is_empty():
+		Live.restore(self, taken)
+		hud.say("The new build goes on.")
+	elif _fresh or restarted or not Saving.read(self):
 		hud.say("Embrume. Gather sticks, flint and fibre; make an axe.")
 	sky.settle(player.position)
 	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
+	if _live:
+		var live := Live.new()
+		add_child(live)
+		live.setup(self)
 	if _check != "" and player.body == null and _who == "":
 		_who = "man"
 	if _who in Character.PEOPLE:
@@ -133,7 +153,7 @@ func _start_game() -> void:
 		return
 	playing = true
 	if _check == "":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		menu.open(taken.get("paused", false))
 	else:
 		var source: GDScript = load(_check)
 		if source == null or not source.can_instantiate():

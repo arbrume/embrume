@@ -181,7 +181,7 @@ impl EmbrumeForest {
         }
     }
 
-    /// Mesh, scale and turn a standing tree is drawn with, for its fall.
+    /// Mesh, scale and turn a standing tree is drawn with, and its model in `flora.json`.
     #[func]
     fn look(&self, id: i64) -> VarDictionary {
         let mut out = VarDictionary::new();
@@ -193,6 +193,8 @@ impl EmbrumeForest {
             out.set("scale", scale);
             out.set("yaw", yaw);
             out.set("trunk", m.shapes[model].trunk_radius * scale);
+            out.set("crown", m.flora.models[model].crown_radius * scale);
+            out.set("model", model as i32);
         }
         out
     }
