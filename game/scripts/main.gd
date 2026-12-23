@@ -169,6 +169,10 @@ func _choose() -> void:
 	playing = false
 	_hours = sky.hours
 	var moment := time
+	var speed := sky.speed
+	# A game already begun is held, the day with it.
+	if player.body:
+		sky.speed = 0.0
 	var pace := crafting.boats.map(func(b: Boat) -> Array: return [b.linear_velocity, b.angular_velocity])
 	for boat in crafting.boats:
 		boat.process_mode = Node.PROCESS_MODE_DISABLED
@@ -185,6 +189,7 @@ func _choose() -> void:
 	_choice.queue_free()
 	_choice = null
 	player.become(who)
+	sky.speed = speed
 	sky.hours = _hours
 	sky.settle(player.position)
 	# The boats waited: the waves come back to where they left them.
@@ -305,7 +310,8 @@ func _process(delta: float) -> void:
 	var surface := landscape.sea_height(eye.x, eye.z, time) if depth > 0.0 else -INF
 	sky.under_water = eye.y < surface
 	sky.advance(delta, eye, world, time)
-	landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
+	if _choice == null or player.body == null:
+		landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
 	landscape.dry(crafting.boats, eye)
 	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
