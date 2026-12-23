@@ -1,7 +1,7 @@
 ## Looks at the castaway: the choice at the start, every movement, and the camera behind.
 ##
 ## Run with `-- --new --script=res://checks/castaway.gd --who=woman`; `--pictures=FOLDER` keeps
-## what it sees.
+## what it sees. The window needs the mouse: run one at a time.
 extends "res://checks/play.gd"
 
 
@@ -12,9 +12,10 @@ func run(main: Node) -> void:
 			folder = argument.trim_prefix("--pictures=")
 	Saving.path = "user://check-%d.json" % OS.get_process_id()
 	await choose()
-	if folder != "":
-		await movements()
+	await waiting()
+	await movements()
 	clearance()
+	corners()
 	print("castaway: %s" % ("all good" if failures == 0 else "%d failures" % failures))
 	get_tree().quit(mini(failures, 1))
 
@@ -41,6 +42,38 @@ func choose() -> void:
 	player.become("man" if who == "woman" else "woman")
 	check(Saving.read(game) and player.body.who == who, "the save remembers the %s" % who)
 	DirAccess.remove_absolute(Saving.path)
+
+
+## Changing castaway aboard: the boat waits, the hour stays, and Escape keeps the present one.
+func waiting() -> void:
+	var player: Player = game.player
+	var who := player.body.who
+	var shore := water()
+	var boat: Boat = game.crafting.launch("karve", 1, shore + (shore - game.crafting.home).normalized() * 30.0 + Vector3.UP, 0.6)
+	player.board(boat)
+	boat.sail = 1.0
+	await wait(3.0)
+	var hours: float = game.sky.hours
+	var place := boat.global_position
+	var speed := boat.linear_velocity
+	game._choose()
+	await wait(2.0)
+	check(boat.global_position == place, "the boat waits during the choice")
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.physical_keycode = KEY_ESCAPE
+	key.pressed = true
+	Input.parse_input_event(key)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(game.playing and not get_tree().paused and player.body.who == who, "Escape keeps the %s" % who)
+	check(absf(game.sky.hours - hours) < 0.01, "the hour is what it was")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(boat.linear_velocity.distance_to(speed) < 0.5 and boat.global_position.distance_to(place) < 0.5, "the boat sails on as before")
+	check(absf(player.time - game.time) < 0.001 and absf(boat.time - game.time) < 0.001, "boat, swimmer and sea share one clock")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	player.leave()
 
 
 func movements() -> void:
@@ -82,7 +115,8 @@ func movements() -> void:
 	await picture(who + "_swim")
 	var skeleton: Skeleton3D = player.body.find_children("*", "Skeleton3D", true, false)[0]
 	var head := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("head")).origin
-	print("      the head of the swimmer is %.2f m over the water" % (head.y - game.landscape.sea_height(head.x, head.z, player.time)))
+	var above: float = head.y - game.landscape.sea_height(head.x, head.z, game.time)
+	check(above > 0.0 and above < 0.8, "the head of the swimmer is %.2f m over the water" % above)
 	Input.action_release("forward")
 	for kind: String in Boat.KINDS:
 		player.board(game.crafting.launch(kind, 1, player.position + Vector3(0, 1.8, 0), 0.6))
@@ -93,6 +127,8 @@ func movements() -> void:
 
 ## A picture of this very moment.
 func snap(called: String) -> void:
+	if folder == "":
+		return
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [folder, called])
 
 
@@ -125,9 +161,39 @@ func clearance() -> void:
 		var eye: Vector3 = game.camera.global_position
 		var ground: float = game.world.height(eye.x, eye.z)
 		buried += int(eye.y < ground + 0.05)
-		drowned += int(ground < 0.0 and eye.y < game.landscape.sea_height(eye.x, eye.z, player.time))
+		drowned += int(ground < 0.0 and eye.y < game.landscape.sea_height(eye.x, eye.z, game.time))
 		inside += int(Array(game.world.trees_near(eye.x, eye.z, 2.0)).any(func(t: Vector4) -> bool:
 			return Vector2(t.x - eye.x, t.y - eye.z).length() < game.woods.diameter(int(t.w), t.z) * 0.5))
 		behind += int(player._away > 0.0)
 	check(buried == 0 and drowned == 0 and inside == 0, "camera in %d places: %d in the ground, %d under water, %d in a trunk" % [count, buried, drowned, inside])
 	print("      %d of them from behind, the others through the eyes for want of room" % behind)
+
+
+## No roof between the camera and the castaway, and no felled trunk around the camera.
+func corners() -> void:
+	var player: Player = game.player
+	var at: Vector3 = game._beach
+	game.crafting.put("shelter", at, 0.0)
+	var foot := at + Vector3(7, 0, -6)
+	game.woods.lay(1, 1.0, 20.0, foot, Vector3(0, 0, 1))
+	var roofs := 0
+	var logs := 0
+	var behind := 0
+	var count := 0
+	for spot: Vector3 in [Vector3(0, 0, 1), Vector3(0, 0, 2.6), Vector3(0, 0, 3.3), Vector3(1, 0, -2.4), Vector3(4.5, 0, 0), Vector3(5.6, 0, 2), Vector3(8.6, 0, 2)]:
+		for turn in 16:
+			for tilt: float in [-0.5, 0.0, 0.5, 1.0]:
+				player.position = at + spot
+				player.position.y = game.world.height(player.position.x, player.position.z)
+				player.velocity = Vector3.ZERO
+				player.yaw = turn * TAU / 16.0
+				player.pitch = tilt
+				for k in 30:
+					player.advance(0.1)
+				var eye: Vector3 = game.camera.global_position
+				count += 1
+				behind += int(player._away > 0.0)
+				roofs += int(game.crafting.under_roof(player._head, eye) < 1.0)
+				logs += int(game.woods.in_trunk(eye, 0.05))
+	check(roofs == 0 and logs == 0, "camera %d times by a shelter and a felled trunk: %d behind the roof, %d in the trunk" % [count, roofs, logs])
+	print("      %d of them from behind" % behind)

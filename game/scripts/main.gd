@@ -26,6 +26,8 @@ var _check := ""
 var _who := ""
 var _choice: Choice
 var _beach := Vector3.ZERO
+## The hour of the game while the choice shows its morning.
+var _hours := 0.0
 
 
 func _ready() -> void:
@@ -139,12 +141,16 @@ func _start_game() -> void:
 ## Asks which of the two to play, on the first beach and by the light of the morning.
 func _choose() -> void:
 	playing = false
+	_hours = sky.hours
+	var moment := time
+	var pace := crafting.boats.map(func(b: Boat) -> Array: return [b.linear_velocity, b.angular_velocity])
+	for boat in crafting.boats:
+		boat.process_mode = Node.PROCESS_MODE_DISABLED
 	hud.visible = false
 	player.visible = false
 	player.put_away()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var hours := sky.hours
-	sky.hours = floorf(hours / 24.0) * 24.0 + 9.0
+	sky.hours = floorf(_hours / 24.0) * 24.0 + 9.0
 	sky.settle(_beach)
 	_choice = Choice.new()
 	add_child(_choice)
@@ -153,8 +159,15 @@ func _choose() -> void:
 	_choice.queue_free()
 	_choice = null
 	player.become(who)
-	sky.hours = hours
+	sky.hours = _hours
 	sky.settle(player.position)
+	# The boats waited: the waves come back to where they left them.
+	time = moment
+	for k in pace.size():
+		var boat := crafting.boats[k]
+		boat.process_mode = Node.PROCESS_MODE_INHERIT
+		boat.linear_velocity = pace[k][0]
+		boat.angular_velocity = pace[k][1]
 	hud.visible = true
 	player.visible = true
 	playing = true
@@ -187,6 +200,13 @@ func first_beach() -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _choice and event.is_action_pressed("ui_cancel"):
+		# Keeps the present castaway; before there is one, leaves the game.
+		if player.body:
+			_choice.chosen.emit(player.body.who)
+		else:
+			get_tree().quit()
+		return
 	if not playing:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -225,6 +245,8 @@ func _save() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and player.body != null and _check == "":
+		if _choice:
+			sky.hours = _hours
 		Saving.write(self)
 
 
@@ -236,6 +258,7 @@ func _process(delta: float) -> void:
 	if playing:
 		player.busy = hud.bag_open
 		player.third = menu.values.third
+		player.time = time
 		player.advance(delta)
 		gathering.follow(player.position)
 		for boat in crafting.boats:

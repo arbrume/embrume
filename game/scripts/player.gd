@@ -32,6 +32,7 @@ var yaw := 0.0
 var pitch := 0.0
 var velocity := Vector3.ZERO
 var swimming := false
+## The clock of the waves, set by the game.
 var time := 0.0
 var busy := false
 var felt := 15.0
@@ -47,7 +48,7 @@ var _airborne := false
 var _working := false
 var _torch := OmniLight3D.new()
 var _bob := 0.0
-## The eyes, the way they look, and how far behind them the camera is.
+## The eyes, the way they look, and the share of the way back where the camera is, 0 at the eyes.
 var _head := Vector3.ZERO
 var _gaze := Basis()
 var _away := 0.0
@@ -142,7 +143,6 @@ func eye_forward() -> Vector3:
 
 
 func advance(delta: float) -> void:
-	time += delta
 	if boat:
 		_ride(delta)
 	else:
@@ -170,14 +170,14 @@ func _film(delta: float) -> void:
 		var back := side + _gaze.z * (BEHIND_ABOARD if boat else BEHIND)
 		back.y = maxf(back.y, _floor(back))
 		want = _room(side, back)
-		if crafting.sheltered(position):
-			want = minf(want, 0.5)
 		# With too little room, the eyes see better than a camera in the neck.
 		var long := side.distance_to(back)
-		if want * long > (0.8 if _away > 0.0 else 1.2):
-			# Closes in at once, and draws back slowly.
-			_away = minf(want, maxf(_away + delta * 1.2, 0.8 / long))
-			camera.global_position = side.lerp(back, _away)
+		# Closes in at once, and draws back slowly.
+		var share := minf(want, maxf(_away + delta * 1.2, 0.8 / long))
+		var place := side.lerp(back, share)
+		if want * long > (0.8 if _away > 0.0 else 1.2) and crafting.under_roof(_head, place) >= 1.0:
+			_away = share
+			camera.global_position = place
 			_torch.global_position = _head + _gaze.x * 0.35 - _gaze.z * 0.5
 			body.seen(true)
 			return
@@ -193,12 +193,12 @@ func _floor(at: Vector3) -> float:
 	return maxf(ground, landscape.sea_height(at.x, at.z, time) + 0.6) if ground < 3.0 else ground
 
 
-## Share of the way between two places that is free of ground and trunks.
+## Share of the way between two places that is free of ground, trunks and roofs.
 func _room(from: Vector3, to: Vector3) -> float:
-	var free := 1.0
+	var free := crafting.under_roof(from, to)
 	for k in range(1, 13):
 		var at := from.lerp(to, k / 12.0)
-		if at.y < landscape.world.height(at.x, at.z) + 0.2:
+		if at.y < landscape.world.height(at.x, at.z) + 0.2 or woods.in_trunk(at, 0.2):
 			free = (k - 1) / 12.0
 			break
 	var a := Vector2(from.x, from.z)

@@ -18,7 +18,7 @@ A new game asks who washes ashore, a man or a woman; the saved game keeps the an
 | V | see the castaway from behind, or look through their eyes |
 | T | pass the time twenty times faster, and back |
 | F5 | save; closing the window saves too |
-| Escape | pause, settings, quit |
+| Escape | pause, settings, quit; while choosing, keep the castaway, or leave a game not begun |
 
 From behind, the camera comes closer where ground, trunks or a roof leave no room, and goes to
 the eyes where there is none at all. What is in the middle of the picture is what E takes and

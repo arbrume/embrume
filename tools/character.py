@@ -3,9 +3,10 @@
     python character.py MAKEHUMAN PACKS ANIMATIONS game/characters
 
 MAKEHUMAN is a clone of github.com/makehumancommunity/makehuman (its data are CC0). PACKS holds
-asset packs of static.makehumancommunity.org/assets/assetpacks.html, unpacked in one folder
-(system assets, pants01, pants02, shoes03, suits03). ANIMATIONS holds the Universal Animation
-Libraries 1 and 2 (standard) of quaternius.com. README.md names the authors and the licences.
+asset packs of static.makehumancommunity.org/assets/assetpacks.html, each unpacked in a
+folder of its name: makehuman_system_assets_cc0, pants01_cc0, pants02_ccby, shoes03_ccby,
+suits03_cc-by. ANIMATIONS holds the Universal Animation Libraries 1 and 2 (standard) of
+quaternius.com. README.md names the authors and the licences.
 """
 
 import io
@@ -54,7 +55,7 @@ MOVES = {
 
 STRIDE = 1.4
 
-SYSTEM = "makehuman_system_assets_cc0/x/"
+SYSTEM = "makehuman_system_assets_cc0/"
 PEOPLE = {
     "man": {
         "shape": {
@@ -65,9 +66,9 @@ PEOPLE = {
         },
         "skin": SYSTEM + "skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
         "eyes": "brown", "hair": SYSTEM + "hair/short02", "brows": "eyebrow001",
-        "jacket": ("suits03_cc-by/x/clothes/elvs_emt_uniform_jacket_male", (80, 84, 58), (52, 53, 50)),
-        "trousers": ("pants01_cc0/x/clothes/cortu_cargo_pants", (136, 117, 88)),
-        "boots": ("shoes03_ccby/x/clothes/mindfront_shoes_biker_boots_male", (92, 62, 40)),
+        "jacket": ("suits03_cc-by/clothes/elvs_emt_uniform_jacket_male", (80, 84, 58), (52, 53, 50)),
+        "trousers": ("pants01_cc0/clothes/cortu_cargo_pants", (136, 117, 88)),
+        "boots": ("shoes03_ccby/clothes/mindfront_shoes_biker_boots_male", (92, 62, 40)),
         "pack": ((0.16, 0.10, 0.045), (0.035, 0.034, 0.03), (0.05, 0.075, 0.09)),
     },
     "woman": {
@@ -79,9 +80,9 @@ PEOPLE = {
         },
         "skin": SYSTEM + "skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
         "eyes": "green", "hair": SYSTEM + "hair/ponytail01", "brows": "eyebrow002",
-        "jacket": ("suits03_cc-by/x/clothes/elvs_emt_uniform_jacket_female", (140, 70, 42), (48, 52, 56)),
-        "trousers": ("pants02_ccby/x/clothes/mindfront_male_trousers_2", (86, 84, 74)),
-        "boots": ("shoes03_ccby/x/clothes/mindfront_shoes_biker_boots_female", (84, 58, 40)),
+        "jacket": ("suits03_cc-by/clothes/elvs_emt_uniform_jacket_female", (140, 70, 42), (48, 52, 56)),
+        "trousers": ("pants02_ccby/clothes/mindfront_male_trousers_2", (86, 84, 74)),
+        "boots": ("shoes03_ccby/clothes/mindfront_shoes_biker_boots_female", (84, 58, 40)),
         "pack": ((0.05, 0.085, 0.10), (0.035, 0.034, 0.03), (0.17, 0.12, 0.05)),
     },
 }
