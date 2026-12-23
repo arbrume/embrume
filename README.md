@@ -9,6 +9,7 @@ build boats to sail from tundra to rainforest.
 | ![Tundra and snow](docs/images/tundra.jpg)<br>Tundra and snow | ![A stream in the boreal forest](docs/images/stream.jpg)<br>A stream in the boreal forest |
 | ![Sunset between the islands](docs/images/sunset.jpg)<br>Sunset between the islands | ![The archipelago from the air](docs/images/islands.jpg)<br>The archipelago from the air |
 | ![Beech wood](docs/images/temperate_forest.jpg)<br>Beech wood | ![The first beach](docs/images/beach.jpg)<br>The first beach |
+| ![Rain in the beech wood](docs/images/rain.jpg)<br>Rain in the beech wood | ![Savanna](docs/images/savanna.jpg)<br>Savanna |
 
 The world is made by simulation rather than painted:
 

@@ -151,7 +151,7 @@ void fragment() {
 	float crowns = canopy.g * smoothstep(900.0, 2400.0, away);
 	if (species > 0 && crowns > 0.0) {
 		float texture_of_crowns = value_noise(world.xz / 5.0) * 0.6 + value_noise(world.xz / 13.0) * 0.4;
-		s.color = mix(s.color, foliage[species - 1] * mix(0.35, 1.0, texture_of_crowns), crowns);
+		s.color = mix(s.color, leaf_green(foliage[species - 1]) * mix(0.35, 1.0, texture_of_crowns), crowns);
 		s.normal *= 1.0 - crowns;
 		s.rough = mix(s.rough, 1.0, crowns);
 		s.ao = mix(s.ao, 0.8, crowns);
@@ -165,7 +165,7 @@ void fragment() {
 	ALBEDO = s.color * (1.0 - 0.45 * soaked) * under_leaves(light);
 	ROUGHNESS = mix(s.rough, 0.38, soaked * 0.7);
 	AO = s.ao * mix(0.14 + 0.86 * light * light, 0.55, smoothstep(200.0, 500.0, away) * shade);
-	SPECULAR = mix(0.05, 0.3, soaked);
+	SPECULAR = mix(0.05, 0.3, soaked) * light * light;
 }
 
 void light() {

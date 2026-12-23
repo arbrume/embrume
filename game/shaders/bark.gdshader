@@ -36,7 +36,18 @@ void fragment() {
 	if (range.y > 0.0 && level_share(away, range) <= moving_noise(FRAGCOORD.xy, frame)) {
 		discard;
 	}
-	vec3 color = texture(albedo_map, UV).rgb * base_color * COLOR.rgb;
+	vec3 color = texture(albedo_map, UV).rgb;
+	// The marks of the bark come in patches: elsewhere it shows the mean of its texture.
+	vec2 around = vec2(dot(world.xz, vec2(1.7, 1.1)), world.y);
+	float patches = value_noise(around * 1.3) * 0.6 + value_noise(around * vec2(5.0, 2.3)) * 0.4;
+	color = mix(textureLod(albedo_map, UV, 6.0).rgb, color, smoothstep(0.30, 0.62, patches) * 0.9 + 0.1);
+	color *= base_color * COLOR.rgb;
+	// Water runs leave dark streaks, lichens pale spots.
+	float streak = value_noise(around * vec2(9.0, 0.45) + 17.0);
+	streak = mix(streak, 0.6, smoothstep(0.35, 0.6, value_noise(around * vec2(1.1, 0.5) + 83.0)));
+	color *= mix(0.68, 1.08, smoothstep(0.15, 0.6, streak)) * mix(0.85, 1.1, patches);
+	float lichen = smoothstep(0.66, 0.80, value_noise(around * vec2(4.0, 3.0) + 60.0)) * smoothstep(0.35, 0.65, value_noise(around * 0.5 + 31.0));
+	color = mix(color, vec3(0.17, 0.19, 0.12), lichen * 0.55);
 	if (has_normal) {
 		// Tangent frame from the screen-space derivatives (Mikkelsen 2010).
 		vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX);
@@ -48,13 +59,13 @@ void fragment() {
 		NORMAL = normalize(-t * s * n.x + b * s * n.y + NORMAL * max(n.z, 0.05));
 	}
 	// Moss and damp near the ground.
-	float damp = smoothstep(1.2, 0.0, above) * 0.5;
-	color = mix(color, color * vec3(0.55, 0.62, 0.42), damp);
+	float damp = smoothstep(1.6, 0.0, above + 1.2 * (patches - 0.5)) * 0.75;
+	color = mix(color, color * vec3(0.48, 0.58, 0.30), damp);
 	ALBEDO = color * (1.0 - 0.45 * wetness);
 	ROUGHNESS = mix(base_roughness, 0.45, wetness * 0.7);
 	ALBEDO *= under_leaves(open_sky);
 	AO = open_sky;
-	SPECULAR = mix(0.02, 0.25, wetness);
+	SPECULAR = mix(0.02, 0.25, wetness) * open_sky;
 }
 
 void light() {
