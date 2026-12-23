@@ -63,6 +63,10 @@ func redraw() -> void:
 func advance(eye: Vector3, drift: Vector2, time: float) -> void:
 	if weather == null:
 		return
+	# A minimised window draws nothing: strips asked for meanwhile would be lost.
+	if not DisplayServer.window_can_draw():
+		_whole = true
+		return
 	if eye.distance_to(_eyes[_after]) > JUMP:
 		_whole = true
 	if not _whole and _strip == STRIPS:

@@ -92,7 +92,7 @@ func _measure(cover: float) -> void:
 	camera.rotation_degrees.y = 0.0
 	print("cover %.2f: still, mean change %.2f, worst hundredth %.2f; turning, mean error %.2f; gpu %.2f ms" % [
 		game.sky.here.cover, noise.x, noise.y, wrong, gpu / 60.0])
-	# Chosen between the levels of moving noise (1 to 5) and those of the panoramas (0.3).
+	# Chosen by eye between the levels of moving noise (0.7 to 5) and those of the panoramas (0.3).
 	failures += int(noise.y > 0.6)
 
 

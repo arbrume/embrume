@@ -9,6 +9,9 @@ func run(main: Node) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var view := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(view, true)
+	var panoramas: Array[SubViewport] = main.sky._clouds._views
+	for p in panoramas:
+		RenderingServer.viewport_set_measure_render_time(p.get_viewport_rid(), true)
 	main.camera.global_position = Vector3(-672, main.world.height(-672, -2912) + 1.7, -2912)
 	main.camera.rotation_degrees = Vector3(4, -30, 0)
 	main.sky.hours = 10.5
@@ -40,6 +43,7 @@ func run(main: Node) -> void:
 		for k in 60:
 			await get_tree().process_frame
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(view)
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(panoramas[main.sky._clouds._drawn].get_viewport_rid())
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(view)
 		var whole := (Time.get_ticks_usec() - start) / 60000.0
 		print("%-16s frame %5.1f ms, gpu %5.1f, render cpu %4.1f, %5.1f M triangles, %d draws" % [called, whole, gpu / 60, cpu / 60,
