@@ -311,7 +311,7 @@ func _process(delta: float) -> void:
 	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
 	if playing:
 		hud.advance(delta)
-	landscape.listen(eye, sky)
+	landscape.listen(delta, eye, sky)
 
 
 ## Waits until everything in sight is loaded, then writes the picture.

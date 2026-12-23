@@ -183,15 +183,73 @@ func _add_streams() -> void:
 	add_child(node)
 
 
-## Sets the level of the sounds around: the surf grows with the sea and dies inland.
-func listen(eye: Vector3, sky: Sky3D) -> void:
-	var near := 0.0
+## What a foot comes down on, as `terrain.gdshader` paints it: the second half of the name of a sheet of steps.
+func footing(at: Vector3) -> String:
+	var y := world.height(at.x, at.z)
+	if y < 0.02:
+		return "water"
+	# Mean temperature, moisture, light under the trees, wetness.
+	var ground := world.ground(at.x, at.z)
+	var steep := 1.0 - world.normal(at.x, at.z).y
+	if ground.w > 14.5:
+		return "water"
+	if ground.w > 12.5:
+		return "gravel"
+	if ground.x < 0.0 and steep < 0.33:
+		return "snow"
+	if steep > 0.27:
+		return "stone"
+	if y < 2.2:
+		return "sand"
+	if steep > 0.18 and ground.z > 0.5:
+		return "gravel"
+	if ground.w > 8.7:
+		return "mud"
+	if ground.z < 0.55:
+		return "needles" if ground.x < 8.5 else "litter"
+	return "sand" if ground.y < 0.16 and ground.x > 21.0 else "grass"
+
+
+## Share of the ring points at `reach` meters around where `there` holds.
+func _around(eye: Vector3, reach: float, there: Callable) -> float:
+	var count := 0
 	for k in 8:
+		count += int(there.call(eye.x + cos(k * PI / 4) * reach, eye.z + sin(k * PI / 4) * reach))
+	return count / 8.0
+
+
+var _here := {}
+var _look := 0.0
+
+
+## Sets the sounds around: the surf grows with the sea and dies inland, streams and trees are
+## heard close by, birds and crickets keep their hours and climates.
+func listen(delta: float, eye: Vector3, sky: Sky3D) -> void:
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.25
+		var sea_near := 0.0
+		var stream_near := 0.0
 		for reach: float in [12.0, 45.0, 110.0]:
-			if world.height(eye.x + cos(k * PI / 4) * reach, eye.z + sin(k * PI / 4) * reach) < 0.0:
-				near = maxf(near, 1.0 / (1.0 + reach / 30.0))
-	var surf := near * clampf(0.25 + sea.significant_height() * 0.5, 0.0, 1.0)
-	sounds.ambience(sky.wind.length(), surf, sky.here.rain, sky.under_water)
+			if _around(eye, reach, func(x: float, z: float) -> bool: return world.height(x, z) < 0.0) > 0.0:
+				sea_near = maxf(sea_near, 1.0 / (1.0 + reach / 30.0))
+		for reach: float in [0.0, 5.0, 11.0, 20.0, 34.0]:
+			if _around(eye, reach, func(x: float, z: float) -> bool: return world.ground(x, z).w > 19.5) > 0.0:
+				stream_near = maxf(stream_near, 1.0 / (1.0 + pow(reach / 7.0, 2.0)))
+		var ground := world.ground(eye.x, eye.z)
+		var up := world.height(eye.x, eye.z)
+		_here.surf = sea_near * clampf(0.25 + sea.significant_height() * 0.5, 0.0, 1.0)
+		_here.stream = stream_near
+		_here.land = float(up > 0.5) * smoothstep(60.0, 15.0, eye.y - up)
+		_here.trees = smoothstep(0.95, 0.5, ground.z) * _here.land
+		_here.air = ground.x
+	_here.wind = sky.wind.length()
+	_here.rain = sky.here.rain
+	_here.muffled = sky.under_water
+	_here.day = sky.day_light()
+	_here.dawn = 0.5 + smoothstep(4.0, 0.0, absf(fposmod(sky.hours, 24.0) - 6.5)) + 0.5 * smoothstep(3.0, 0.0, absf(fposmod(sky.hours, 24.0) - 19.0))
+	sounds.ambience(_here)
+	sounds.birds(delta, eye, _here)
 
 
 ## Depth of the water over a place, in meters; negative on land.

@@ -1,0 +1,20 @@
+{
+ "step_litter": 0.75,
+ "step_needles": 0.75,
+ "step_grass": 0.75,
+ "step_sand": 0.75,
+ "step_gravel": 0.75,
+ "step_stone": 0.75,
+ "step_mud": 0.75,
+ "step_water": 0.75,
+ "step_snow": 0.75,
+ "song_blackbird": 2.75,
+ "song_chiffchaff": 5.8500000000000005,
+ "song_robin": 4.8500000000000005,
+ "song_willow_warbler": 0.7000000000000004,
+ "song_wood_warbler": 4.55,
+ "song_woodpecker": 3.55,
+ "chop": 0.6,
+ "twig": 0.2,
+ "fall": 3.5
+}

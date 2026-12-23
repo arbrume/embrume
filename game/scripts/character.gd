@@ -2,6 +2,9 @@
 class_name Character
 extends Node3D
 
+## A foot comes down, at so many meters per second.
+signal stepped(pace: float)
+
 const PEOPLE: Array[String] = ["man", "woman"]
 ## Meters per second at which the feet of each gait hold the ground.
 const GAITS := {walk = 1.55, run = 6.0}
@@ -15,6 +18,9 @@ var _player: AnimationPlayer
 var _tool: BoneAttachment3D
 var _deed := 0.0
 var _meshes: Array[MeshInstance3D] = []
+## Moments of each gait, in seconds, at which a foot meets the ground, and where it was last.
+var _contacts := {}
+var _was := 0.0
 
 
 func setup(which: String) -> void:
@@ -32,7 +38,29 @@ func setup(which: String) -> void:
 		mesh.extra_cull_margin = 1.0
 		for k in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(k, _material(mesh.mesh.surface_get_material(k)))
+	for gait: String in GAITS:
+		_contacts[gait] = _footfalls(gait)
 	_player.play("idle")
+
+
+## Each foot meets the ground where it is farthest ahead of the hips.
+func _footfalls(gait: String) -> Array[float]:
+	var skeleton: Skeleton3D = _model.find_children("*", "Skeleton3D")[0]
+	var out: Array[float] = []
+	_player.play(gait)
+	for foot: String in ["foot_l", "foot_r"]:
+		var bone := skeleton.find_bone(foot)
+		var best := -INF
+		var when := 0.0
+		for k in 40:
+			var t := _player.current_animation_length * k / 40.0
+			_player.seek(t, true)
+			var ahead := skeleton.get_bone_global_pose(bone).origin.z
+			if ahead > best:
+				best = ahead
+				when = t
+		out.append(when)
+	return out
 
 
 ## The same look in the light of the game (`object.gdshader`).
@@ -94,6 +122,14 @@ func advance(delta: float, move: String, speed := 0.0) -> void:
 		return
 	if _player.current_animation != move:
 		_player.play(move, 0.22)
+		_was = 0.0
+	elif GAITS.has(move):
+		var at := _player.current_animation_position
+		for contact: float in _contacts[move]:
+			# The movement turns back to its start.
+			if (_was < contact and contact <= at) or (at < _was and (contact > _was or contact <= at)):
+				stepped.emit(speed)
+		_was = at
 	_player.speed_scale = 1.0
 	if GAITS.has(move):
 		_player.speed_scale = clampf(speed / GAITS[move], 0.4, 2.0)

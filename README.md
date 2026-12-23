@@ -49,6 +49,7 @@ Tried on Windows with an RTX 5070. The plants alone take about 2 GB of video mem
 cargo test --release --manifest-path native/Cargo.toml
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.gd  # plays by itself, two minutes; --parts=build,sail,save plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/mouse.gd  # the captured mouse, some seconds
+godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/sounds.gd  # steps on every ground, one minute; --record=FOLDER keeps what is heard
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker and cost of the clouds
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
@@ -79,3 +80,22 @@ colours, the cut of the boots and the badges of the jacket, from:
 | Boots: biker boots, male and female ([shoes 03](https://static.makehumancommunity.org/assets/assetpacks/shoes03.html)) | Mindfront | CC BY 4.0 |
 | Movements: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
 | Backpacks | made by the script | GPL-3.0-or-later |
+
+The sounds in `game/sounds` are made by `tools/sounds.py`, which cuts, filters and mixes these recordings;
+wind, leaves, rain and surf are made by the script alone. RECORDINGS is the folder it reads, with the
+archives unpacked:
+
+| Folder of RECORDINGS | Recording | Author | Licence |
+|---|---|---|---|
+| `tinyworlds` | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | TinyWorlds | CC0 |
+| `fantozzi` | [Fantozzi's footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi | CC0 |
+| `surfaces` | [Footsteps on different surfaces](https://opengameart.org/content/footsteps-on-different-surfaces): gravel from Ali_6868 (CC0), water from EminYILDIRIM and swuing | see the page | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `snow` | [9 wet snow steps](https://opengameart.org/content/9-wet-snow-steps) | Iwan Gabovitch | CC0 |
+| `snowgravel` | [42 snow and gravel footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) | Corsica_S | CC0 |
+| `nature` | [Nature sounds pack](https://opengameart.org/content/nature-sounds-pack): grass, foliage, stream | Antoinemax | CC BY 4.0 |
+| `wood` | [35 wooden cracks, hits and destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions) | Independent.nu | CC0 |
+| `crickets/a.mp3` | [Crickets ambient noise](https://opengameart.org/content/crickets-ambient-noise-loopable) | see the page | CC0 |
+| `birds_NAME/a.ogg` | [Blackbird](https://commons.wikimedia.org/wiki/File:Turdus_merula_2.ogg), [chiffchaff](https://commons.wikimedia.org/wiki/File:Phylloscopus_collybita.ogg), [willow warbler](https://commons.wikimedia.org/wiki/File:Phylloscopus_trochilus_2.ogg), [wood warbler](https://commons.wikimedia.org/wiki/File:Phylloscopus_sibilatrix.ogg) | Mysid | public domain |
+| | [Robin](https://commons.wikimedia.org/wiki/File:Erithacus_rubecula_chirping.ogg) | Amada44 | CC BY 3.0 |
+| | [Woodpecker](https://commons.wikimedia.org/wiki/File:Woodpecker_tapping.ogg) | U.S. Fish and Wildlife Service | public domain |
+| | [Cicada](https://commons.wikimedia.org/wiki/File:Cicada_orni.ogg) | DavidDelon | public domain |

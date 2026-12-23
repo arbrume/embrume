@@ -42,7 +42,6 @@ var body: Character
 
 var _swing := 0.0
 var _hand := Node3D.new()
-var _step := 0.0
 var _airborne := false
 ## Running, swimming or paddling: no rest for now.
 var _working := false
@@ -75,6 +74,7 @@ func become(who: String) -> void:
 	body = Character.new()
 	add_child(body)
 	body.setup(who)
+	body.stepped.connect(_tread)
 	body.hold(_axe())
 	_facing = yaw
 
@@ -241,6 +241,13 @@ func _pose(delta: float) -> void:
 		body.advance(delta, "run" if pace > 2.8 else "walk", pace)
 
 
+## The sound of a foot that comes down.
+func _tread(pace: float) -> void:
+	if not boat and not swimming:
+		var wading := position.y < landscape.sea_height(position.x, position.z, time) - 0.03
+		landscape.sounds.step("water" if wading else landscape.footing(position), pace)
+
+
 func _walk(delta: float) -> void:
 	var ground := landscape.world.height(position.x, position.z)
 	var sea := landscape.sea_height(position.x, position.z, time) if ground < 3.0 else -100.0
@@ -285,6 +292,8 @@ func _walk(delta: float) -> void:
 		if position.y <= ground or (not _airborne and position.y < ground + 0.45):
 			if velocity.y < -9.0:
 				blow = pow(-velocity.y - 8.0, 2.0) * 2.0
+			if _airborne and velocity.y < -2.0:
+				_tread(5.0)
 			position.y = ground
 			velocity.y = 0.0
 			_airborne = false
@@ -296,9 +305,6 @@ func _walk(delta: float) -> void:
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
 	_head = position + Vector3(0, EYES + (0.0 if third else 0.035 * sin(_bob * 4.2)), 0)
 	_gaze = Basis.from_euler(Vector3(pitch, yaw, 0))
-	if _bob - _step > 1.5 and not swimming:
-		_step = _bob
-		landscape.sounds.step(landscape.world.ground(position.x, position.z), sea > ground)
 
 
 func _push_out_of_trunks() -> void:
