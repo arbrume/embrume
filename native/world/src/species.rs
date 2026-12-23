@@ -15,7 +15,7 @@ pub struct Plant {
     /// Common name.
     pub name: &'static str,
     pub latin: &'static str,
-    /// Arbrume preset, or a species file of `native/world/species`.
+    /// Arbrume preset.
     pub model: &'static str,
     /// Largest height, in meters.
     pub height: f32,

@@ -327,9 +327,23 @@ fn kept(levels: &[LodMesh], height: f32) -> impl Iterator<Item = &LodMesh> {
     light.chain(levels.iter().filter(|l| l.impostor.is_some()))
 }
 
+/// Top and radius of a mesh.
+fn extent(level: &LodMesh) -> [f32; 2] {
+    let points = level.mesh.parts.iter().flat_map(|p| &p.buffers.positions);
+    points.fold([0.0; 2], |[top, radius], p| [top.max(p[1]), radius.max(p[0].hypot(p[2]))])
+}
+
+/// Whether a level keeps the shape of the finest: the few large leaves of the coarsest
+/// ones reach out of the crown, and so would their shadow.
+fn in_shape(level: &LodMesh, finest: Option<[f32; 2]>) -> bool {
+    let [top, radius] = extent(level);
+    finest.is_none_or(|f| top <= 1.15 * f[0] && radius <= 1.35 * f[1])
+}
+
 /// The lightest mesh good enough for the shadow, when it is not drawn itself.
 fn caster<'a>(levels: &'a [LodMesh], kept: &[&LodMesh]) -> Option<&'a LodMesh> {
-    let meshes = levels.iter().filter(|l| l.impostor.is_none() && l.triangles >= CASTER);
+    let finest = levels.first().map(extent);
+    let meshes = levels.iter().filter(|l| l.impostor.is_none() && l.triangles >= CASTER && in_shape(l, finest));
     let drawn = kept.iter().filter(|l| l.impostor.is_none()).map(|l| l.triangles).min()?;
     meshes.min_by_key(|l| l.triangles).filter(|l| l.triangles < drawn)
 }

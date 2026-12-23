@@ -5,7 +5,7 @@ The game reads three folders. None is kept in git: all are generated.
 | Folder | Made by | Size |
 |---|---|---|
 | world | `worldgen SEED FOLDER` | about 150 MB |
-| `DATA/flora` | `flora WORLD DATA/flora` | about 1.7 GB |
+| `DATA/flora` | `flora WORLD DATA/flora` | about 1.9 GB |
 | `DATA/ground`, `DATA/wood` | `python tools/ground.py TEXTURES DATA/ground` | about 100 MB |
 
 All numbers are little-endian. x points east, z south and y up; the origin is the middle of
