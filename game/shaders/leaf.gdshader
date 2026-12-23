@@ -16,11 +16,13 @@ varying flat float sunny;
 varying float open_sky;
 
 void vertex() {
-	range = INSTANCE_CUSTOM.zw;
+	// In the shadow pass the camera is that of the sun: no fading by distance there.
+	range = IN_SHADOW_PASS ? vec2(0.0) : INSTANCE_CUSTOM.zw;
 	variety = INSTANCE_CUSTOM.xy;
 	vec3 foot = MODEL_MATRIX[3].xyz;
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float above = at.y - foot.y;
+	at = settle(at, MODEL_MATRIX);
 	at = sway(at, foot, CUSTOM0, max(above / max(CUSTOM0.x, 0.05), 1.0), INSTANCE_CUSTOM.x);
 	world = at;
 	if (!IN_SHADOW_PASS) {

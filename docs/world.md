@@ -61,3 +61,9 @@ A boat is cut into columns, each pushed up by the water it displaces (`game/scri
 A worker thread sorts the trees around the camera into one multimesh per model and level: three
 meshes, then an impostor out to 3 200 m. Beyond, the terrain takes the colour and the height of
 the canopy. Close trees cast their own shadow, the others that of a lighter mesh.
+
+The trunks come with few sides: `rounding.rs` splits the edges of their bark when they load,
+where they stray by more than about two pixels from the round shape their normals tell of. The
+shaders draw the downhill side of a trunk out to the slope, and lay the bark texture anew every
+few decimeters, because its furrows all start and stop at the same height of its tile of half a
+meter.

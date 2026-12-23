@@ -6,6 +6,11 @@ use godot::classes::{ArrayMesh, Image, ImageTexture, Material, Shader, ShaderMat
 use godot::obj::EngineBitfield;
 use godot::prelude::*;
 use embrume_world::flora::{Flora, Level, Part, Span, Texture};
+use embrume_world::rounding::Rounded;
+
+/// How far the bark of the first two levels may stray from a round trunk, in meters: about
+/// two pixels at 2 m and at 9 m on a screen 1080 pixels high.
+const ROUND: [f32; 2] = [0.005, 0.02];
 
 /// What the placement of a model needs, without any engine object.
 #[derive(Debug, Clone)]
@@ -80,40 +85,50 @@ impl Loader {
         m
     }
 
-    fn surface(&self, part: &Part) -> VarArray {
-        let vec3 = |s: Span| -> PackedVector3Array {
-            self.floats::<3>(s).into_iter().map(|[x, y, z]| Vector3::new(x, y, z)).collect()
+    /// The arrays of a part, rounded where they stray by more than `error`.
+    fn arrays(&self, part: &Part, error: Option<f32>) -> Rounded {
+        let mut r = Rounded {
+            positions: self.floats(part.positions),
+            normals: self.floats(part.normals),
+            uvs: self.floats(part.uvs),
+            colors: self.slice(part.colors).chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect(),
+            wind: self.slice(part.wind).chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect(),
+            indices: self.slice(part.indices).chunks_exact(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect(),
         };
-        let uvs: PackedVector2Array = self.floats::<2>(part.uvs).into_iter().map(|[u, v]| Vector2::new(u, v)).collect();
+        if let Some(error) = error {
+            r.round(error);
+        }
+        r
+    }
+
+    fn surface(&self, part: &Part, error: Option<f32>) -> VarArray {
+        let r = self.arrays(part, error.filter(|_| !part.leaf));
+        let vec3 = |v: &[[f32; 3]]| -> PackedVector3Array { v.iter().map(|[x, y, z]| Vector3::new(*x, *y, *z)).collect() };
+        let uvs: PackedVector2Array = r.uvs.iter().map(|[u, v]| Vector2::new(*u, *v)).collect();
         let unit = |v: u8| f32::from(v) / 255.0;
-        let colors: PackedColorArray = self
-            .slice(part.colors)
-            .chunks_exact(4)
-            .map(|c| Color::from_rgba(unit(c[0]), unit(c[1]), unit(c[2]), unit(c[3])))
-            .collect();
-        let index = |c: &[u8]| i32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+        let colors: PackedColorArray = r.colors.iter().map(|c| Color::from_rgba(unit(c[0]), unit(c[1]), unit(c[2]), unit(c[3]))).collect();
         // Godot's front faces are clockwise, Arbrume's counter-clockwise.
-        let indices: PackedInt32Array =
-            self.slice(part.indices).chunks_exact(12).flat_map(|t| [index(&t[0..4]), index(&t[8..12]), index(&t[4..8])]).collect();
+        let indices: PackedInt32Array = r.indices.chunks_exact(3).flat_map(|t| [t[0], t[2], t[1]].map(u32::cast_signed)).collect();
         let mut arrays = VarArray::new();
         arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
         let mut put = |kind: ArrayType, value: Variant| arrays.set(kind.ord() as usize, &value);
-        put(ArrayType::VERTEX, vec3(part.positions).to_variant());
-        put(ArrayType::NORMAL, vec3(part.normals).to_variant());
+        put(ArrayType::VERTEX, vec3(&r.positions).to_variant());
+        put(ArrayType::NORMAL, vec3(&r.normals).to_variant());
         if !uvs.is_empty() {
             put(ArrayType::TEX_UV, uvs.to_variant());
         }
         put(ArrayType::COLOR, colors.to_variant());
-        put(ArrayType::CUSTOM0, PackedByteArray::from(self.slice(part.wind)).to_variant());
+        put(ArrayType::CUSTOM0, PackedByteArray::from(r.wind.as_flattened()).to_variant());
         put(ArrayType::INDEX, indices.to_variant());
         arrays
     }
 
-    fn mesh(&mut self, level: &Level) -> Gd<ArrayMesh> {
+    /// A level as a mesh, its bark rounded to within `error`.
+    fn mesh(&mut self, level: &Level, error: Option<f32>) -> Gd<ArrayMesh> {
         let mut mesh = ArrayMesh::new_gd();
         let custom = (ArrayCustomFormat::RGBA8_UNORM.ord() as u64) << ArrayFormat::CUSTOM0_SHIFT.ord();
         for part in &level.parts {
-            let arrays = self.surface(part);
+            let arrays = self.surface(part, error);
             mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &arrays)
                 .flags(ArrayFormat::from_ord(custom))
                 .done();
@@ -168,8 +183,9 @@ impl Models {
                 [layer, i.center[1], i.radius]
             });
             shapes.push(Shape { species: m.species, height: m.height, trunk_radius: m.trunk_radius, impostor });
-            casters.push(m.levels.iter().find(|l| l.caster).map(|l| loader.mesh(l)));
-            meshes.push(m.levels.iter().filter(|l| l.impostor.is_none() && !l.caster).map(|l| loader.mesh(l)).collect());
+            casters.push(m.levels.iter().find(|l| l.caster).map(|l| loader.mesh(l, None)));
+            let drawn = m.levels.iter().filter(|l| l.impostor.is_none() && !l.caster).enumerate();
+            meshes.push(drawn.map(|(k, l)| loader.mesh(l, ROUND.get(k).copied())).collect());
         }
         Ok(Self { shapes, meshes, casters, impostors, flora })
     }

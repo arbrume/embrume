@@ -14,12 +14,23 @@ varying vec3 world;
 varying flat float sunny;
 varying float open_sky;
 varying float above;
+// Place on the bark, of its own for every plant, that the wind does not move.
+varying vec2 still;
+
+// Offset of the bark texture in a patch.
+vec2 lay(float patch) {
+	return vec2(hash12(vec2(patch, 3.0)), hash12(vec2(patch, 7.0)));
+}
 
 void vertex() {
-	range = INSTANCE_CUSTOM.zw;
+	// In the shadow pass the camera is that of the sun: no fading by distance there.
+	range = IN_SHADOW_PASS ? vec2(0.0) : INSTANCE_CUSTOM.zw;
 	vec3 foot = MODEL_MATRIX[3].xyz;
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	above = at.y - foot.y;
+	at = settle(at, MODEL_MATRIX);
+	vec3 rest = at - foot;
+	still = vec2(dot(rest.xz, vec2(1.7, 1.1)), rest.y) + 40.0 * hash12(foot.xz);
 	at = sway(at, foot, CUSTOM0, max(above / max(CUSTOM0.x, 0.05), 1.0), INSTANCE_CUSTOM.x);
 	world = at;
 	if (!IN_SHADOW_PASS) {
@@ -36,17 +47,21 @@ void fragment() {
 	if (range.y > 0.0 && level_share(away, range) <= moving_noise(FRAGCOORD.xy, frame)) {
 		discard;
 	}
-	vec3 color = texture(albedo_map, UV).rgb;
+	// Each patch of the trunk lays the texture elsewhere, which hides that it repeats.
+	float k = value_noise(still * vec2(2.3, 1.2)) * 8.0;
+	vec2 uv_a = UV + lay(floor(k)), uv_b = UV + lay(floor(k) + 1.0), dx = dFdx(UV), dy = dFdy(UV);
+	float second = smoothstep(0.35, 0.65, fract(k));
+	vec3 color = mix(textureGrad(albedo_map, uv_a, dx, dy).rgb, textureGrad(albedo_map, uv_b, dx, dy).rgb, second);
 	// The marks of the bark come in patches: elsewhere it shows the mean of its texture.
-	vec2 around = vec2(dot(world.xz, vec2(1.7, 1.1)), world.y);
-	float patches = value_noise(around * 1.3) * 0.6 + value_noise(around * vec2(5.0, 2.3)) * 0.4;
+	float patches = value_noise(still * 1.3) * 0.6 + value_noise(still * vec2(5.0, 2.3)) * 0.4;
 	color = mix(textureLod(albedo_map, UV, 6.0).rgb, color, smoothstep(0.30, 0.62, patches) * 0.9 + 0.1);
 	color *= base_color * COLOR.rgb;
 	// Water runs leave dark streaks, lichens pale spots.
-	float streak = value_noise(around * vec2(9.0, 0.45) + 17.0);
-	streak = mix(streak, 0.6, smoothstep(0.35, 0.6, value_noise(around * vec2(1.1, 0.5) + 83.0)));
-	color *= mix(0.68, 1.08, smoothstep(0.15, 0.6, streak)) * mix(0.85, 1.1, patches);
-	float lichen = smoothstep(0.66, 0.80, value_noise(around * vec2(4.0, 3.0) + 60.0)) * smoothstep(0.35, 0.65, value_noise(around * 0.5 + 31.0));
+	float bent = still.x + 0.22 * value_noise(still * vec2(1.3, 1.9) + 140.0) + 0.05 * value_noise(still * vec2(4.0, 7.0));
+	float streak = value_noise(vec2(bent * 9.0, still.y * 0.45) + 17.0);
+	streak = mix(streak, 0.6, smoothstep(0.35, 0.6, value_noise(still * vec2(1.1, 0.5) + 83.0)));
+	color *= mix(0.80, 1.05, smoothstep(0.05, 0.8, streak)) * mix(0.85, 1.1, patches);
+	float lichen = smoothstep(0.66, 0.80, value_noise(still * vec2(4.0, 3.0) + 60.0)) * smoothstep(0.35, 0.65, value_noise(still * 0.5 + 31.0));
 	color = mix(color, vec3(0.17, 0.19, 0.12), lichen * 0.55);
 	if (has_normal) {
 		// Tangent frame from the screen-space derivatives (Mikkelsen 2010).
@@ -55,7 +70,7 @@ void fragment() {
 		vec3 p1 = cross(NORMAL, dp1), p2 = cross(dp2, NORMAL);
 		vec3 t = p2 * du1.x + p1 * du2.x, b = p2 * du1.y + p1 * du2.y;
 		float s = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
-		vec3 n = texture(normal_map, UV).xyz * 2.0 - 1.0;
+		vec3 n = mix(textureGrad(normal_map, uv_a, dx, dy).xyz, textureGrad(normal_map, uv_b, dx, dy).xyz, second) * 2.0 - 1.0;
 		NORMAL = normalize(-t * s * n.x + b * s * n.y + NORMAL * max(n.z, 0.05));
 	}
 	// Moss and damp near the ground.
