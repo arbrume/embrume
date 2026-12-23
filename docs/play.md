@@ -3,6 +3,9 @@
 You wake on a beach of the temperate zone. Cold lies north, the tropics lie south, and only a
 boat takes you between islands.
 
+A new game asks who washes ashore, a man or a woman; the saved game keeps the answer, and
+**Change castaway** in the pause menu asks again.
+
 | Key | Action |
 |---|---|
 | W A S D, mouse | walk, swim, look; paddle and steer aboard |
@@ -12,9 +15,14 @@ boat takes you between islands.
 | Tab | bag and crafting |
 | M | map, drawn as you explore |
 | R, F | hoist, lower the sail |
+| V | see the castaway from behind, or look through their eyes |
 | T | pass the time twenty times faster, and back |
 | F5 | save; closing the window saves too |
 | Escape | pause, settings, quit |
+
+From behind, the camera comes closer where ground, trunks or a roof leave no room, and goes to
+the eyes where there is none at all. What is in the middle of the picture is what E takes and
+the axe strikes.
 
 Keys are named by their place on a US keyboard, and work at the same place on any other.
 

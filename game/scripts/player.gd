@@ -6,6 +6,12 @@ signal said(text: String)
 
 const EYES := 1.66
 const REACH_CARRY := 60.0
+## The camera behind the castaway: its distance on foot and aboard, and how far to the right.
+const BEHIND := 3.0
+const BEHIND_ABOARD := 5.5
+const ASIDE := 0.45
+## Aboard, the camera looks over the stern.
+const ABOVE_ABOARD := 1.3
 
 var landscape: Landscape
 var sky: Sky3D
@@ -29,6 +35,9 @@ var swimming := false
 var time := 0.0
 var busy := false
 var felt := 15.0
+## Seen from behind, or through the eyes.
+var third := true
+var body: Character
 
 var _swing := 0.0
 var _hand := Node3D.new()
@@ -38,6 +47,11 @@ var _airborne := false
 var _working := false
 var _torch := OmniLight3D.new()
 var _bob := 0.0
+## The eyes, the way they look, and how far behind them the camera is.
+var _head := Vector3.ZERO
+var _gaze := Basis()
+var _away := 0.0
+var _facing := 0.0
 
 
 func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
@@ -53,20 +67,42 @@ func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
 	_torch.position = Vector3(0.35, -0.1, -0.5)
 
 
+## Takes the shape of the man or the woman.
+func become(who: String) -> void:
+	if body:
+		body.queue_free()
+	body = Character.new()
+	add_child(body)
+	body.setup(who)
+	body.hold(_axe())
+	_facing = yaw
+
+
+## Nothing in the hand while the camera films something else.
+func put_away() -> void:
+	_hand.visible = false
+
+
 func _build_hand() -> void:
 	camera.add_child(_hand)
+	_hand.add_child(_axe())
+	_hand.position = Vector3(0.34, -0.36, -0.62)
+	_hand.rotation_degrees = Vector3(-18, 12, -14)
+
+
+func _axe() -> Node3D:
+	var axe := Node3D.new()
 	var handle := MeshInstance3D.new()
 	handle.mesh = Shapes.rod(0.62, 0.013)
 	handle.material_override = landscape.wood_material("cut")
-	_hand.add_child(handle)
+	axe.add_child(handle)
 	var head := MeshInstance3D.new()
 	head.mesh = Shapes.stone(0.06, 17)
 	head.scale = Vector3(0.34, 0.8, 1.55)
 	head.position = Vector3(0, 0.24, -0.04)
 	head.material_override = Landscape.plain(Color(0.30, 0.29, 0.28), 0.6)
-	_hand.add_child(head)
-	_hand.position = Vector3(0.34, -0.36, -0.62)
-	_hand.rotation_degrees = Vector3(-18, 12, -14)
+	axe.add_child(head)
+	return axe
 
 
 func weight() -> float:
@@ -91,8 +127,18 @@ func look(relative: Vector2) -> void:
 	pitch = clampf(pitch - relative.y * 0.0022, -1.5, 1.5)
 
 
+## From the eyes to what is in the middle of the picture, which the camera sees from elsewhere.
 func eye_forward() -> Vector3:
-	return -camera.global_basis.z
+	var ahead := -_gaze.z
+	if _away <= 0.0:
+		return ahead
+	var from := camera.global_position
+	var reach := from.distance_to(_head)
+	for k in 14:
+		var at := from + ahead * (reach + k * 0.15)
+		if k == 13 or at.y < landscape.world.height(at.x, at.z):
+			return (at - _head).normalized()
+	return ahead
 
 
 func advance(delta: float) -> void:
@@ -101,11 +147,98 @@ func advance(delta: float) -> void:
 		_ride(delta)
 	else:
 		_walk(delta)
+	_film(delta)
+	_pose(delta)
 	_live(delta)
 	_swing = maxf(_swing - delta * 2.4, 0.0)
-	_hand.visible = has("axe") and not swimming and boat == null
+	var armed := has("axe") and not swimming and boat == null
+	_hand.visible = armed and _away <= 0.0
+	body.armed(armed and _away > 0.0)
 	_hand.rotation_degrees = Vector3(-18 - 75 * sin(_swing * PI), 12, -14 + 20 * sin(_swing * PI))
 	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0)) if has("torch") and sky.day_light() < 0.35 and not swimming else 0.0, delta * 6.0)
+
+
+## Places the camera: at the eyes, or behind them as far as ground, trunks and sea leave room.
+func _film(delta: float) -> void:
+	camera.global_basis = _gaze
+	var want := 0.0
+	if third:
+		var side := _head + _gaze.x * ASIDE + Vector3.UP * 0.12
+		side = _head.lerp(side, _room(_head, side))
+		if boat:
+			side.y += ABOVE_ABOARD
+		var back := side + _gaze.z * (BEHIND_ABOARD if boat else BEHIND)
+		back.y = maxf(back.y, _floor(back))
+		want = _room(side, back)
+		if crafting.sheltered(position):
+			want = minf(want, 0.5)
+		# With too little room, the eyes see better than a camera in the neck.
+		var long := side.distance_to(back)
+		if want * long > (0.8 if _away > 0.0 else 1.2):
+			# Closes in at once, and draws back slowly.
+			_away = minf(want, maxf(_away + delta * 1.2, 0.8 / long))
+			camera.global_position = side.lerp(back, _away)
+			_torch.global_position = _head + _gaze.x * 0.35 - _gaze.z * 0.5
+			body.seen(true)
+			return
+	_away = 0.0
+	camera.global_position = _head
+	_torch.position = Vector3(0.35, -0.1, -0.5)
+	body.seen(false)
+
+
+## The lowest place for the camera: over the ground, and over the waves.
+func _floor(at: Vector3) -> float:
+	var ground := landscape.world.height(at.x, at.z) + 0.3
+	return maxf(ground, landscape.sea_height(at.x, at.z, time) + 0.6) if ground < 3.0 else ground
+
+
+## Share of the way between two places that is free of ground and trunks.
+func _room(from: Vector3, to: Vector3) -> float:
+	var free := 1.0
+	for k in range(1, 13):
+		var at := from.lerp(to, k / 12.0)
+		if at.y < landscape.world.height(at.x, at.z) + 0.2:
+			free = (k - 1) / 12.0
+			break
+	var a := Vector2(from.x, from.z)
+	var way := Vector2(to.x, to.z) - a
+	for t in landscape.world.trees_near(from.x, from.z, way.length() + 1.5):
+		var room := woods.diameter(int(t.w), t.z) * 0.55 + 0.2
+		var trunk := Vector2(t.x, t.y) - a
+		# Where the way enters the circle about the trunk.
+		var along := trunk.dot(way) / maxf(way.length(), 0.001)
+		var off := trunk.length_squared() - along * along
+		if along > 0.0 and off < room * room:
+			free = minf(free, maxf(along - sqrt(room * room - off), 0.0) / maxf(way.length(), 0.001))
+	return free
+
+
+## Moves the body like the castaway: it turns to where it goes, or to what it works at.
+func _pose(delta: float) -> void:
+	var pace := Vector2(velocity.x, velocity.z).length()
+	if boat:
+		var seated := boat.kind != "raft"
+		body.global_transform = boat.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(0, boat.deck_height() - (0.14 if boat.kind == "dugout" else 0.0), Boat.KINDS[boat.kind].length * 0.30))
+		_facing = boat.global_rotation.y
+		body.advance(delta, "sit" if seated else "idle")
+		return
+	if body.acting() or _swing > 0.0:
+		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-14.0 * delta))
+	elif pace > 0.25:
+		_facing = lerp_angle(_facing, atan2(-velocity.x, -velocity.z), 1.0 - exp(-9.0 * delta))
+	body.global_basis = Basis(Vector3.UP, _facing)
+	# The swimmer lies at the surface, the pack out of the water.
+	var lift := 0.62 if swimming and pace > 0.25 else 0.0
+	body.position = Vector3(0, move_toward(body.position.y, lift, delta * 0.9), 0)
+	if swimming:
+		body.advance(delta, "swim" if pace > 0.25 else "float")
+	elif _airborne:
+		body.advance(delta, "fall")
+	elif pace < 0.25:
+		body.advance(delta, "idle")
+	else:
+		body.advance(delta, "run" if pace > 2.8 else "walk", pace)
 
 
 func _walk(delta: float) -> void:
@@ -161,8 +294,8 @@ func _walk(delta: float) -> void:
 		hurt(blow, "a fall")
 	_push_out_of_trunks()
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
-	camera.position = position + Vector3(0, EYES + 0.035 * sin(_bob * 4.2), 0)
-	camera.rotation = Vector3(pitch, yaw, 0)
+	_head = position + Vector3(0, EYES + (0.0 if third else 0.035 * sin(_bob * 4.2)), 0)
+	_gaze = Basis.from_euler(Vector3(pitch, yaw, 0))
 	if _bob - _step > 1.5 and not swimming:
 		_step = _bob
 		landscape.sounds.step(landscape.world.ground(position.x, position.z), sea > ground)
@@ -196,18 +329,18 @@ func _ride(delta: float) -> void:
 	velocity = boat.linear_velocity
 	# The head keeps steadier than the hull.
 	var height := 1.45 if boat.kind != "dugout" else 1.0
-	camera.global_position = camera.global_position.lerp(position + boat.global_basis.y * height, 1.0 - exp(-14.0 * delta))
+	_head = _head.lerp(position + boat.global_basis.y * height, 1.0 - exp(-14.0 * delta))
 	var tilt := boat.global_basis.orthonormalized()
 	var level := Basis(Vector3.UP, tilt.get_euler().y)
 	var frame := Basis(level.get_rotation_quaternion().slerp(tilt.get_rotation_quaternion(), 0.35))
-	camera.global_basis = frame * Basis.from_euler(Vector3(pitch, yaw, 0))
+	_gaze = frame * Basis.from_euler(Vector3(pitch, yaw, 0))
 
 
 func board(which: Boat) -> void:
 	boat = which
 	yaw = 0.0
 	pitch = -0.05
-	camera.global_position = boat.global_position + Vector3(0, 1.6, 0)
+	_head = boat.global_position + Vector3(0, 1.6, 0)
 
 
 func leave() -> void:
@@ -284,8 +417,9 @@ func swing() -> void:
 		said.emit("Too tired.")
 		return
 	_swing = 1.0
+	body.act("chop")
 	stamina -= 5.0
-	var tree: Variant = woods.aimed(camera.global_position, eye_forward())
+	var tree: Variant = woods.aimed(_head, eye_forward())
 	if tree != null:
 		landscape.sounds.chop()
 		woods.strike(tree, position)
@@ -295,18 +429,19 @@ func swing() -> void:
 func offer() -> Dictionary:
 	if boat:
 		return {text = "Leave the boat", act = leave}
-	var cell: Variant = gathering.aimed(camera.global_position, eye_forward())
+	var cell: Variant = gathering.aimed(_head, eye_forward())
 	if cell != null:
 		var kind := gathering.kind_of(cell)
 		return {text = "Take: %s" % Items.ALL[kind].name.to_lower(), act = func() -> void:
 			gain(gathering.take(cell), 2 if kind == "fibre" else 3 if kind == "berries" else 1)
+			body.act("take")
 			landscape.sounds.pick()}
 	var near := crafting.boat_near(position)
 	if near:
 		return {text = "Board: %s" % Boat.KINDS[near.kind].name.to_lower(), act = board.bind(near)}
 	if crafting.sheltered(position):
 		return {text = "Sleep until morning", act = crafting.sleep}
-	var tree: Variant = woods.aimed(camera.global_position, eye_forward()) if not swimming else null
+	var tree: Variant = woods.aimed(_head, eye_forward()) if not swimming else null
 	if tree != null:
 		var s := landscape.world.species(landscape.world.tree_species(int(tree.w)))
 		var hint := "" if has("axe") else " (needs an axe)"
@@ -319,3 +454,5 @@ func eat(key: String) -> void:
 	if value > 0.0 and has(key):
 		gain(key, -1)
 		food = minf(food + value, 100.0)
+		if boat == null:
+			body.act("eat")

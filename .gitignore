@@ -3,3 +3,4 @@ game/.godot/
 *.pdb
 native/target/
 native/.cargo/
+__pycache__/

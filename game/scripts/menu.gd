@@ -4,13 +4,16 @@ extends CanvasLayer
 
 signal save_asked
 signal quit_asked
+signal choice_asked
 
 const PATH := "user://settings.cfg"
 
-## Reach of the forests, scale of the picture, loudness, speed of the mouse, full screen.
-var values := {quality = 1.0, scale = 1.0, volume = 0.8, mouse = 1.0, fullscreen = false}
+## Reach of the forests, scale of the picture, loudness, speed of the mouse, full screen,
+## and the castaway seen from behind.
+var values := {quality = 1.0, scale = 1.0, volume = 0.8, mouse = 1.0, fullscreen = false, third = true}
 
 var _landscape: Landscape
+var _third := CheckButton.new()
 
 
 func setup(landscape: Landscape) -> void:
@@ -36,6 +39,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		open(false)
+
+
+## Goes from the view from behind to that of the eyes, and back.
+func change_view() -> void:
+	_third.button_pressed = not _third.button_pressed
 
 
 func _build() -> void:
@@ -64,7 +72,12 @@ func _build() -> void:
 	full.button_pressed = values.fullscreen
 	full.toggled.connect(func(on: bool) -> void: _change("fullscreen", on))
 	column.add_child(full)
+	_third.text = "Seen from behind"
+	_third.button_pressed = values.third
+	_third.toggled.connect(func(on: bool) -> void: _change("third", on))
+	column.add_child(_third)
 	_button(column, "Back to the game", open.bind(false))
+	_button(column, "Change castaway", choice_asked.emit)
 	_button(column, "Save", save_asked.emit)
 	_button(column, "Save and quit", quit_asked.emit)
 
