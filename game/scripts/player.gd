@@ -169,7 +169,8 @@ func _film(delta: float) -> void:
 			side.y += ABOVE_ABOARD
 		var back := side + _gaze.z * (BEHIND_ABOARD if boat else BEHIND)
 		back.y = maxf(back.y, _floor(back))
-		want = _room(side, back)
+		# Neither the way from the shoulder nor that from the head may cross a roof.
+		want = minf(_room(side, back), crafting.under_roof(_head, back))
 		# With too little room, the eyes see better than a camera in the neck.
 		var long := side.distance_to(back)
 		# Closes in at once, and draws back slowly.
@@ -199,7 +200,7 @@ func _room(from: Vector3, to: Vector3) -> float:
 	for k in range(1, 13):
 		var at := from.lerp(to, k / 12.0)
 		if at.y < landscape.world.height(at.x, at.z) + 0.2 or woods.in_trunk(at, 0.2):
-			free = (k - 1) / 12.0
+			free = minf(free, (k - 1) / 12.0)
 			break
 	var a := Vector2(from.x, from.z)
 	var way := Vector2(to.x, to.z) - a
