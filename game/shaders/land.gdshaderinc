@@ -1,0 +1,94 @@
+// The height map and what every shader reads of the world.
+#ifndef LAND
+#define LAND
+
+global uniform sampler2D height_map : filter_linear, repeat_disable;
+global uniform sampler2D ground_map : filter_linear, repeat_disable;
+global uniform sampler2D weather_map : filter_linear, repeat_disable;
+global uniform float weather_span;
+global uniform vec2 cloud_drift;
+global uniform vec4 wind;
+global uniform vec4 sun;
+global uniform float clock;
+global uniform float wetness;
+
+const float WORLD = 16384.0;
+
+float hash12(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float fractal(vec2 p) {
+	return 0.5 * value_noise(p) + 0.27 * value_noise(p * 2.03 + 17.1) + 0.15 * value_noise(p * 4.1 + 5.3) + 0.08 * value_noise(p * 8.3 + 1.7);
+}
+
+vec4 catmull(float t) {
+	float a = t * t, b = a * t;
+	return 0.5 * vec4(-b + 2.0 * a - t, 3.0 * b - 5.0 * a + 2.0, -3.0 * b + 4.0 * a + t, b - a);
+}
+
+// The same Catmull-Rom surface as `Grid::sample_cubic`, which the player walks on.
+float land_height(vec2 xz) {
+	ivec2 size = textureSize(height_map, 0);
+	vec2 u = clamp((xz / WORLD + 0.5) * vec2(size) - 0.5, vec2(0.0), vec2(size) - 1.001);
+	ivec2 i = ivec2(u);
+	vec4 wx = catmull(fract(u.x)), wz = catmull(fract(u.y));
+	float sum = 0.0;
+	for (int b = 0; b < 4; b++) {
+		vec4 row;
+		for (int a = 0; a < 4; a++) {
+			row[a] = texelFetch(height_map, clamp(i + ivec2(a - 1, b - 1), ivec2(0), size - 1), 0).r;
+		}
+		sum += wz[b] * dot(row, wx);
+	}
+	return sum;
+}
+
+float land_height_fast(vec2 xz) {
+	return textureLod(height_map, xz / WORLD + 0.5, 0.0).r;
+}
+
+vec3 land_normal(vec2 xz, float g) {
+	vec2 uv = xz / WORLD + 0.5, d = vec2(g / WORLD, 0.0);
+	float dx = textureLod(height_map, uv + d.xy, 0.0).r - textureLod(height_map, uv - d.xy, 0.0).r;
+	float dz = textureLod(height_map, uv + d.yx, 0.0).r - textureLod(height_map, uv - d.yx, 0.0).r;
+	return normalize(vec3(-dx, 2.0 * g, -dz));
+}
+
+// Cover of the clouds over a place: what the sky draws and what shades the ground.
+float cloud_shape(vec2 xz, float cover) {
+	vec2 p = xz - cloud_drift;
+	float n = fractal(p / 2600.0) * 0.72 + 0.28 * fractal(p / 610.0 + 9.0);
+	return smoothstep(0.80 - 0.68 * cover, 0.98 - 0.52 * cover, n + 0.12 * cover);
+}
+
+vec4 weather_at(vec2 xz) {
+	return textureLod(weather_map, xz / weather_span + 0.5, 0.0);
+}
+
+const float CLOUD_BASE = 1350.0;
+
+// Share of the sunlight that the clouds let through to a place.
+float cloud_light(vec3 at) {
+	vec2 above = at.xz + sun.xz / max(sun.y, 0.12) * (CLOUD_BASE + 250.0 - at.y);
+	float cover = weather_at(above).r;
+	return 1.0 - 0.86 * cloud_shape(above, cover);
+}
+
+float interleaved_noise(vec2 pixel) {
+	return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
+// Noise that changes every frame, for the temporal antialiasing to average.
+float moving_noise(vec2 pixel, float frame) {
+	return interleaved_noise(pixel + 5.588238 * mod(frame, 64.0));
+}
+#endif

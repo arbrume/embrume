@@ -62,7 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn settings(seed: u64) -> GroupSettings {
     let mut library = LibrarySettings { quality: 0.6, textures: true, ..LibrarySettings::default() };
-    library.lod.lod.levels = 3;
+    library.lod.lod.levels = 6;
     library.lod.lod.triangle_ratio = 0.22;
     library.lod.wind = true;
     library.lod.impostor = Some(ImpostorOptions::default());

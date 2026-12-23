@@ -15,7 +15,7 @@ use crate::world::Land;
 /// Floats per instance: three rows of the transform, then the custom data.
 pub const FLOATS: usize = 16;
 /// Distances at which the mesh levels end, in meters. The shaders fade over the last tenth.
-pub const LEVELS: [f32; 3] = [32.0, 95.0, 240.0];
+pub const LEVELS: [f32; 3] = [18.0, 52.0, 135.0];
 /// The same for the small plants.
 const SMALL_LEVELS: [f32; 3] = [5.0, 16.0, 60.0];
 /// Side of the cells that hold one small plant at most.

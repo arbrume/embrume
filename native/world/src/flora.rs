@@ -256,7 +256,7 @@ impl Packer {
     }
 
     fn variant(&mut self, species: usize, key: &str, variant: &Variant) -> Result<(), Box<dyn Error>> {
-        let levels = variant.levels.iter().map(|l| self.level(l)).collect::<Result<_, _>>()?;
+        let levels = kept(&variant.levels).map(|l| self.level(l)).collect::<Result<_, _>>()?;
         self.flora.models.push(Model {
             species,
             key: key.to_owned(),
@@ -279,6 +279,18 @@ impl Packer {
         fs::write(out.join("flora.json"), serde_json::to_vec(&self.flora)?)?;
         Ok(self.flora)
     }
+}
+
+/// Most triangles of the finest level: some hundred trees are drawn with it.
+const FINEST: usize = 70_000;
+/// Mesh levels of a model.
+const MESHES: usize = 3;
+
+/// The levels the game draws: the first meshes under [`FINEST`], then the impostor.
+fn kept(levels: &[LodMesh]) -> impl Iterator<Item = &LodMesh> {
+    let meshes = levels.iter().filter(|l| l.impostor.is_none());
+    let light = meshes.filter(|l| l.triangles <= FINEST).take(MESHES);
+    light.chain(levels.iter().filter(|l| l.impostor.is_some()))
 }
 
 fn color_key(m: &Material) -> Option<(Use, Vec<u8>)> {

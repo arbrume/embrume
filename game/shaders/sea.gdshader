@@ -1,0 +1,143 @@
+shader_type spatial;
+render_mode cull_disabled, depth_draw_always, specular_schlick_ggx;
+#include "res://shaders/land.gdshaderinc"
+#include "res://shaders/clipmap.gdshaderinc"
+
+const int WAVES = 60;
+// Wave vector, amplitude and phase now (`rive_world::sea`).
+uniform vec4 waves[WAVES];
+uniform float significant = 0.5;
+uniform bool from_below = false;
+uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D ripples : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
+
+varying vec2 rest;
+varying vec3 world;
+
+float floor_depth(vec2 xz) {
+	vec2 a = abs(xz);
+	return max(a.x, a.y) > WORLD * 0.5 ? 150.0 : -land_height_fast(xz);
+}
+
+void vertex() {
+	rest = clipmap(VERTEX, MODEL_MATRIX[3].xyz);
+	float depth = max(floor_depth(rest), 0.0);
+	float away = distance(CAMERA_POSITION_WORLD.xz, rest);
+	vec3 d = vec3(0.0);
+	for (int i = 0; i < WAVES; i++) {
+		vec4 w = waves[i];
+		float k = length(w.xy);
+		// Waves shorter than two cells cannot be drawn by this grid.
+		float drawn = w.z * tanh(k * depth * 1.6) * smoothstep(0.5, 0.25, k * cell / 6.2832);
+		if (drawn > 0.0005) {
+			float angle = dot(w.xy, rest) + w.w;
+			float s = sin(angle);
+			d += vec3(-w.x / k * drawn * s, drawn * cos(angle), -w.y / k * drawn * s);
+		}
+	}
+	world = vec3(rest.x + d.x, d.y, rest.y + d.z);
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	NORMAL = vec3(0.0, 1.0, 0.0);
+}
+
+void fragment() {
+	if (covered_by_finer(rest)) {
+		discard;
+	}
+	float away = distance(CAMERA_POSITION_WORLD, world);
+	float depth = floor_depth(rest);
+	// Slope and folding of the surface from every wave the eye can separate.
+	vec2 slope = vec2(0.0);
+	float fold = 1.0;
+	float unseen = 0.0;
+	float texel = away * 0.0011 / max(abs(normalize(CAMERA_POSITION_WORLD - world).y), 0.12);
+	for (int i = 0; i < WAVES; i++) {
+		vec4 w = waves[i];
+		float k = length(w.xy);
+		float a = w.z * tanh(k * max(depth, 0.0) * 1.6);
+		float seen = smoothstep(0.45, 0.15, k * texel / 6.2832);
+		float angle = dot(w.xy, rest) + w.w;
+		slope -= w.xy * a * sin(angle) * seen;
+		fold -= k * a * cos(angle) * seen;
+		unseen += 0.5 * k * k * a * a * (1.0 - seen);
+	}
+	// Ripples too short for the spectrum, stronger in the wind.
+	float breeze = clamp(wind.z / 12.0, 0.08, 1.0) * mix(0.55, 1.15, fractal(rest / 140.0 - wind.xy * clock * 0.03));
+	vec2 r1 = texture(ripples, rest / 2.7 - wind.xy * clock * 0.22).xy * 2.0 - 1.0;
+	vec2 r2 = texture(ripples, rest.yx / 6.1 - wind.yx * clock * 0.13 + 0.37).xy * 2.0 - 1.0;
+	vec2 r3 = texture(ripples, rest / 23.0 - wind.xy * clock * 0.05).xy * 2.0 - 1.0;
+	float near = exp(-away / 160.0);
+	slope += ((r1 + r2) * 0.16 * near + r3 * 0.10 * exp(-away / 900.0)) * breeze;
+	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	bool below = !FRONT_FACING;
+	NORMAL = below ? -view_n : view_n;
+	unseen += 0.004 + 0.0022 * wind.z * (1.0 - near);
+	ROUGHNESS = clamp(sqrt(sqrt(2.0 * unseen)) * 0.62, 0.05, 0.42);
+	SPECULAR = 0.255;
+	METALLIC = 0.0;
+
+	// Light that crossed the water: refraction, then absorption along its way (Pope and
+	// Fry 1997, with some of the yellow matter of coasts).
+	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
+	float raw = texture(depth_texture, SCREEN_UV).r;
+	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
+	float behind = -p.z / p.w + VERTEX.z;
+	vec2 bent = SCREEN_UV + view_n.xy * vec2(-1.0, 1.0) * 0.06 * clamp(behind * 0.4, 0.0, 1.0) / (1.0 + away * 0.05);
+	float raw2 = texture(depth_texture, bent).r;
+	vec4 q = INV_PROJECTION_MATRIX * vec4(bent * 2.0 - 1.0, raw2, 1.0);
+	float way = -q.z / q.w + VERTEX.z;
+	if (way < 0.0) {
+		bent = SCREEN_UV;
+		way = behind;
+	}
+	way = max(way, 0.0);
+	float warm = smoothstep(16.0, 25.0, -15.0 + 45.0 * texture(ground_map, world.xz / WORLD + 0.5).r);
+	vec3 absorbed = mix(vec3(0.46, 0.105, 0.115), vec3(0.36, 0.05, 0.032), warm);
+	vec3 scattered = mix(vec3(0.004, 0.022, 0.026), vec3(0.003, 0.034, 0.046), warm);
+	float down = max(way * view.y, 0.0);
+	vec3 passed = exp(-absorbed * (way + down));
+	vec3 bottom = texture(screen, bent).rgb;
+	float day = smoothstep(-0.08, 0.35, sun.y) * mix(0.35, 1.0, cloud_light(world));
+	// Sun shining through the thin crests.
+	float crest = max(world.y, 0.0) / max(significant, 0.3);
+	float glow = pow(clamp(dot(-view, sun.xyz) * 0.5 + 0.5, 0.0, 1.0), 4.0) * crest;
+	vec3 body = scattered * (1.0 + 1.6 * glow) * day * 6.0;
+
+	// Foam where crests fold over and where the waves run up the shore.
+	float lace = fractal(rest / 1.7 + r3 * 0.5) * 0.6 + fractal(rest / 0.42 - wind.xy * clock * 0.1) * 0.4;
+	float break_line = smoothstep(0.62, 0.30, fold) * smoothstep(5.0, 11.0, wind.z);
+	float swash = 0.5 + 0.5 * sin(depth * 2.4 + clock * 0.75 + fractal(rest / 9.0) * 5.0);
+	float shore = smoothstep(1.7 + significant, 0.0, depth) * mix(0.35, 1.0, swash) * clamp(0.35 + significant, 0.0, 1.0);
+	float foam = smoothstep(0.62, 0.85, lace + max(break_line * 0.55, shore * 0.5)) * clamp(break_line + shore, 0.0, 1.0);
+	foam = clamp(foam + smoothstep(0.12, 0.0, behind) * 0.4, 0.0, 1.0);
+	foam *= exp(-away / 2500.0);
+
+	float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(view, below ? -n : n), 0.0, 1.0), 5.0);
+	vec3 through = (bottom * passed + body * (1.0 - passed)) * (1.0 - f);
+	if (below) {
+		through = bottom * exp(-absorbed * away * 0.3);
+	}
+	ALBEDO = vec3(0.82, 0.86, 0.88) * foam;
+	EMISSION = through * (1.0 - foam);
+	ROUGHNESS = mix(ROUGHNESS, 0.9, foam);
+	// The first centimeters of water fade in, so that no hard line cuts the sand.
+	ALPHA = clamp(behind * 9.0 + foam, 0.0, 1.0);
+}
+
+void light() {
+	float through = LIGHT_IS_DIRECTIONAL ? cloud_light(world) : 1.0;
+	vec3 lit = ATTENUATION * LIGHT_COLOR / PI * through;
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += lit * nl;
+	vec3 h = normalize(LIGHT + VIEW);
+	float nh = clamp(dot(NORMAL, h), 0.0, 1.0), nv = max(dot(NORMAL, VIEW), 0.02);
+	float a = max(ROUGHNESS * ROUGHNESS, 0.003);
+	float a2 = a * a;
+	float d = nh * nh * (a2 - 1.0) + 1.0;
+	float ggx = a2 / (PI * d * d);
+	float g = 0.5 / mix(2.0 * nl * nv, nl + nv, a);
+	float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(h, VIEW), 0.0, 1.0), 5.0);
+	SPECULAR_LIGHT += min(ggx * g * fresnel * nl, 60.0) * LIGHT_COLOR * ATTENUATION * through;
+}
