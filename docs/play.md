@@ -26,6 +26,10 @@ the axe strikes.
 
 Keys are named by their place on a US keyboard, and work at the same place on any other.
 
+**Restart** in the pause menu begins a new game after a second click. The game you leave is kept
+beside the saved one, in the `user://` folder of Godot, as `save-….json.before`, until the next
+restart; take `.before` off its name to play it again.
+
 ## Staying alive
 
 - **Warmth** follows the air, the height, the wind and wet clothes. Fire dries and warms;

@@ -38,6 +38,11 @@ static func write(game: Node) -> bool:
 	return DirAccess.rename_absolute(to + ".new", to) == OK
 
 
+## Writes the game, then moves it to `.before`, where only the next restart replaces it.
+static func set_aside(game: Node) -> bool:
+	return write(game) and DirAccess.rename_absolute(file_of(game), file_of(game) + ".before") == OK
+
+
 ## Restores the saved game; false when there is none for this world.
 static func read(game: Node) -> bool:
 	var from := file_of(game)

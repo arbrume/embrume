@@ -5,6 +5,9 @@
 ## `--script=res://FILE.gd` to run a script of `checks/`, which gets this node.
 extends Node3D
 
+## Set by a restart: the scene loads again, and begins a new game.
+static var restarted := false
+
 var data := "C:/embrume/data"
 var folder := "C:/embrume/worlds/w21"
 var world := EmbrumeWorld.new()
@@ -75,6 +78,8 @@ func _bind_keys() -> void:
 		view = KEY_V,
 	}
 	for action: String in keys:
+		if InputMap.has_action(action):
+			continue
 		InputMap.add_action(action)
 		var event := InputEventKey.new()
 		# The place of the key, so that every keyboard layout works.
@@ -108,13 +113,14 @@ func _start_game() -> void:
 	menu.choice_asked.connect(func() -> void:
 		menu.open(false)
 		_choose())
+	menu.restart_asked.connect(_restart)
 	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
 		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
 	_beach = first_beach()
 	crafting.home = _beach
 	player.position = crafting.home
 	player.yaw = PI
-	if _fresh or not Saving.read(self):
+	if _fresh or restarted or not Saving.read(self):
 		hud.say("Embrume. Gather sticks, flint and fibre; make an axe.")
 	sky.settle(player.position)
 	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
@@ -241,6 +247,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _save() -> void:
 	hud.say("Saved." if Saving.write(self) else "The game could not be saved.")
+
+
+## Sets the game aside in a file of its own and begins a new one.
+func _restart() -> void:
+	if not Saving.set_aside(self):
+		menu.open(false)
+		hud.say("The game could not be saved, so it goes on.")
+		return
+	restarted = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func _notification(what: int) -> void:

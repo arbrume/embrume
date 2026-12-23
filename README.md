@@ -51,6 +51,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/mouse.gd  # the captured mouse, some seconds
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker and cost of the clouds
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
 ```
 
 ## Documentation

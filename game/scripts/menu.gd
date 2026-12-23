@@ -5,6 +5,7 @@ extends CanvasLayer
 signal save_asked
 signal quit_asked
 signal choice_asked
+signal restart_asked
 
 const PATH := "user://settings.cfg"
 
@@ -14,6 +15,7 @@ var values := {quality = 1.0, scale = 1.0, volume = 0.8, mouse = 1.0, fullscreen
 
 var _landscape: Landscape
 var _third := CheckButton.new()
+var _restart: Button
 
 
 func setup(landscape: Landscape) -> void:
@@ -31,6 +33,7 @@ func setup(landscape: Landscape) -> void:
 
 func open(shown: bool) -> void:
 	visible = shown
+	_restart.text = "Restart"
 	get_tree().paused = shown
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shown else Input.MOUSE_MODE_CAPTURED
 
@@ -78,6 +81,7 @@ func _build() -> void:
 	column.add_child(_third)
 	_button(column, "Back to the game", open.bind(false))
 	_button(column, "Change castaway", choice_asked.emit)
+	_restart = _button(column, "Restart", _ask_restart)
 	_button(column, "Save", save_asked.emit)
 	_button(column, "Save and quit", quit_asked.emit)
 
@@ -100,11 +104,20 @@ func _slider(column: Control, key: String, text: String, low: float, high: float
 	column.add_child(row)
 
 
-func _button(column: Control, text: String, act: Callable) -> void:
+## The first click asks, the second one restarts.
+func _ask_restart() -> void:
+	if _restart.text == "Restart":
+		_restart.text = "Leave this castaway and begin again?"
+	else:
+		restart_asked.emit()
+
+
+func _button(column: Control, text: String, act: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.pressed.connect(act)
 	column.add_child(button)
+	return button
 
 
 func _change(key: String, value: Variant) -> void:
