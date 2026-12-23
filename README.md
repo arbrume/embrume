@@ -4,6 +4,8 @@ A survival game on an archipelago whose every tree is grown by
 [Arbrume](https://github.com/arbrume/arbrume). Cut off on a beach, you gather, fell trees and
 build boats to sail from tundra to rainforest.
 
+It is a demo and test bed for Arbrume, not a finished game: there are no animals or enemies yet.
+
 | | |
 |---|---|
 | ![Tundra and snow](docs/images/tundra.jpg)<br>Tundra and snow | ![A stream in the boreal forest](docs/images/stream.jpg)<br>A stream in the boreal forest |
