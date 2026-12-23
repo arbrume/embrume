@@ -50,11 +50,17 @@ func _tuft(blades: int, spread: float) -> ArrayMesh:
 		for t: float in [0.0, 0.4, 0.75, 1.0]:
 			var at := foot + Vector3.UP * t * tall * (1.0 - 0.25 * bend * t) + lean * bend * t * t * 0.6
 			rows.append([at - across * (1.0 - t * t), at + across * (1.0 - t * t), t])
+		# The last row is one point: a single triangle there.
 		for k in 3:
 			var a: Array = rows[k]
 			var c: Array = rows[k + 1]
-			for v: Array in [[a[0], a[2]], [a[1], a[2]], [c[0], c[2]], [a[1], a[2]], [c[1], c[2]], [c[0], c[2]]]:
+			var corners := [[a[0], a[2]], [a[1], a[2]], [c[0], c[2]]]
+			if k < 2:
+				corners += [[a[1], a[2]], [c[1], c[2]], [c[0], c[2]]]
+			for v: Array in corners:
 				tool.set_normal(lean)
 				tool.set_uv(Vector2(0, v[1]))
 				tool.add_vertex(v[0])
+	# Corners shared by triangles are worked out once.
+	tool.index()
 	return tool.commit()

@@ -13,11 +13,12 @@ func run(main: Node) -> void:
 	var panoramas: Array[SubViewport] = main.sky._clouds._views
 	for p in panoramas:
 		RenderingServer.viewport_set_measure_render_time(p.get_viewport_rid(), true)
-	main.camera.global_position = Vector3(-672, main.world.height(-672, -2912) + 1.7, -2912)
-	main.camera.rotation_degrees = Vector3(4, -30, 0)
+	# A beech wood of the usual world.
+	main.camera.global_position = Vector3(-5026.49, main.world.height(-5026.49, -1212.35) + 1.7, -1212.35)
+	main.camera.rotation_degrees = Vector3(4, -210, 0)
 	main.sky.hours = 10.5
-	for k in 20:
-		await get_tree().process_frame
+	# The forest needs a moment to notice that the camera moved.
+	await get_tree().create_timer(1.0).timeout
 	while not main.landscape.forest.settled():
 		await get_tree().process_frame
 	var grass: Node3D = main.landscape.get_children().filter(func(n: Node) -> bool: return n is Grass)[0]
