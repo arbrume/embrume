@@ -151,7 +151,7 @@ void fragment() {
 	float crowns = canopy.g * smoothstep(900.0, 2400.0, away);
 	if (species > 0 && crowns > 0.0) {
 		float texture_of_crowns = value_noise(world.xz / 5.0) * 0.6 + value_noise(world.xz / 13.0) * 0.4;
-		s.color = mix(s.color, leaf_green(foliage[species - 1]) * mix(0.35, 1.0, texture_of_crowns), crowns);
+		s.color = mix(s.color, foliage[species - 1] * mix(0.35, 1.0, texture_of_crowns), crowns);
 		s.normal *= 1.0 - crowns;
 		s.rough = mix(s.rough, 1.0, crowns);
 		s.ao = mix(s.ao, 0.8, crowns);

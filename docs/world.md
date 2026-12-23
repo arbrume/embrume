@@ -34,9 +34,8 @@ stream banks, and coconut palms on warm strands. Four are taken away:
 - trees that stand under the crown of one about as tall.
 
 `flora` then grows each species with Arbrume at three ages, two plants each, and makes their
-levels of detail. Each uses a preset of Arbrume, except the Norway spruce, whose species file is in
-`native/world/species`. The small plants of the ground and of the sea floor are grown the same way,
-but the game scatters them around you.
+levels of detail. Each uses a preset of Arbrume. The small plants of the ground and of the sea floor
+are grown the same way, but the game scatters them around you.
 
 ## Weather and sky (`weather.rs`, `sky.gdshader`)
 

@@ -102,11 +102,4 @@ vec3 under_leaves(float open) {
 	return mix(vec3(1.0, 1.0, 0.5), vec3(1.0), open);
 }
 
-// Greens brought to the reflectance of leaves, about 5 % in the red for 11 % in the green:
-// those of the plant models are purer. Bark and dry leaves keep their colour.
-vec3 leaf_green(vec3 c) {
-	float green = smoothstep(0.1, 0.45, (c.g - c.r) / max(c.g, 0.001));
-	vec3 real = vec3(max(c.r, 0.46 * c.g), c.g, mix(c.b, 0.26 * c.g, 0.8)) * vec3(0.84, 0.74, 0.70);
-	return mix(c, real, green);
-}
 #endif

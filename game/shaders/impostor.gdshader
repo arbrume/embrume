@@ -113,7 +113,7 @@ void fragment() {
 	n = vec3(turn.x * n.x + turn.y * n.z, n.y, -turn.y * n.x + turn.x * n.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 tint = mix(vec3(0.86, 0.94, 0.90), vec3(1.14, 1.05, 0.92), fract(seed * 7.3)) * mix(0.88, 1.12, seed);
-	ALBEDO = leaf_green(texel.rgb) * tint * (1.0 - 0.18 * wetness);
+	ALBEDO = texel.rgb * tint * (1.0 - 0.18 * wetness);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.0;
 	// Crowns shade their own lower half, which the baked colour does not hold.
