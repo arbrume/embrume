@@ -170,7 +170,6 @@ void fragment() {
 
 void light() {
 	float through = LIGHT_IS_DIRECTIONAL ? cloud_light(world) : 1.0;
-	// Light lost under the canopy past the reach of the shadow maps.
 	float n = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	vec3 lit = ATTENUATION * LIGHT_COLOR / PI * through * n;
 	DIFFUSE_LIGHT += lit;

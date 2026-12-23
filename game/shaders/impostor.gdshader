@@ -6,7 +6,7 @@ render_mode cull_disabled, shadows_disabled;
 uniform sampler2DArray albedo_atlas : source_color, repeat_disable, filter_nearest_mipmap;
 uniform sampler2DArray normal_atlas : repeat_disable, filter_linear_mipmap;
 uniform float frames = 8.0;
-// Distance at which the impostors take over from the meshes.
+// Distance at which the impostors take over from the meshes; follows the quality.
 uniform float start = 75.0;
 
 varying flat vec2 cell_a;

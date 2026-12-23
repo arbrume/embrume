@@ -24,7 +24,9 @@ func setup(loaded: RiveWorld, data: String) -> bool:
 	add_child(forest)
 	if not forest.open(world, data + "/flora"):
 		return false
-	_setup_ground(data + "/ground")
+	if not _setup_ground(data + "/ground"):
+		push_error("no ground textures in %s/ground" % data)
+		return false
 	water_material.shader = load("res://shaders/sea.gdshader")
 	water_material.set_shader_parameter("ripples", ImageTexture.create_from_image(RiveNoise.ripples()))
 	add_child(ground)
@@ -32,7 +34,7 @@ func setup(loaded: RiveWorld, data: String) -> bool:
 	add_child(Grass.new())
 	add_child(sounds)
 	_add_streams()
-	ground.setup(_ground_material, 8, 0.5, true)
+	ground.setup(_ground_material, 10, 0.5, true)
 	water.setup(water_material, 11, 0.25, false)
 	return true
 
@@ -58,8 +60,10 @@ func _noise() -> Image:
 	return Image.create_from_data(512, 512, false, Image.FORMAT_RF, values.to_byte_array())
 
 
-func _setup_ground(folder: String) -> void:
-	var layers: Array = JSON.parse_string(FileAccess.get_file_as_string(folder + "/ground.json"))
+func _setup_ground(folder: String) -> bool:
+	var layers: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/ground.json"))
+	if not layers is Array:
+		return false
 	var material := _ground_material
 	material.shader = load("res://shaders/terrain.gdshader")
 	for suffix: String in ["a", "b"]:
@@ -83,6 +87,7 @@ func _setup_ground(folder: String) -> void:
 	var canopy := ImageTexture.create_from_image(world.canopy_image())
 	material.set_shader_parameter("canopy_map", canopy)
 	material.set_shader_parameter("species_map", canopy)
+	return true
 
 
 ## A plain material in the light of the place it stands in (`object.gdshader`).

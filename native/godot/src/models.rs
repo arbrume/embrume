@@ -24,7 +24,7 @@ pub struct Models {
     /// Meshes that only cast the shadow of a model, for those that have one.
     pub casters: Vec<Option<Gd<ArrayMesh>>>,
     pub impostors: Option<Gd<ShaderMaterial>>,
-    /// Bark and leaf materials, for the parameters that change with time.
+    /// The description read from `flora.json`.
     pub flora: Flora,
 }
 

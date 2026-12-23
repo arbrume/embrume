@@ -88,12 +88,12 @@ void fragment() {
 		unseen += 0.5 * k * k * a * a * (1.0 - seen);
 	}
 	// Ripples too short for the spectrum, stronger in the wind.
-	float breeze = clamp(wind.z / 9.0, 0.12, 1.2) * mix(0.55, 1.15, fractal(rest / 140.0 - wind.xy * clock * 0.03));
-	vec2 r1 = texture(ripples, rest / 2.7 - wind.xy * clock * 0.22).xy * 2.0 - 1.0;
-	vec2 r2 = texture(ripples, rest.yx / 6.1 - wind.yx * clock * 0.13 + 0.37).xy * 2.0 - 1.0;
-	vec2 r3 = texture(ripples, rest / 23.0 - wind.xy * clock * 0.05).xy * 2.0 - 1.0;
+	float breeze = clamp(wind.z / 9.0, 0.12, 1.2) * mix(0.55, 1.15, fractal(rest / 140.0 - wind_drift.zw * 0.03));
+	vec2 r1 = texture(ripples, rest / 2.7 - wind_drift.zw * 0.22).xy * 2.0 - 1.0;
+	vec2 r2 = texture(ripples, rest.yx / 6.1 - wind_drift.wz * 0.13 + 0.37).xy * 2.0 - 1.0;
+	vec2 r3 = texture(ripples, rest / 23.0 - wind_drift.zw * 0.05).xy * 2.0 - 1.0;
 	float near = exp(-away / 160.0);
-	vec2 r4 = texture(ripples, rest.yx / 71.0 - wind.yx * clock * 0.03 + 0.61).xy * 2.0 - 1.0;
+	vec2 r4 = texture(ripples, rest.yx / 71.0 - wind_drift.wz * 0.03 + 0.61).xy * 2.0 - 1.0;
 	slope += ((r1 + r2) * 0.24 * near + r3 * 0.20 * exp(-away / 420.0) + r4 * 0.12 * exp(-away / 1100.0)) * breeze;
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -132,7 +132,7 @@ void fragment() {
 	vec3 body = scattered * (1.0 + 1.6 * glow) * day * 6.0;
 
 	// Foam where crests fold over and where the waves run up the shore.
-	float lace = fractal(rest / 1.7 + r3 * 0.5) * 0.6 + fractal(rest / 0.42 - wind.xy * clock * 0.1) * 0.4;
+	float lace = fractal(rest / 1.7 + r3 * 0.5) * 0.6 + fractal(rest / 0.42 - wind_drift.zw * 0.1) * 0.4;
 	float break_line = smoothstep(0.88, 0.55, fold) * smoothstep(6.0, 17.0, wind.z);
 	float swash = 0.5 + 0.5 * sin(depth * 2.4 + clock * 0.75 + fractal(rest / 9.0) * 5.0);
 	float shore = smoothstep(1.7 + significant, 0.0, depth) * mix(0.35, 1.0, swash) * clamp(0.35 + significant, 0.0, 1.0);
@@ -144,7 +144,11 @@ void fragment() {
 	vec3 through = (bottom * passed + body * (1.0 - passed)) * (1.0 - f);
 	if (below) {
 		vec3 crossed = exp(-absorbed * away * 0.3);
+		// Outside a cone of 49 degrees about the vertical, the surface mirrors the water below.
+		float bent_sine = 1.33 * sqrt(max(1.0 - pow(dot(view, n), 2.0), 0.0));
+		crossed *= 1.0 - 0.97 * smoothstep(0.9, 1.04, bent_sine);
 		through = bottom * crossed + scattered * day * 6.0 * (1.0 - crossed);
+		SPECULAR = 0.0;
 	}
 	ALBEDO = vec3(0.82, 0.86, 0.88) * foam;
 	EMISSION = through * (1.0 - foam);

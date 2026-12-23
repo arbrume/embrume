@@ -12,7 +12,7 @@ use rive_world::grid::SIZE;
 use rive_world::pack::{TILE, TILES};
 
 use crate::models::Models;
-use crate::placing::{FLOATS, Placer, View};
+use crate::placing::{FLOATS, LEVELS, Placer, View};
 use crate::world::RiveWorld;
 
 /// Farthest tile of impostors, in meters.
@@ -154,10 +154,13 @@ impl RiveForest {
     fn follow(&mut self, eye: Vector3, forward: Vector3) {
         self.receive();
         let view = View { eye, forward, quality: self.quality };
-        let moved = self.last.is_none_or(|l| l.eye.distance_to(eye) > 0.7 || l.forward.dot(forward) < 0.997);
+        let moved = self.last.is_none_or(|l| l.eye.distance_to(eye) > 0.7 || l.forward.dot(forward) < 0.997 || l.quality != self.quality);
         if moved && !self.waiting && self.send(Ask::Near(view)) {
             self.waiting = true;
             self.last = Some(view);
+            if let Some(m) = self.models.as_mut().and_then(|m| m.impostors.as_mut()) {
+                m.set_shader_parameter("start", &(LEVELS[2] * self.quality).to_variant());
+            }
         }
         self.stream(eye);
     }

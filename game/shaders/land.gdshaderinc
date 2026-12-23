@@ -9,6 +9,8 @@ global uniform sampler2D noise_map : filter_linear, repeat_enable;
 global uniform float weather_span;
 global uniform vec2 cloud_drift;
 global uniform vec4 wind;
+// Way of the wind since the start, in meters, then its direction summed over the seconds.
+global uniform vec4 wind_drift;
 global uniform vec4 sun;
 global uniform float clock;
 global uniform float frame;

@@ -30,11 +30,6 @@ func open(shown: bool) -> void:
 	visible = shown
 	get_tree().paused = shown
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shown else Input.MOUSE_MODE_CAPTURED
-	if not shown:
-		var file := ConfigFile.new()
-		for key: String in values:
-			file.set_value("settings", key, values[key])
-		file.save(PATH)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -102,6 +97,10 @@ func _button(column: Control, text: String, act: Callable) -> void:
 func _change(key: String, value: Variant) -> void:
 	values[key] = value
 	_apply()
+	var file := ConfigFile.new()
+	for k: String in values:
+		file.set_value("settings", k, values[k])
+	file.save(PATH)
 
 
 func _apply() -> void:

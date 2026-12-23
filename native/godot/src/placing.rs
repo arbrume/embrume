@@ -151,7 +151,7 @@ impl Placer {
         let Some((model, scale, yaw)) = self.resolve(t) else { return };
         let phase = f32::from(t.seed) / 255.0;
         let row = instance([x, y - 0.05, z], scale, yaw, [phase, f32::from(t.z & 255) / 255.0, 0.0, 0.0]);
-        self.put(lists, model, &row, flat / view.quality, &LEVELS);
+        self.put(lists, model, &row, flat, &LEVELS.map(|l| l * view.quality));
     }
 
     /// Files an instance under every level that shows at this distance: two where they fade.
@@ -202,7 +202,7 @@ impl Placer {
                 let edge = ((reach - away) / (0.25 * reach)).clamp(0.0, 1.0);
                 let scale = height / self.shapes[model].height * edge;
                 let row = instance([x, y - 0.02, z], scale, draw(i, j, 904) * TAU, [draw(i, j, 905), draw(i, j, 906), 0.0, 0.0]);
-                self.put(lists, model, &row, away / view.quality, &SMALL_LEVELS);
+                self.put(lists, model, &row, away, &SMALL_LEVELS.map(|l| l * view.quality));
             }
         }
     }

@@ -1,37 +1,50 @@
 ## Writes the game to a file and reads it back.
 class_name Saving
 
-static var path := "user://save.json"
+## File of the saved game; empty for the one of the world played.
+static var path := ""
+static var _kept := false
 
 
-static func write(game: Node) -> void:
+static func file_of(game: Node) -> String:
+	return path if path != "" else "user://save-%s.json" % game.world.mark()
+
+
+## Writes the game and tells whether it could. The save found by this run is kept as `.old`.
+static func write(game: Node) -> bool:
 	var player: Player = game.player
 	var crafting: Crafting = game.crafting
 	var state := {
-		seed = game.world.seed(), hours = game.sky.hours, place = _three(player.position), yaw = player.yaw,
+		world = str(game.world.mark()), hours = game.sky.hours, place = _three(player.position), yaw = player.yaw,
 		aboard = crafting.boats.find(player.boat), bag = player.bag, health = player.health, food = player.food, warmth = player.warmth,
 		taken = game.gathering.taken.keys(), felled = Array(game.woods.felled), home = _three(crafting.home),
 		explored = Marshalls.raw_to_base64(game.hud.explored.get_data()),
-		trunks = game.woods.trunks.map(func(t: Dictionary) -> Dictionary:
+		trunks = game.woods.timber().map(func(t: Dictionary) -> Dictionary:
 			return {species = t.species, diameter = t.diameter, height = t.height, foot = _three(t.foot), way = _three(t.way), volume = t.volume}),
 		boats = crafting.boats.map(func(b: Boat) -> Dictionary:
 			return {kind = b.kind, species = b.species, at = _three(b.global_position), yaw = b.global_rotation.y}),
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw}),
 	}
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_error("cannot write %s" % path)
-		return
-	file.store_string(JSON.stringify(state))
+	var to := file_of(game)
+	var file := FileAccess.open(to + ".new", FileAccess.WRITE)
+	if file == null or not file.store_string(JSON.stringify(state)):
+		push_error("cannot write %s" % to)
+		return false
+	file.close()
+	if not _kept and FileAccess.file_exists(to):
+		DirAccess.rename_absolute(to, to + ".old")
+	_kept = true
+	return DirAccess.rename_absolute(to + ".new", to) == OK
 
 
 ## Restores the saved game; false when there is none for this world.
 static func read(game: Node) -> bool:
-	if not FileAccess.file_exists(path):
+	var from := file_of(game)
+	if not FileAccess.file_exists(from):
 		return false
-	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not state is Dictionary or int(state.get("seed", -1)) != game.world.seed():
+	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(from))
+	if not state is Dictionary or state.get("world", "") != game.world.mark():
 		return false
 	var player: Player = game.player
 	game.sky.hours = state.hours

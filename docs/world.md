@@ -9,7 +9,7 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 2. Rivers erode them by the stream power law, solved implicitly (Braun and Willett 2013) on the
    drainage of a priority flood (Barnes et al. 2014), as Cordonnier et al. (2016) do.
 3. The land is drowned to its share of the map, which leaves rias, straits and skerries.
-4. Slopes are brought under what their rock holds, 33° to 56°.
+4. Slopes are brought under what their rock holds, from about 30° in soft rock to 57° in cliffs.
 5. Streams, valley floors and beaches are cut into the final map of 4 m samples.
 
 ## Climate (`climate.rs`)
@@ -26,9 +26,12 @@ they were a little over twice as great, so that summits reach the tree line and 
 Arbrume's ecosystem simulation runs for 250 years over windows of the map, on cells of 2 m.
 Trees sprout, shade each other, thin and die by their light, moisture and temperature ranges.
 Two things are added to it, in belts narrower than its cells can favour: willows and poplars on
-stream banks, and coconut palms on warm strands. Three are taken away: part of the trees of dry
-open woods, all of them where the warmest month stays cold (gone at 8 °C, whole at 11 °C), and
-the ones standing under the crown of a tree about as tall.
+stream banks, and coconut palms on warm strands. Four are taken away:
+
+- two thirds of the plants under 5 m, which are more than a view can show;
+- part of the trees of dry open woods;
+- trees where the warmest month is cold: all of them at 8 °C, none at 11 °C;
+- trees that stand under the crown of one about as tall.
 
 `flora` then grows each species with Arbrume at three ages, two plants each, and makes their
 levels of detail. Each uses a preset of Arbrume, except the Norway spruce, whose species file is in
@@ -37,7 +40,7 @@ but the game scatters them around you.
 
 ## Weather and sky (`weather.rs`, `sky.gdshader`)
 
-Everything is a function of the seed and the hour. Pressure systems drift east. The wind follows
+Everything is a function of the seed and the hour. Pressure systems drift east, and west in the trades. The wind follows
 their gradient; clouds, rain and a cold front follow the lows, fog the calm and damp air. The
 systems are as small as the map, so a depression passes in about a day.
 

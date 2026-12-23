@@ -176,8 +176,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _save() -> void:
-	Saving.write(self)
-	hud.say("Saved.")
+	hud.say("Saved." if Saving.write(self) else "The game could not be saved.")
 
 
 func _notification(what: int) -> void:

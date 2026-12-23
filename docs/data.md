@@ -36,7 +36,7 @@ then holds trees of 8 bytes, the tallest of a tile first:
 | seed | `u8` | chooses the variant and the turn |
 
 A tree is named by its index in this file: a saved game lists the felled ones that way, so it
-only fits the world it was made in.
+only fits the world it was made in, and its file is named after a hash of the land and trees.
 
 `world.json` gives each species its height and diameter when grown, and the density of its
 wood, green and dry, in kg/m³. Rafts float on the first and hulls on the second. A stream is a
@@ -53,7 +53,7 @@ finds by offset and length. The structures are in `native/world/src/flora.rs`.
 - A level marked `caster` is never seen: it casts the shadow of the plant.
 - Vertex colours carry the occlusion of the crown. The four wind bytes are the place along the
   trunk, the place along the branch, the flutter of the leaf and the phase of the branch.
-- Textures are BC1, or BC3 when their alpha matters, with all their levels.
+- The colours of the impostors are BC1, dithered; every other texture is BC3. All hold their levels.
 
 ## Ground
 

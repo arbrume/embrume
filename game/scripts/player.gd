@@ -34,6 +34,8 @@ var _swing := 0.0
 var _hand := Node3D.new()
 var _step := 0.0
 var _airborne := false
+## Running, swimming or paddling: no rest for now.
+var _working := false
 var _torch := OmniLight3D.new()
 var _bob := 0.0
 
@@ -113,6 +115,7 @@ func _walk(delta: float) -> void:
 	var input := Vector2.ZERO if busy else Input.get_vector("left", "right", "forward", "back")
 	var way := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var running := Input.is_action_pressed("run") and stamina > 2.0 and input != Vector2.ZERO
+	_working = running or (swimming and input != Vector2.ZERO)
 	var slope := landscape.world.normal(position.x, position.z)
 	if swimming:
 		var pace := 1.5 if running else 0.9
@@ -120,7 +123,7 @@ func _walk(delta: float) -> void:
 		velocity.z = lerpf(velocity.z, way.z * pace, 1.0 - exp(-3.0 * delta))
 		position.y = lerpf(position.y, sea - 1.42, 1.0 - exp(-7.0 * delta))
 		velocity.y = 0.0
-		stamina -= delta * (4.0 if running else 1.3) * float(input != Vector2.ZERO)
+		stamina -= delta * (3.0 if running else 0.7) * float(input != Vector2.ZERO)
 		soaked = 1.0
 	else:
 		var burden := clampf((weight() - 25.0) / REACH_CARRY, 0.0, 0.7)
@@ -142,17 +145,20 @@ func _walk(delta: float) -> void:
 		if running:
 			stamina -= delta * 7.0
 		soaked = maxf(soaked, wade * 0.6)
+	var blow := 0.0
 	position += velocity * delta
 	ground = landscape.world.height(position.x, position.z)
 	if not swimming:
 		if position.y <= ground or (not _airborne and position.y < ground + 0.45):
 			if velocity.y < -9.0:
-				hurt(pow(-velocity.y - 8.0, 2.0) * 2.0, "a fall")
+				blow = pow(-velocity.y - 8.0, 2.0) * 2.0
 			position.y = ground
 			velocity.y = 0.0
 			_airborne = false
 		else:
 			_airborne = true
+	if blow > 0.0:
+		hurt(blow, "a fall")
 	_push_out_of_trunks()
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
 	camera.position = position + Vector3(0, EYES + 0.035 * sin(_bob * 4.2), 0)
@@ -182,7 +188,8 @@ func _ride(delta: float) -> void:
 		if not busy and Input.is_action_pressed("lower"):
 			boat.sail = maxf(boat.sail - delta * 0.6, 0.0)
 	boat.paddle = -input.y if stamina > 1.0 else 0.0
-	stamina -= absf(boat.paddle) * delta * 1.6
+	stamina -= absf(boat.paddle) * delta * 0.35
+	_working = boat.paddle != 0.0
 	boat.load_mass = 78.0 + weight()
 	var seat := Vector3(0, boat.deck_height(), Boat.KINDS[boat.kind].length * 0.30)
 	position = boat.global_transform * seat
@@ -219,8 +226,7 @@ func leave() -> void:
 func _live(delta: float) -> void:
 	var pace := delta * maxf(sky.speed, 1.0)
 	food = maxf(food - pace * 0.045, 0.0)
-	var resting := velocity.length() < 2.6 or boat != null
-	if resting:
+	if not _working and (velocity.length() < 2.6 or boat != null):
 		stamina += delta * (9.0 if food > 15.0 else 4.0) * (0.5 if warmth < 30.0 else 1.0)
 	stamina = clampf(stamina, 0.0, 100.0)
 	var sheltered := crafting.sheltered(position)

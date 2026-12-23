@@ -25,7 +25,7 @@ func can_make(recipe: Dictionary) -> String:
 		if near.is_empty() and not woods.near(player.position).is_empty() and recipe.has("floats"):
 			return "fresh %s sinks: needs lighter trunks" % landscape.world.species(woods.near(player.position)[0].species).name
 		if recipe.has("trunk"):
-			if not near.any(func(t: Dictionary) -> bool: return t.diameter >= recipe.trunk and t.volume >= recipe.timber * 0.5):
+			if not near.any(func(t: Dictionary) -> bool: return _hull(t, recipe)):
 				return "needs a thicker trunk nearby"
 		else:
 			var sum := 0.0
@@ -55,11 +55,16 @@ func make(recipe: Dictionary) -> void:
 		"water":
 			var near := _timber(recipe)
 			if recipe.has("trunk"):
-				near = near.filter(func(t: Dictionary) -> bool: return t.diameter >= recipe.trunk)
+				near = near.filter(func(t: Dictionary) -> bool: return _hull(t, recipe))
 			var species := woods.consume(near, recipe.timber)
 			launch(recipe.key, species, _launch_place(), player.yaw)
 	landscape.sounds.chop()
 	said.emit("Made: " + recipe.name.to_lower())
+
+
+## Whether a trunk is thick and whole enough to be hollowed.
+func _hull(t: Dictionary, recipe: Dictionary) -> bool:
+	return t.diameter >= recipe.trunk and t.volume >= recipe.timber
 
 
 ## The trunks at hand that serve: a raft needs green wood lighter than `floats`, in kg/m³.

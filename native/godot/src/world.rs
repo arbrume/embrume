@@ -19,6 +19,14 @@ pub struct Land {
     pub first: Vec<u32>,
     /// The trees by tile; a felled tree has no height.
     pub trees: RwLock<Vec<Tree>>,
+    /// Hash of the heights and of the trees: a saved game only fits the world it was made in.
+    pub mark: u64,
+}
+
+/// FNV-1a over words of eight bytes.
+fn mark(bytes: &[u8], start: u64) -> u64 {
+    let word = |c: &[u8]| c.iter().fold(0_u64, |w, b| w << 8 | u64::from(*b));
+    bytes.chunks(8).fold(start, |h, c| (h ^ word(c)).wrapping_mul(0x0100_0000_01b3))
 }
 
 impl Land {
@@ -32,7 +40,9 @@ impl Land {
             return Err("a map of the world has the wrong size".into());
         }
         let (first, trees) = read_trees(&folder.join("trees.bin"))?;
+        let mark = mark(bytemuck::cast_slice(&trees), mark(bytemuck::cast_slice(&heights.v), 0xcbf2_9ce4_8422_2325));
         Ok(Self {
+            mark,
             meta,
             heights,
             ground: bytemuck::pod_collect_to_vec(&ground),
@@ -113,6 +123,12 @@ impl RiveWorld {
     #[func]
     fn seed(&self) -> i64 {
         self.land.as_ref().map_or(0, |l| i64::from(l.meta.seed))
+    }
+
+    /// Name of this very world: its seed and a hash of its land and trees.
+    #[func]
+    fn mark(&self) -> GString {
+        self.land.as_ref().map_or_else(GString::new, |l| GString::from(&format!("{}-{:016x}", l.meta.seed, l.mark)))
     }
 
     #[func]

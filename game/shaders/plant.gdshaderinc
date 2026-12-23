@@ -3,7 +3,7 @@
 
 // Wind over a place: gusts roll over the land at the speed of the wind.
 float gust(vec2 xz) {
-	vec2 p = xz - wind.xy * wind.z * clock * 0.8;
+	vec2 p = xz - wind_drift.xy * 0.8;
 	return 0.45 + 1.1 * value_noise(p / 38.0) * value_noise(p / 11.0 + 3.0) + 0.25 * value_noise(p / 90.0);
 }
 

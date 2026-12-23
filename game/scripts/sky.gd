@@ -19,6 +19,7 @@ var under_water := false
 var _material := ShaderMaterial.new()
 var _map: ImageTexture
 var _map_age := INF
+var _way := Vector4.ZERO
 var _drift := Vector2.ZERO
 var _wetness := 0.0
 var _latitude := 45.0
@@ -101,6 +102,8 @@ func advance(delta: float, eye: Vector3, world: RiveWorld, time: float) -> void:
 	_air(eye)
 	var strength := maxf(wind.length(), 0.01)
 	RenderingServer.global_shader_parameter_set("wind", Vector4(wind.x / strength, wind.y / strength, strength, 0))
+	_way += Vector4(wind.x, wind.y, wind.x / strength, wind.y / strength) * delta
+	RenderingServer.global_shader_parameter_set("wind_drift", _way)
 	RenderingServer.global_shader_parameter_set("clock", time)
 	RenderingServer.global_shader_parameter_set("frame", float(Engine.get_process_frames() % 64))
 	RenderingServer.global_shader_parameter_set("cloud_drift", _drift)
@@ -149,17 +152,21 @@ func _air(eye: Vector3) -> void:
 	if under_water:
 		environment.fog_density = 0.055
 		environment.fog_aerial_perspective = 0.0
-		environment.fog_sky_affect = 0.0
-		environment.fog_light_color = Color(0.03, 0.17, 0.20)
+		environment.fog_light_color = Color(0.08, 0.40, 0.46)
 		environment.fog_light_energy = 0.8 * day_light() + 0.01
+		_veil(1.0)
 		return
 	var lit := day_light()
-	environment.fog_aerial_perspective = 0.85
+	var misty := smoothstep(0.15, 0.7, here.fog)
+	environment.fog_aerial_perspective = 0.85 * (1.0 - misty)
 	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.00018 * here.rain
-	environment.fog_sky_affect = smoothstep(0.2, 0.8, here.fog)
 	environment.fog_light_color = Color(0.62, 0.72, 0.84).lerp(Color(0.70, 0.74, 0.78), gloom)
 	environment.fog_light_energy = 0.9 * lit * (1.0 - 0.6 * gloom) + 0.006
 	environment.fog_sun_scatter = 0.12
-	# Fog lies on the sea and in the valleys.
-	environment.fog_height = 60.0
-	environment.fog_height_density = 0.0
+	_veil(misty)
+
+
+## Hides a share of the sky behind the fog, or behind the water.
+func _veil(share: float) -> void:
+	var c := environment.fog_light_color.srgb_to_linear() * environment.fog_light_energy
+	_material.set_shader_parameter("fog", Vector4(c.r, c.g, c.b, share))

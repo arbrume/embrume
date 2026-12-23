@@ -95,7 +95,7 @@ pub struct Flora {
     pub models: Vec<Model>,
 }
 
-/// What the packer made of a texture: its blocks and its mean colour.
+/// A compressed texture: its size, format and blocks.
 struct Packed {
     width: u32,
     height: u32,

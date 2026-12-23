@@ -18,6 +18,8 @@ pointing/emulate_mouse_from_touch=false
 
 [rendering]
 
+reflections/specular_occlusion/enabled=false
+
 anti_aliasing/quality/use_taa=true
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
@@ -29,6 +31,10 @@ rendering_device/driver.windows="vulkan"
 wind={
 "type": "vec4",
 "value": Vector4(1, 0, 5, 0)
+}
+wind_drift={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 clock={
 "type": "float",

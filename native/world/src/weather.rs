@@ -114,7 +114,7 @@ impl Weather {
     fn front(&self, s: &System, dx: f32, dz: f32, u: f32) -> f32 {
         let bend = -0.5 * dz - dz * dz.abs() / (6.0 * s.radius);
         let band = ((dx - bend) / 900.0).powi(2);
-        if dz < 0.0 { 0.0 } else { (-band).exp() * (1.0 - smoothstep(1.4, 2.4, u)) }
+        if dz < 0.0 { 0.0 } else { (-band).exp() * (1.0 - smoothstep(1.4, 2.4, u)) * smoothstep(0.0, 0.4 * s.radius, dz) }
     }
 
     fn sky(&self, x: f32, z: f32, hours: f32, (mut wind, pressure, front): ([f32; 2], f32, f32)) -> Local {

@@ -229,7 +229,8 @@ func save() -> void:
 	var player: Player = game.player
 	player.board(game.crafting.boats[-1])
 	await wait(0.5)
-	Saving.write(game)
+	check(Saving.write(game), "the game was saved")
 	check(player.boat != null, "still aboard after saving")
 	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Saving.path))
 	check(state.boats.size() == 3 and state.felled.size() == 1 and state.places.size() == 2, "the save holds boats, stump and camp")
+	check(Saving.read(game) and game.crafting.boats.size() == 6, "the save is read back, beside what is there")

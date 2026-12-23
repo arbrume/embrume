@@ -4,6 +4,9 @@ extends Node3D
 
 signal fell_down(at: Vector3, mass: float)
 
+## Share of the height of a tree that is left as a trunk.
+const LIMBED := 0.62
+
 var landscape: Landscape
 var felled := PackedInt64Array()
 ## Trunks on the ground: species, volume, diameter, length, node.
@@ -97,9 +100,22 @@ func _process(delta: float) -> void:
 			fell_down.emit(tip, 400.0 * f.diameter * f.diameter * f.height)
 
 
+## Volume of the trunk of a tree, in cubic meters.
+static func volume(d: float, height: float) -> float:
+	return PI * d * d * 0.25 * height * LIMBED * 0.68
+
+
+## The trunks on the ground, and those of the trees still falling.
+func timber() -> Array[Dictionary]:
+	var out := trunks.duplicate()
+	for f in _falling:
+		out.append(f.merged({foot = f.pivot.global_position, volume = volume(f.diameter, f.height)}))
+	return out
+
+
 ## Leaves a limbed trunk on the ground.
 func lay(species: int, d: float, height: float, foot: Vector3, way: Vector3) -> void:
-	var length := height * 0.62
+	var length := height * LIMBED
 	var node := MeshInstance3D.new()
 	node.mesh = Shapes.log_mesh(length, d * 0.5, 0.62, landscape.bark_material(species), landscape.wood_material("cut"))
 	add_child(node)
@@ -110,7 +126,7 @@ func lay(species: int, d: float, height: float, foot: Vector3, way: Vector3) -> 
 	node.look_at_from_position((a + b) * 0.5, a, Vector3.UP)
 	trunks.append({
 		species = species, diameter = d, height = height, foot = foot, way = way,
-		volume = PI * d * d * 0.25 * length * 0.68, node = node,
+		volume = volume(d, height), node = node,
 	})
 
 

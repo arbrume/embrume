@@ -24,7 +24,7 @@ Keys are named by their place on a US keyboard, and work at the same place on an
   a shelter stops wind and rain. Swimming in cold water is quick to kill.
 - **Food** runs out in half an hour of play. Mussels at the water's edge, berries in clearings,
   mushrooms under trees, coconuts on warm beaches.
-- **Stamina** goes in running, swimming, chopping and paddling.
+- **Stamina** goes in running, swimming, chopping and paddling: a rested swimmer has 130 m in them.
 - Dying empties the bag and brings you back to the last shelter built, or the first beach.
 
 ## First day

@@ -1,5 +1,6 @@
 ## Takes pictures of the world: `-- --script=res://checks/gallery.gd --pictures=FOLDER`,
-## with `--views=NAME,NAME` for some of [constant VIEWS] only.
+## with `--views=NAME,NAME` for some of [constant VIEWS] only and
+## `--quality=0.4` for another reach of the forests.
 extends Node
 
 ## Kind of place, height of the eye, pitch, hour of the day, and the weather to wait for.
@@ -20,10 +21,11 @@ const VIEWS := {
 	"summit": ["summit", 40.0, -10, 17.0, "fair"],
 	"islands": ["sea", 450.0, -14, 9.5, "fair"],
 	"open_sea": ["sea", 3.0, 2, 11.0, "fair"],
-	"sunset": ["sea", 4.0, 4, 19.4, "fair"],
+	"sunset": ["sea", 4.0, 4, 18.7, "fair"],
 	"storm": ["sea", 4.0, 2, 13.0, "gale"],
 	"rain": ["woods 5", 1.7, 4, 14.0, "rain"],
 	"fog": ["beach", 1.7, 1, 7.5, "fog"],
+	"dusk": ["sea", 4.0, 4, 19.6, "fair"],
 	"night": ["beach", 1.7, 14, 23.5, "fair"],
 	"under_water": ["shallows", -1.2, -8, 12.0, "fair"],
 }
@@ -43,6 +45,8 @@ func run(main: Node) -> void:
 			_folder = argument.trim_prefix("--pictures=")
 		elif argument.begins_with("--views="):
 			wanted = argument.trim_prefix("--views=").split(",")
+		elif argument.begins_with("--quality="):
+			main.landscape.forest.quality = float(argument.trim_prefix("--quality="))
 	main.playing = false
 	main.hud.visible = false
 	main.sky.speed = 0.0
@@ -57,7 +61,7 @@ func run(main: Node) -> void:
 		main.camera.global_position = Vector3(at.x, maxf(ground, 0.0) + v[1] if v[1] > 0.0 else maxf(ground + 0.5, float(v[1])), at.y)
 		main.camera.rotation_degrees = Vector3(v[2], -at.z, 0)
 		main.sky.hours = _wait_for(v[4], at.x, at.y, v[3])
-		if called == "sunset":
+		if called in ["sunset", "dusk"]:
 			main.camera.rotation_degrees.y = 75.0
 		await main.picture("%s/%s.png" % [_folder, called])
 	get_tree().quit()
@@ -80,9 +84,9 @@ func _place(kind: String) -> Vector3:
 		var z := _random.randf_range(-7600, 7600)
 		var worth := _worth(parts, x, z)
 		if worth > score:
-			var view := _open_view(x, z)
+			var view := _land_view(x, z) if parts[0] == "clearing" else _open_view(x, z)
 			if parts[0] == "clearing":
-				worth += clampf(view.y / 20.0, -1.0, 1.5)
+				worth += view.y
 			if worth > score:
 				score = worth
 				best = Vector3(x, z, view.x)
@@ -123,6 +127,20 @@ func _open_view(x: float, z: float) -> Vector2:
 		var down := _world.height(x, z) - maxf(_world.height(x + sin(a * TAU / 12) * 250.0, z - cos(a * TAU / 12) * 250.0), -5.0)
 		if down > best.y:
 			best = Vector2(a * 30.0, down)
+	return best
+
+
+## Yaw of the direction with the most land in sight, and how good the view is.
+func _land_view(x: float, z: float) -> Vector2:
+	var best := Vector2(0, -INF)
+	var eye := _world.height(x, z)
+	for a in 12:
+		var worth := 0.0
+		for far: float in [60.0, 150.0, 400.0, 900.0]:
+			var y := _world.height(x + sin(a * TAU / 12) * far, z - cos(a * TAU / 12) * far)
+			worth += 0.4 * float(y > 1.0) - (1.0 if far < 200.0 and y > eye + 0.12 * far else 0.0)
+		if worth > best.y:
+			best = Vector2(a * 30.0, worth)
 	return best
 
 

@@ -6,6 +6,8 @@ uniform vec3 eye = vec3(0.0);
 uniform float haze = 1.0;
 // Share of the light of the sky that a layer of clouds overhead takes from the air below.
 uniform float gloom = 0.0;
+// Light of the fog about the eye, and the share of the sky it hides at the horizon.
+uniform vec4 fog = vec4(0.0);
 uniform vec3 moon_direction = vec3(0.0, 1.0, 0.0);
 uniform sampler3D cloud_noise : repeat_enable, filter_linear;
 
@@ -206,6 +208,6 @@ void sky() {
 			color += vec3(900.0) * disc * passed * (1.0 - gloom);
 		}
 		vec4 c = vec4(HALF_RES_COLOR.rgb, HALF_RES_COLOR.a);
-		COLOR = color * (1.0 - c.a) + c.rgb;
+		COLOR = mix(color * (1.0 - c.a) + c.rgb, fog.rgb, fog.a * mix(1.0, 0.93, smoothstep(0.1, 0.9, dir.y)));
 	}
 }

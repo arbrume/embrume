@@ -4,13 +4,19 @@ A survival game on an archipelago whose every tree is grown by
 [Arbrume](https://github.com/arbrume/arbrume). Cut off on a beach, you gather, fell trees and
 build boats to sail from tundra to rainforest.
 
+| | |
+|---|---|
+| ![Tundra and snow](docs/images/tundra.jpg)<br>Tundra and snow | ![A stream in the boreal forest](docs/images/stream.jpg)<br>A stream in the boreal forest |
+| ![Sunset between the islands](docs/images/sunset.jpg)<br>Sunset between the islands | ![The archipelago from the air](docs/images/islands.jpg)<br>The archipelago from the air |
+| ![Beech wood](docs/images/temperate_forest.jpg)<br>Beech wood | ![The first beach](docs/images/beach.jpg)<br>The first beach |
+
 The world is made by simulation rather than painted:
 
-- **Land.** Islands of 16 × 16 km with mountains, shaped by uplift and river erosion.
+- **Land.** An archipelago with mountains on a map of 16 × 16 km, shaped by uplift and river erosion.
 - **Climate.** Temperature from latitude and height, rain from the prevailing winds and the
   relief. The map squeezes 74° N to 11° N into its 16 km.
 - **Forests.** Arbrume's ecosystem model grows 28 real species for 250 years; they compete for
-  light, water and warmth. A world holds about five million trees, each with its own place,
+  light, water and warmth. A world holds more than three million trees, each with its own place,
   height and species, and each can be felled.
 - **Weather.** Lows and highs cross the map and bring wind, clouds, rain and fog.
 - **Sea.** Waves follow the wind of the last hours. Boats float by the water they displace, and
@@ -22,7 +28,7 @@ You need Rust, Godot 4.7, and Python with NumPy and Pillow. From the root:
 
 ```sh
 cargo build --release --manifest-path native/Cargo.toml
-cp native/target/release/rive_godot.dll game/bin/
+mkdir -p game/bin && cp native/target/release/rive_godot.dll game/bin/
 
 native/target/release/worldgen 21 WORLD            # 3 minutes
 native/target/release/flora WORLD DATA/flora      # 5 minutes
@@ -38,7 +44,7 @@ Tried on Windows with an RTX 5070. The plants alone take about 2 GB of video mem
 
 ```sh
 cargo test --release --manifest-path native/Cargo.toml
-godot --path game -- --new --script=res://checks/play.gd    # plays by itself, about a minute
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.gd  # plays by itself, two minutes
 ```
 
 ## Documentation
