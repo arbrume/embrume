@@ -316,28 +316,28 @@ const FEWEST: usize = 700;
 /// Fewest triangles of the mesh that casts the shadow of a tree.
 const CASTER: usize = 250;
 
-/// Top and radius of a mesh.
-fn extent(level: &LodMesh) -> [f32; 2] {
-    let points = level.mesh.parts.iter().flat_map(|p| &p.buffers.positions);
-    points.fold([0.0; 2], |[top, radius], p| [top.max(p[1]), radius.max(p[0].hypot(p[2]))])
-}
-
-/// Whether a level keeps the shape of the finest: with few leaves left, those of a small
-/// plant are stretched far out of it.
-fn in_shape(level: &LodMesh, finest: Option<[f32; 2]>) -> bool {
-    let [top, radius] = extent(level);
-    finest.is_none_or(|f| top <= 1.15 * f[0] && radius <= 1.35 * f[1])
-}
-
 /// The levels the game draws: the first meshes under [`FINEST`], then the impostor.
 fn kept(levels: &[LodMesh], height: f32) -> impl Iterator<Item = &LodMesh> {
     let full = levels.first().map_or(0, |l| l.triangles) as f32;
     let fair = move |l: &&LodMesh| height < 1.6 || (l.triangles >= FEWEST && l.triangles as f32 >= (COARSEST * full).min(AMPLE));
     let meshes = levels.iter().filter(|l| l.impostor.is_none());
     let light = meshes.filter(|l| l.triangles <= FINEST).enumerate().filter(move |(k, l)| *k == 0 || fair(l));
-    let finest = levels.first().map(extent);
-    let light = light.map(|(_, l)| l).filter(move |l| in_shape(l, finest)).take(MESHES);
+    let mut above = usize::MAX;
+    let light = light.map(|(_, l)| l).filter(move |l| std::mem::replace(&mut above, l.triangles) > l.triangles).take(MESHES);
     light.chain(levels.iter().filter(|l| l.impostor.is_some()))
+}
+
+/// Top and radius of a mesh.
+fn extent(level: &LodMesh) -> [f32; 2] {
+    let points = level.mesh.parts.iter().flat_map(|p| &p.buffers.positions);
+    points.fold([0.0; 2], |[top, radius], p| [top.max(p[1]), radius.max(p[0].hypot(p[2]))])
+}
+
+/// Whether a level keeps the shape of the finest: the few large leaves of the coarsest
+/// ones reach out of the crown, and so would their shadow.
+fn in_shape(level: &LodMesh, finest: Option<[f32; 2]>) -> bool {
+    let [top, radius] = extent(level);
+    finest.is_none_or(|f| top <= 1.15 * f[0] && radius <= 1.35 * f[1])
 }
 
 /// The lightest mesh good enough for the shadow, when it is not drawn itself.

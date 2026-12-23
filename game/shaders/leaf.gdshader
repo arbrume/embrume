@@ -40,7 +40,7 @@ void fragment() {
 	}
 	// Trees of one species differ a little in hue and in brightness.
 	vec3 tint = mix(vec3(0.86, 0.94, 0.90), vec3(1.14, 1.05, 0.92), variety.y) * mix(0.88, 1.12, variety.x);
-	ALBEDO = leaf_green(texel.rgb * base_color * COLOR.rgb) * tint * (1.0 - 0.18 * wetness);
+	ALBEDO = texel.rgb * base_color * COLOR.rgb * tint * (1.0 - 0.18 * wetness);
 	ROUGHNESS = mix(base_roughness, 0.45, wetness * 0.6);
 	ALBEDO *= under_leaves(open_sky);
 	AO = open_sky;
