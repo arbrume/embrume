@@ -4,9 +4,9 @@ use std::sync::{Arc, RwLock};
 
 use godot::classes::{Image, image};
 use godot::prelude::*;
-use rive_world::climate::{Biome, latitude, seasonality};
-use rive_world::grid::{Grid, SIZE};
-use rive_world::pack::{MAPS, Meta, TEMPERATURE, TILE, TILES, Tree, read_trees};
+use embrume_world::climate::{Biome, latitude, seasonality};
+use embrume_world::grid::{Grid, SIZE};
+use embrume_world::pack::{MAPS, Meta, TEMPERATURE, TILE, TILES, Tree, read_trees};
 
 /// What the threads share of a world.
 pub struct Land {
@@ -91,19 +91,19 @@ impl Land {
 /// The world, for the scripts.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct RiveWorld {
+pub struct EmbrumeWorld {
     land: Option<Arc<Land>>,
     folder: PathBuf,
 }
 
-impl RiveWorld {
+impl EmbrumeWorld {
     pub fn land(&self) -> Option<Arc<Land>> {
         self.land.clone()
     }
 }
 
 #[godot_api]
-impl RiveWorld {
+impl EmbrumeWorld {
     /// Loads the world of a folder; false, with an error in the console, when it cannot.
     #[func]
     fn open(&mut self, folder: GString) -> bool {
@@ -141,7 +141,7 @@ impl RiveWorld {
         self.land.as_ref().map_or(Vector3::UP, |l| l.normal(x, z))
     }
 
-    /// Code of the biome (`rive_world::climate::Biome`).
+    /// Code of the biome (`embrume_world::climate::Biome`).
     #[func]
     fn biome(&self, x: f32, z: f32) -> i32 {
         self.land.as_ref().map_or(0, |l| i32::from(l.biome[Land::cell(x, z)]))
@@ -158,7 +158,7 @@ impl RiveWorld {
     /// Fall of temperature with altitude, in degrees Celsius per meter.
     #[func]
     fn lapse() -> f32 {
-        rive_world::climate::LAPSE
+        embrume_world::climate::LAPSE
     }
 
     /// Latitude, in degrees, and half the yearly range of temperature.
@@ -207,7 +207,7 @@ impl RiveWorld {
         let l = self.land.as_ref()?;
         let small = l.heights.reduced(l.heights.n / 1024);
         let k = MAPS / 1024;
-        let texels = rive_world::image::shaded(&small, |c| {
+        let texels = embrume_world::image::shaded(&small, |c| {
             let code = l.biome[(c / 1024) * k * MAPS + (c % 1024) * k];
             Biome::ALL.get(usize::from(code)).map_or([0.5; 3], |b| b.color())
         });
@@ -263,7 +263,7 @@ impl RiveWorld {
     }
 }
 
-impl RiveWorld {
+impl EmbrumeWorld {
     /// Fells a tree; returns the tile it stood on.
     pub fn remove(&self, id: usize) -> Option<usize> {
         let l = self.land.as_ref()?;

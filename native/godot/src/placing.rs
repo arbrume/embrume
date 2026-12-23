@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use godot::builtin::Vector3;
 use rayon::prelude::*;
-use rive_world::climate::Biome;
-use rive_world::grid::{draw, hash};
-use rive_world::pack::{TILES, Tree};
-use rive_world::species::{PLANTS, UNDERGROWTH};
+use embrume_world::climate::Biome;
+use embrume_world::grid::{draw, hash};
+use embrume_world::pack::{TILES, Tree};
+use embrume_world::species::{PLANTS, UNDERGROWTH};
 
 use crate::models::Shape;
 use crate::world::Land;
@@ -218,7 +218,7 @@ impl Placer {
         let dice = draw(cell[0], cell[1], 907);
         let size = 0.7 + 0.6 * draw(cell[0], cell[1], 908);
         // Plants stand in patches some meters wide.
-        let patch = rive_world::grid::fbm(x / 9.0, z / 9.0, 2, 909) + 0.5;
+        let patch = embrume_world::grid::fbm(x / 9.0, z / 9.0, 2, 909) + 0.5;
         let (key, share, height) = if y < 0.0 {
             sea_plant(-y, temperature, dice, patch)?
         } else {

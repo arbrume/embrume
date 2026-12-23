@@ -1,4 +1,4 @@
-# Rivebrume
+# Embrume
 
 A survival game on an archipelago whose every tree is grown by
 [Arbrume](https://github.com/arbrume/arbrume). Cut off on a beach, you gather, fell trees and
@@ -29,7 +29,7 @@ You need Rust, Godot 4.7, and Python with NumPy and Pillow. From the root:
 
 ```sh
 cargo build --release --manifest-path native/Cargo.toml
-mkdir -p game/bin && cp native/target/release/rive_godot.dll game/bin/
+mkdir -p game/bin && cp native/target/release/embrume_godot.dll game/bin/
 
 native/target/release/worldgen 21 WORLD            # 3 minutes
 native/target/release/flora WORLD DATA/flora      # 5 minutes

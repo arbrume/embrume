@@ -266,7 +266,7 @@ func advance(delta: float) -> void:
 		words = "Fog"
 	_air.text = "Day %d, %02d:%02d\n%s\n%.0f °C, feels like %.0f °C\nWind %.0f m/s from %s\n%.0f hPa" % [
 		int(sky.hours / 24.0) + 1, int(clock), int(fposmod(clock * 60.0, 60.0)), words,
-		here.temperature - RiveWorld.lapse() * maxf(player.position.y, 0.0), player.felt, sky.wind.length(), _compass(here.bearing), here.pressure]
+		here.temperature - EmbrumeWorld.lapse() * maxf(player.position.y, 0.0), player.felt, sky.wind.length(), _compass(here.bearing), here.pressure]
 	var boat := player.boat
 	if boat:
 		var kind: Dictionary = Boat.KINDS[boat.kind]

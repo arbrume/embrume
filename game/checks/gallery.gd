@@ -31,7 +31,7 @@ const VIEWS := {
 }
 
 var _main: Node
-var _world: RiveWorld
+var _world: EmbrumeWorld
 var _folder := "."
 var _random := RandomNumberGenerator.new()
 

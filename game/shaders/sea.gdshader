@@ -4,7 +4,7 @@ render_mode cull_disabled, depth_draw_always, specular_schlick_ggx;
 #include "res://shaders/clipmap.gdshaderinc"
 
 const int WAVES = 60;
-// Wave vector, amplitude and phase now (`rive_world::sea`).
+// Wave vector, amplitude and phase now (`embrume_world::sea`).
 uniform vec4 waves[WAVES];
 uniform float significant = 0.5;
 uniform bool from_below = false;

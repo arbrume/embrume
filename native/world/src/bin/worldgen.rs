@@ -3,12 +3,12 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use rive_world::climate::{Biome, Climate};
-use rive_world::forest::{self, Forests};
-use rive_world::grid::{Grid, SIZE, to_world};
-use rive_world::species::PLANTS;
-use rive_world::water::{self, Water};
-use rive_world::{image, pack, terrain};
+use embrume_world::climate::{Biome, Climate};
+use embrume_world::forest::{self, Forests};
+use embrume_world::grid::{Grid, SIZE, to_world};
+use embrume_world::species::PLANTS;
+use embrume_world::water::{self, Water};
+use embrume_world::{image, pack, terrain};
 
 const USAGE: &str = "usage: worldgen SEED OUT_DIR";
 

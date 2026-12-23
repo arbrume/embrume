@@ -5,7 +5,7 @@ extends Node3D
 ## Seconds of play per hour of the game.
 const HOUR := 60.0
 
-var weather := RiveWeather.new()
+var weather := EmbrumeWeather.new()
 ## Hours since the start of the game, which starts on a morning.
 var hours := 8.0
 var speed := 1.0
@@ -29,7 +29,7 @@ func setup(world_seed: int) -> void:
 	weather.set_seed(world_seed)
 	_material.shader = load("res://shaders/sky.gdshader")
 	var noise := ImageTexture3D.new()
-	var slices := RiveNoise.clouds()
+	var slices := EmbrumeNoise.clouds()
 	noise.create(Image.FORMAT_RG8, slices[0].get_width(), slices[0].get_height(), slices.size(), false, slices)
 	_material.set_shader_parameter("cloud_noise", noise)
 	var sky := Sky.new()
@@ -81,7 +81,7 @@ func sun_direction(latitude: float, at: float) -> Vector3:
 	return Vector3(east, up, -north).normalized()
 
 
-func advance(delta: float, eye: Vector3, world: RiveWorld, time: float) -> void:
+func advance(delta: float, eye: Vector3, world: EmbrumeWorld, time: float) -> void:
 	hours += delta * speed / HOUR
 	here = weather.at(eye.x, eye.z, hours)
 	wind = here.wind

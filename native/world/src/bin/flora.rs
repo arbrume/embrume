@@ -8,10 +8,10 @@ use arbrume_ecosystem::variants::{GroupSettings, arbrume_species, grouped_forest
 use arbrume_forest::Terrain;
 use arbrume_forest::{LibrarySettings, VariantSpec, build_library};
 use arbrume_lod::ImpostorOptions;
-use rive_world::flora::Packer;
-use rive_world::grid::{SIZE, draw};
-use rive_world::pack::{TILE, TILES, read_trees};
-use rive_world::species::{PLANTS, SPECIES, UNDERGROWTH, ecosystem};
+use embrume_world::flora::Packer;
+use embrume_world::grid::{SIZE, draw};
+use embrume_world::pack::{TILE, TILES, read_trees};
+use embrume_world::species::{PLANTS, SPECIES, UNDERGROWTH, ecosystem};
 
 const USAGE: &str = "usage: flora WORLD_DIR OUT_DIR";
 

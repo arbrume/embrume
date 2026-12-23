@@ -33,7 +33,7 @@ func follow(eye: Vector3, sky: Sky3D, covered: bool) -> void:
 	var rain: float = sky.here.rain
 	emitting = rain > 0.08 and not covered and not sky.under_water
 	amount_ratio = clampf(rain / 9.0, 0.06, 1.0)
-	var snow: bool = sky.here.temperature - RiveWorld.lapse() * maxf(eye.y, 0.0) < 1.0
+	var snow: bool = sky.here.temperature - EmbrumeWorld.lapse() * maxf(eye.y, 0.0) < 1.0
 	var fall := 1.6 if snow else 9.0
 	var push := Vector3(sky.wind.x, 0, sky.wind.y) * (0.9 if snow else 0.55)
 	var way := push + Vector3.DOWN * fall

@@ -1,6 +1,6 @@
 [package]
-name = "rive-world"
-description = "World generator of Rivebrume: terrain, climate, rivers and Arbrume forests of an archipelago"
+name = "embrume-world"
+description = "World generator of Embrume: terrain, climate, rivers and Arbrume forests of an archipelago"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,4 +1,4 @@
-//! World generator of Rivebrume.
+//! World generator of Embrume.
 pub mod grid;
 pub mod image;
 pub mod forest;

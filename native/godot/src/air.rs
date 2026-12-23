@@ -1,18 +1,18 @@
 //! The sea and the weather, for the scripts.
 use godot::classes::{Image, image};
 use godot::prelude::*;
-use rive_world::noises;
-use rive_world::sea::{Sea, bearing};
-use rive_world::weather::{SAMPLES, SPAN, Weather};
+use embrume_world::noises;
+use embrume_world::sea::{Sea, bearing};
+use embrume_world::weather::{SAMPLES, SPAN, Weather};
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct RiveSea {
+pub struct EmbrumeSea {
     sea: Sea,
 }
 
 #[godot_api]
-impl RiveSea {
+impl EmbrumeSea {
     #[func]
     fn blow(&mut self, wind: Vector2, seconds: f32) {
         self.sea.blow([wind.x, wind.y], seconds);
@@ -27,7 +27,7 @@ impl RiveSea {
     /// Wave vector, amplitude and phase at `time` of every wave, for the shader.
     #[func]
     fn waves(&self, time: f32) -> PackedVector4Array {
-        let phase = |w: &rive_world::sea::Wave| (w.phase - w.omega * time).rem_euclid(std::f32::consts::TAU);
+        let phase = |w: &embrume_world::sea::Wave| (w.phase - w.omega * time).rem_euclid(std::f32::consts::TAU);
         self.sea.waves.iter().map(|w| Vector4::new(w.k[0], w.k[1], w.amplitude, phase(w))).collect()
     }
 
@@ -39,13 +39,13 @@ impl RiveSea {
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct RiveWeather {
+pub struct EmbrumeWeather {
     #[init(val = Weather { seed: 7 })]
     weather: Weather,
 }
 
 #[godot_api]
-impl RiveWeather {
+impl EmbrumeWeather {
     #[func]
     fn set_seed(&mut self, seed: i64) {
         self.weather.seed = seed as u32;
@@ -85,10 +85,10 @@ impl RiveWeather {
 /// Noises made once at the start.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
-pub struct RiveNoise {}
+pub struct EmbrumeNoise {}
 
 #[godot_api]
-impl RiveNoise {
+impl EmbrumeNoise {
     /// Slices of the three-dimensional noise of the clouds.
     #[func]
     fn clouds() -> Array<Gd<Image>> {

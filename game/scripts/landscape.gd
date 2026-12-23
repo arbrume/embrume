@@ -2,9 +2,9 @@
 class_name Landscape
 extends Node3D
 
-var world: RiveWorld
-var forest := RiveForest.new()
-var sea := RiveSea.new()
+var world: EmbrumeWorld
+var forest := EmbrumeForest.new()
+var sea := EmbrumeSea.new()
 var ground := Clipmap.new()
 var water := Clipmap.new()
 var water_material := ShaderMaterial.new()
@@ -15,7 +15,7 @@ var _materials := {}
 var _data := ""
 
 
-func setup(loaded: RiveWorld, data: String) -> bool:
+func setup(loaded: EmbrumeWorld, data: String) -> bool:
 	world = loaded
 	_data = data
 	RenderingServer.global_shader_parameter_set("height_map", _keep(world.height_image()))
@@ -28,7 +28,7 @@ func setup(loaded: RiveWorld, data: String) -> bool:
 		push_error("no ground textures in %s/ground" % data)
 		return false
 	water_material.shader = load("res://shaders/sea.gdshader")
-	water_material.set_shader_parameter("ripples", ImageTexture.create_from_image(RiveNoise.ripples()))
+	water_material.set_shader_parameter("ripples", ImageTexture.create_from_image(EmbrumeNoise.ripples()))
 	add_child(ground)
 	add_child(water)
 	add_child(Grass.new())

@@ -395,6 +395,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
+name = "embrume-godot"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "embrume-world",
+ "godot",
+ "rayon",
+ "serde_json",
+]
+
+[[package]]
+name = "embrume-world"
+version = "0.1.0"
+dependencies = [
+ "arbrume-core",
+ "arbrume-ecosystem",
+ "arbrume-forest",
+ "arbrume-gen",
+ "arbrume-lod",
+ "arbrume-texture",
+ "bytemuck",
+ "png",
+ "rayon",
+ "serde",
+ "serde_json",
+ "texpresso",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1064,35 +1093,6 @@ name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
-
-[[package]]
-name = "rive-godot"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "godot",
- "rayon",
- "rive-world",
- "serde_json",
-]
-
-[[package]]
-name = "rive-world"
-version = "0.1.0"
-dependencies = [
- "arbrume-core",
- "arbrume-ecosystem",
- "arbrume-forest",
- "arbrume-gen",
- "arbrume-lod",
- "arbrume-texture",
- "bytemuck",
- "png",
- "rayon",
- "serde",
- "serde_json",
- "texpresso",
-]
 
 [[package]]
 name = "rustc-hash"

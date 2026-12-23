@@ -4,9 +4,9 @@
 ## `--script=res://FILE.gd` to run a script of `checks/`, which gets this node.
 extends Node3D
 
-var data := "C:/rivebrume/data"
-var folder := "C:/rivebrume/worlds/w21"
-var world := RiveWorld.new()
+var data := "C:/embrume/data"
+var folder := "C:/embrume/worlds/w21"
+var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()
 var camera := Camera3D.new()
@@ -103,7 +103,7 @@ func _start_game() -> void:
 	player.position = crafting.home
 	player.yaw = PI
 	if _fresh or not Saving.read(self):
-		hud.say("Rivebrume. Gather sticks, flint and fibre; make an axe.")
+		hud.say("Embrume. Gather sticks, flint and fibre; make an axe.")
 	sky.settle(player.position)
 	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
 	if _check == "":

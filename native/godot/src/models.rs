@@ -5,7 +5,7 @@ use godot::classes::mesh::{ArrayCustomFormat, ArrayFormat, ArrayType, PrimitiveT
 use godot::classes::{ArrayMesh, Image, ImageTexture, Material, Shader, ShaderMaterial, Texture2DArray, image};
 use godot::obj::EngineBitfield;
 use godot::prelude::*;
-use rive_world::flora::{Flora, Level, Part, Span, Texture};
+use embrume_world::flora::{Flora, Level, Part, Span, Texture};
 
 /// What the placement of a model needs, without any engine object.
 #[derive(Debug, Clone)]
@@ -132,7 +132,7 @@ impl Loader {
         material.set_shader(&load::<Shader>("res://shaders/impostor.gdshader"));
         material.set_shader_parameter("frames", &(first.frames as f32).to_variant());
         for (name, normal) in [("albedo_atlas", false), ("normal_atlas", true)] {
-            let index = |i: &rive_world::flora::Impostor| if normal { i.normal } else { i.albedo };
+            let index = |i: &embrume_world::flora::Impostor| if normal { i.normal } else { i.albedo };
             let images: Array<Gd<Image>> =
                 layers.iter().filter_map(|i| self.image(&self.flora.textures[index(i)])).collect();
             let mut array = Texture2DArray::new_gd();

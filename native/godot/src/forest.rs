@@ -8,12 +8,12 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, QuadMesh, ShaderMaterial};
 use godot::prelude::*;
-use rive_world::grid::SIZE;
-use rive_world::pack::{TILE, TILES};
+use embrume_world::grid::SIZE;
+use embrume_world::pack::{TILE, TILES};
 
 use crate::models::Models;
 use crate::placing::{FLOATS, LEVELS, Placer, View};
-use crate::world::RiveWorld;
+use crate::world::EmbrumeWorld;
 
 /// Farthest tile of impostors, in meters.
 const FAR: f32 = 3200.0;
@@ -42,9 +42,9 @@ struct Tile {
 
 #[derive(GodotClass)]
 #[class(init, base = Node3D)]
-pub struct RiveForest {
+pub struct EmbrumeForest {
     base: Base<Node3D>,
-    world: Option<Gd<RiveWorld>>,
+    world: Option<Gd<EmbrumeWorld>>,
     models: Option<Models>,
     placer: Option<Arc<Placer>>,
     ask: Option<Sender<Ask>>,
@@ -105,10 +105,10 @@ fn fill(m: &mut Gd<MultiMesh>, data: &[f32]) {
 }
 
 #[godot_api]
-impl RiveForest {
+impl EmbrumeForest {
     /// Loads the plants of `folder` and starts drawing the forests of `world`.
     #[func]
-    fn open(&mut self, world: Gd<RiveWorld>, folder: GString) -> bool {
+    fn open(&mut self, world: Gd<EmbrumeWorld>, folder: GString) -> bool {
         let Some(land) = world.bind().land() else { return false };
         let models = match Models::open(&PathBuf::from(folder.to_string())) {
             Ok(m) => m,
@@ -229,7 +229,7 @@ impl RiveForest {
     }
 }
 
-impl RiveForest {
+impl EmbrumeForest {
     fn send(&self, ask: Ask) -> bool {
         self.ask.as_ref().is_some_and(|s| s.send(ask).is_ok())
     }
