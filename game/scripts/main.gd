@@ -47,6 +47,14 @@ func _ready() -> void:
 	camera.far = 40000.0
 	camera.near = 0.1
 	camera.fov = 65.0
+	# The eye gets used to the shade of the woods and to the glare of the sea.
+	var eye := CameraAttributesPractical.new()
+	eye.auto_exposure_enabled = true
+	eye.auto_exposure_scale = 0.42
+	eye.auto_exposure_speed = 1.2
+	eye.auto_exposure_min_sensitivity = 22.0
+	eye.auto_exposure_max_sensitivity = 170.0
+	camera.attributes = eye
 	add_child(camera)
 	camera.make_current()
 	add_child(rain)
@@ -96,10 +104,15 @@ func _start_game() -> void:
 		hud.say("Rivebrume. Gather sticks, flint and fibre; make an axe.")
 	sky.settle(player.position)
 	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _check == "":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	playing = true
 	if _check != "":
-		var script: Node = load(_check).new()
+		var source: GDScript = load(_check)
+		if source == null or not source.can_instantiate():
+			get_tree().quit(1)
+			return
+		var script: Node = source.new()
 		add_child(script)
 		script.run(self)
 
@@ -183,6 +196,7 @@ func _process(delta: float) -> void:
 	sky.advance(delta, eye, world, time)
 	landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
+	landscape.dry(crafting.boats, eye)
 	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
 	if playing:
 		hud.advance(delta)
@@ -211,9 +225,9 @@ func picture(file: String) -> void:
 	while not landscape.forest.settled():
 		await get_tree().process_frame
 	var start := Time.get_ticks_usec()
-	for k in 60:
+	for k in 90:
 		await get_tree().process_frame
-	var each := (Time.get_ticks_usec() - start) / 60000.0
+	var each := (Time.get_ticks_usec() - start) / 90000.0
 	get_viewport().get_texture().get_image().save_png(file)
 	var tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0
 	print("%s: %.1f ms a frame, %.1f M triangles, %s, %s" % [file, each, tris, landscape.forest.statistics(), sky.here])

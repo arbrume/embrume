@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 
 use crate::grid::draw;
 
-/// Number of waves, as in `shaders/sea.gdshaderinc`.
+/// Number of waves, as in `shaders/sea.gdshader`.
 pub const WAVES: usize = 60;
 const GRAVITY: f32 = 9.81;
 /// Fetch between the islands, in meters.

@@ -115,7 +115,7 @@ void fragment() {
 	vec3 tint = mix(vec3(0.86, 0.94, 0.90), vec3(1.14, 1.05, 0.92), fract(seed * 7.3)) * mix(0.88, 1.12, seed);
 	ALBEDO = texel.rgb * tint * (1.0 - 0.18 * wetness);
 	ROUGHNESS = 0.8;
-	SPECULAR = 0.15;
+	SPECULAR = 0.0;
 	// Crowns shade their own lower half, which the baked colour does not hold.
 	AO = mix(0.35, 1.0, clamp((world.y - foot.y) / 12.0, 0.0, 1.0));
 }

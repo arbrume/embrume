@@ -266,7 +266,7 @@ impl Packer {
     }
 
     fn variant(&mut self, species: usize, key: &str, variant: &Variant) -> Result<(), Box<dyn Error>> {
-        let levels = kept(&variant.levels).map(|l| self.level(l)).collect::<Result<_, _>>()?;
+        let levels = kept(&variant.levels, variant.height).map(|l| self.level(l)).collect::<Result<_, _>>()?;
         self.flora.models.push(Model {
             species,
             key: key.to_owned(),
@@ -296,10 +296,19 @@ const FINEST: usize = 130_000;
 /// Mesh levels of a model.
 const MESHES: usize = 3;
 
+/// Share of the triangles of the grown plant under which a tree loses its look: the few
+/// leaves left are drawn huge to keep the crown full.
+const COARSEST: f32 = 0.035;
+/// Fewest triangles of a tree.
+const FEWEST: usize = 700;
+
 /// The levels the game draws: the first meshes under [`FINEST`], then the impostor.
-fn kept(levels: &[LodMesh]) -> impl Iterator<Item = &LodMesh> {
+fn kept(levels: &[LodMesh], height: f32) -> impl Iterator<Item = &LodMesh> {
+    let full = levels.first().map_or(0, |l| l.triangles) as f32;
+    let fair = move |l: &&LodMesh| height < 1.6 || (l.triangles >= FEWEST && l.triangles as f32 >= COARSEST * full);
     let meshes = levels.iter().filter(|l| l.impostor.is_none());
-    let light = meshes.filter(|l| l.triangles <= FINEST).take(MESHES);
+    let light = meshes.filter(|l| l.triangles <= FINEST).enumerate().filter(move |(k, l)| *k == 0 || fair(l));
+    let light = light.map(|(_, l)| l).take(MESHES);
     light.chain(levels.iter().filter(|l| l.impostor.is_some()))
 }
 

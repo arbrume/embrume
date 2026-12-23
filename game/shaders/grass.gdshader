@@ -57,7 +57,7 @@ void fragment() {
 	ALBEDO = tint * mix(0.35, 1.25, up_blade) * (1.0 - 0.15 * wetness);
 	AO = mix(0.3, 1.0, up_blade);
 	ROUGHNESS = 0.65;
-	SPECULAR = 0.3;
+	SPECULAR = 0.0;
 }
 
 void light() {

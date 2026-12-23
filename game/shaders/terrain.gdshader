@@ -105,10 +105,17 @@ void fragment() {
 	}
 	vec3 up = n;
 	if (bare > 0.0) {
-		vec2 side = abs(n.x) > abs(n.z) ? world.zy : world.xy;
-		vec2 at = slope > 0.42 ? side : world.xz;
 		int rock = level < 4.0 ? SEA_ROCK : fractal(world.xz / 900.0) > 0.5 ? GREY_ROCK : CLIFF;
-		Surface r = read_layer(rock, at, away);
+		// Projected from the side the face looks to, half and half on the edges.
+		float east = smoothstep(-0.15, 0.15, abs(n.x) - abs(n.z));
+		Surface r;
+		if (east < 1.0) {
+			r = read_layer(rock, world.xy, away);
+		}
+		if (east > 0.0) {
+			Surface other = read_layer(rock, world.zy, away);
+			r = east < 1.0 ? over(r, other, east) : other;
+		}
 		float strata = value_noise(vec2(world.y * 0.45 + broad * 3.0, 3.0));
 		r.color *= mix(0.72, 1.12, strata);
 		// Lichen and moss on wet rock.
@@ -139,8 +146,8 @@ void fragment() {
 	soaked = max(soaked, smoothstep(10.5, 13.0, wet) * 0.6);
 	ALBEDO = s.color * (1.0 - 0.45 * soaked);
 	ROUGHNESS = mix(s.rough, 0.38, soaked * 0.7);
-	AO = s.ao * mix(1.0, 0.55, shade * smoothstep(200.0, 500.0, away));
-	SPECULAR = 0.35;
+	AO = s.ao * mix(0.14 + 0.86 * light * light, 0.55, smoothstep(200.0, 500.0, away) * shade);
+	SPECULAR = mix(0.05, 0.3, soaked);
 }
 
 void light() {
@@ -151,5 +158,5 @@ void light() {
 	DIFFUSE_LIGHT += lit;
 	vec3 h = normalize(LIGHT + VIEW);
 	float gloss = exp2(10.0 * (1.0 - ROUGHNESS));
-	SPECULAR_LIGHT += lit * SPECULAR_AMOUNT * 0.08 * (gloss + 8.0) * 0.125 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss);
+	SPECULAR_LIGHT += lit * mix(0.012, 0.03, SPECULAR_AMOUNT) * (gloss + 8.0) * 0.125 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss);
 }

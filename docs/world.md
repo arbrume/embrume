@@ -1,0 +1,55 @@
+# How the world is made
+
+Generation runs once, in `native/world`; the weather and the sea run while you play, in the
+same crate. The game itself is in `game/`, and `native/godot` joins the two.
+
+## Land (`terrain.rs`, `water.rs`)
+
+1. Blocks of crust rise: one large island off the centre, middle ones on a ring, small ones.
+2. Rivers erode them by the stream power law, solved implicitly (Braun and Willett 2013) on the
+   drainage of a priority flood (Barnes et al. 2014), as Cordonnier et al. (2016) do.
+3. The land is drowned to its share of the map, which leaves rias, straits and skerries.
+4. Slopes are brought under what their rock holds, 33° to 56°.
+5. Streams, valley floors and beaches are cut into the final map of 4 m samples.
+
+## Climate (`climate.rs`)
+
+The latitude goes from 70° N to 14° N down the map. Temperature falls with latitude and height.
+West winds in the north and trades in the south bring rain, which relief wrings out on one side
+and withholds on the other. Biomes follow Whittaker's diagram, with the tree line of Köppen.
+
+This squeeze is the one great liberty: 16 km stand for 6 000.
+
+## Forests (`forest.rs`, `species.rs`)
+
+Arbrume's ecosystem simulation runs for 250 years over windows of the map, on cells of 2 m.
+Trees sprout, shade each other, thin and die by their light, moisture and temperature ranges.
+Three things are added to it: willows and poplars on stream banks and coconut palms on warm
+strands, which grow in belts narrower than its cells can favour; and in dry open woods, whose
+trees stand too close in the simulation, some are left out.
+
+`flora` then grows each species with Arbrume at three ages, two plants each, and makes their
+levels of detail. The small plants of the ground and of the sea floor are grown the same way,
+but the game scatters them around you.
+
+## Weather and sky (`weather.rs`, `sky.gdshader`)
+
+Everything is a function of the seed and the hour. Pressure systems drift east. The wind follows
+their gradient; clouds, rain and a cold front follow the lows, fog the calm and damp air. The
+systems are as small as the map, so a depression passes in about a day.
+
+The sky scatters sunlight once in air and haze, and marches through clouds shaped by that same
+weather map, so a front can be seen coming. Their shadow falls on land, forest and sea.
+
+## Sea (`sea.rs`, `sea.gdshader`)
+
+Sixty waves have fixed directions and lengths. Their heights relax towards the JONSWAP spectrum
+of the wind, so a swell outlives its storm. The shader and the boats sum the same waves.
+
+A boat is cut into columns, each pushed up by the water it displaces (`game/scripts/boat.gd`).
+
+## Drawing the forest (`native/godot`)
+
+A worker thread sorts the trees around the camera into one multimesh per model and level: three
+meshes, then an impostor out to 3 200 m. Beyond, the terrain takes the colour and the height of
+the canopy. Shadows come from the lightest mesh.

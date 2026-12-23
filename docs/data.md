@@ -1,0 +1,60 @@
+# Data files
+
+The game reads three folders. None is kept in git: all are generated.
+
+| Folder | Made by | Size |
+|---|---|---|
+| world | `worldgen SEED FOLDER` | about 150 MB |
+| `DATA/flora` | `flora WORLD DATA/flora` | about 1.7 GB |
+| `DATA/ground`, `DATA/wood` | `python tools/ground.py TEXTURES DATA/ground` | about 100 MB |
+
+All numbers are little-endian. x points east, z south and y up; the origin is the middle of
+the map, a square of 16 384 m, and the sea lies at height 0. Rows run from north to south.
+
+## World
+
+| File | Content |
+|---|---|
+| `world.json` | seed, sizes, number of trees, species, streams; written last |
+| `heights.bin` | 4096 × 4096 `f32`, meters |
+| `ground.bin` | 2048 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20) |
+| `biome.bin` | 2048 × 2048 bytes, the order of `Biome` in `climate.rs` |
+| `canopy.bin` | 2048 × 2048 × 4 bytes: height of the canopy in 0.25 m, cover, most common species + 1, unused |
+| `trees.bin` | see below |
+
+Heights between the samples follow a Catmull-Rom surface. `Grid::sample_cubic` in Rust and
+`land_height` in the shaders must agree, or things float above the ground.
+
+`trees.bin` starts with 64 × 64 + 1 `u32`, the index of the first tree of each tile of 256 m,
+then holds trees of 8 bytes, the tallest of a tile first:
+
+| Field | Type | Unit |
+|---|---|---|
+| x, z | `u16`, `u16` | 1/65 536 of the side of the tile |
+| height | `u16` | centimeters |
+| species | `u8` | index in `world.json` |
+| seed | `u8` | chooses the variant and the turn |
+
+A tree is named by its index in this file: a saved game lists the felled ones that way, so it
+only fits the world it was made in.
+
+`world.json` gives each species its height and diameter when grown, and the density of its
+wood, green and dry, in kg/m³. Rafts float on the first and hulls on the second. A stream is a
+list of `[x, level, z, width]`.
+
+## Plants
+
+`flora.json` describes models and textures; `flora.bin` holds their arrays, which the JSON
+finds by offset and length. The structures are in `native/world/src/flora.rs`.
+
+- Species below 28 are those of `world.json`; the next ones are the undergrowth.
+- A model has up to three meshes, the finest first, then an impostor: 8 × 8 views of 256
+  texels in octahedral order.
+- Vertex colours carry the occlusion of the crown. The four wind bytes are the place along the
+  trunk, the place along the branch, the flutter of the leaf and the phase of the branch.
+- Textures are BC1, or BC3 when their alpha matters, with all their levels.
+
+## Ground
+
+`ground.json` lists the layers in the order the terrain shader indexes them. `NAME_a.png` is
+colour and height; `NAME_b.png` is normal x and y, roughness and occlusion.

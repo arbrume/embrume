@@ -21,7 +21,9 @@ func can_make(recipe: Dictionary) -> String:
 	if recipe.has("fire") and fire_heat(player.position) <= 0.05:
 		return "needs a fire"
 	if recipe.has("timber"):
-		var near := woods.near(player.position)
+		var near := _timber(recipe)
+		if near.is_empty() and not woods.near(player.position).is_empty() and recipe.has("floats"):
+			return "green %s sinks: needs lighter trunks" % landscape.world.species(woods.near(player.position)[0].species).name.to_lower()
 		if recipe.has("trunk"):
 			if not near.any(func(t: Dictionary) -> bool: return t.diameter >= recipe.trunk and t.volume >= recipe.timber * 0.5):
 				return "needs a thicker trunk nearby"
@@ -51,13 +53,19 @@ func make(recipe: Dictionary) -> void:
 			ahead.y = landscape.world.height(ahead.x, ahead.z)
 			put(recipe.key, ahead, player.yaw)
 		"water":
-			var near := woods.near(player.position)
+			var near := _timber(recipe)
 			if recipe.has("trunk"):
 				near = near.filter(func(t: Dictionary) -> bool: return t.diameter >= recipe.trunk)
 			var species := woods.consume(near, recipe.timber)
 			launch(recipe.key, species, _launch_place(), player.yaw)
 	landscape.sounds.chop()
 	said.emit("Made: " + recipe.name.to_lower())
+
+
+## The trunks at hand that serve: a raft needs green wood lighter than `floats`, in kg/m³.
+func _timber(recipe: Dictionary) -> Array[Dictionary]:
+	return woods.near(player.position).filter(func(t: Dictionary) -> bool:
+		return landscape.world.species(t.species).green <= recipe.get("floats", INF))
 
 
 ## A spot with water enough for a hull, the closest to the player.
@@ -101,8 +109,7 @@ func put(kind: String, at: Vector3, yaw: float) -> void:
 
 
 func _build_fire(node: Node3D) -> void:
-	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color(0.25, 0.24, 0.23)
+	var grey := Landscape.plain(Color(0.42, 0.40, 0.38))
 	for k in 9:
 		var stone := MeshInstance3D.new()
 		stone.mesh = Shapes.stone(0.12, k)
@@ -195,11 +202,7 @@ func _build_shelter(node: Node3D) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(3.2, 3.05)
 	thatch.mesh = plane
-	var straw := StandardMaterial3D.new()
-	straw.albedo_color = Color(0.36, 0.29, 0.14)
-	straw.cull_mode = BaseMaterial3D.CULL_DISABLED
-	straw.roughness = 1.0
-	thatch.material_override = straw
+	thatch.material_override = landscape.thatch_material()
 	thatch.position = Vector3(0, 0.98, -0.38)
 	thatch.rotation.x = -atan2(2.05, 2.25)
 	node.add_child(thatch)

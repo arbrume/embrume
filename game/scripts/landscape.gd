@@ -73,19 +73,34 @@ func _setup_ground(folder: String) -> void:
 	material.set_shader_parameter("species_map", canopy)
 
 
+## A plain material in the light of the place it stands in (`object.gdshader`).
+static func plain(color: Color, roughness := 0.95) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/object.gdshader")
+	var linear := color.srgb_to_linear()
+	material.set_shader_parameter("base_color", Vector3(linear.r, linear.g, linear.b))
+	material.set_shader_parameter("base_roughness", roughness)
+	return material
+
+
+## The same with the colours of the vertices.
+static func painted(roughness := 0.8) -> ShaderMaterial:
+	var material := plain(Color.WHITE, roughness)
+	material.set_shader_parameter("vertex_colors", true)
+	return material
+
+
 ## Bark of a species, as Arbrume textures it, for logs.
 func bark_material(species: int) -> Material:
 	var key := "bark%d" % species
 	if not _materials.has(key):
-		var material := StandardMaterial3D.new()
+		var material := plain(Color.WHITE)
 		var source := forest.bark(species)
 		if source:
-			material.albedo_texture = source.get_shader_parameter("albedo_map")
-			var tint: Vector3 = source.get_shader_parameter("base_color")
-			material.albedo_color = Color(tint.x, tint.y, tint.z).linear_to_srgb()
-			material.normal_enabled = source.get_shader_parameter("has_normal")
-			material.normal_texture = source.get_shader_parameter("normal_map")
-		material.roughness = 0.95
+			material.set_shader_parameter("albedo_map", source.get_shader_parameter("albedo_map"))
+			material.set_shader_parameter("base_color", source.get_shader_parameter("base_color"))
+			if source.get_shader_parameter("has_normal"):
+				material.set_shader_parameter("normal_map", source.get_shader_parameter("normal_map"))
 		_materials[key] = material
 	return _materials[key]
 
@@ -93,18 +108,28 @@ func bark_material(species: int) -> Material:
 ## Sawn or hewn wood: "planks" or "cut".
 func wood_material(kind: String) -> Material:
 	if not _materials.has(kind):
-		var material := StandardMaterial3D.new()
-		var read := func(part: String) -> Texture2D:
-			var image := Image.load_from_file("%s/wood/%s_%s.png" % [_data, kind, part])
-			image.generate_mipmaps()
-			return ImageTexture.create_from_image(image)
-		material.albedo_texture = read.call("color")
-		material.normal_enabled = true
-		material.normal_texture = read.call("normal")
-		material.roughness_texture = read.call("rough")
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var tint := Color(0.86, 0.72, 0.56) if kind == "cut" else Color(0.88, 0.80, 0.70)
+		var material := plain(tint, 1.0)
+		for part: String in ["color", "normal", "rough"]:
+			material.set_shader_parameter({color = "albedo_map", normal = "normal_map", rough = "rough_map"}[part], _picture("wood/%s_%s" % [kind, part]))
 		_materials[kind] = material
 	return _materials[kind]
+
+
+## Dry grass laid on a roof.
+func thatch_material() -> Material:
+	if not _materials.has("thatch"):
+		var material := plain(Color(0.86, 0.78, 0.62), 1.0)
+		material.set_shader_parameter("albedo_map", _picture("ground/dry_grass_a"))
+		material.set_shader_parameter("repeat", Vector2(1.6, 1.4))
+		_materials["thatch"] = material
+	return _materials["thatch"]
+
+
+func _picture(path: String) -> Texture2D:
+	var image := Image.load_from_file("%s/%s.png" % [_data, path])
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 
 ## Ribbons of water along the streams.
@@ -159,6 +184,20 @@ func depth(x: float, z: float) -> float:
 
 func sea_height(x: float, z: float, time: float) -> float:
 	return sea.height(x, z, maxf(depth(x, z), 0.0), time)
+
+
+## Keeps the sea out of the nearest hulls (`HULLS` of the shader).
+func dry(boats: Array[Boat], eye: Vector3) -> void:
+	var hulls := boats.filter(func(b: Boat) -> bool: return b.kind != "raft" and b.global_position.distance_to(eye) < 400.0)
+	hulls.sort_custom(func(a: Boat, b: Boat) -> bool: return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+	hulls.resize(mini(hulls.size(), 8))
+	water_material.set_shader_parameter("hull_count", hulls.size())
+	if hulls.is_empty():
+		return
+	water_material.set_shader_parameter("hull_frames", hulls.map(func(b: Boat) -> Projection: return Projection(b.global_transform.affine_inverse())))
+	water_material.set_shader_parameter("hull_sizes", PackedVector3Array(hulls.map(func(b: Boat) -> Vector3:
+		var k: Dictionary = Boat.KINDS[b.kind]
+		return Vector3(k.length, k.beam, k.depth))))
 
 
 func follow(camera: Camera3D, time: float) -> void:

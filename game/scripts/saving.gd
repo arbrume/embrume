@@ -1,17 +1,15 @@
 ## Writes the game to a file and reads it back.
 class_name Saving
 
-const PATH := "user://save.json"
+static var path := "user://save.json"
 
 
 static func write(game: Node) -> void:
 	var player: Player = game.player
 	var crafting: Crafting = game.crafting
-	if player.boat:
-		player.leave()
 	var state := {
 		seed = game.world.seed(), hours = game.sky.hours, place = _three(player.position), yaw = player.yaw,
-		bag = player.bag, health = player.health, food = player.food, warmth = player.warmth,
+		aboard = crafting.boats.find(player.boat), bag = player.bag, health = player.health, food = player.food, warmth = player.warmth,
 		taken = game.gathering.taken.keys(), felled = Array(game.woods.felled), home = _three(crafting.home),
 		explored = Marshalls.raw_to_base64(game.hud.explored.get_data()),
 		trunks = game.woods.trunks.map(func(t: Dictionary) -> Dictionary:
@@ -21,18 +19,18 @@ static func write(game: Node) -> void:
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw}),
 	}
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		push_error("cannot write %s" % PATH)
+		push_error("cannot write %s" % path)
 		return
 	file.store_string(JSON.stringify(state))
 
 
 ## Restores the saved game; false when there is none for this world.
 static func read(game: Node) -> bool:
-	if not FileAccess.file_exists(PATH):
+	if not FileAccess.file_exists(path):
 		return false
-	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or int(state.get("seed", -1)) != game.world.seed():
 		return false
 	var player: Player = game.player
@@ -57,6 +55,8 @@ static func read(game: Node) -> bool:
 	for p: Dictionary in state.places:
 		game.crafting.put(p.kind, _vector(p.at), p.yaw)
 	game.crafting.home = _vector(state.home)
+	if int(state.aboard) >= 0:
+		player.board(game.crafting.boats[int(state.aboard)])
 	game.hud.explored.set_data(128, 128, false, Image.FORMAT_L8, Marshalls.base64_to_raw(state.explored))
 	return true
 

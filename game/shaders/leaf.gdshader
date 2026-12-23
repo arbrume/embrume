@@ -13,6 +13,7 @@ varying flat vec2 range;
 varying flat vec2 variety;
 varying vec3 world;
 varying flat float sunny;
+varying float open_sky;
 
 void vertex() {
 	range = INSTANCE_CUSTOM.zw;
@@ -23,6 +24,9 @@ void vertex() {
 	at = sway(at, foot, CUSTOM0, max(above / max(CUSTOM0.x, 0.05), 1.0), INSTANCE_CUSTOM.x);
 	world = at;
 	sunny = cloud_light(foot);
+	// The light that reaches this height under the canopy.
+	float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
+	open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
@@ -35,8 +39,11 @@ void fragment() {
 	// Trees of one species differ a little in hue and in brightness.
 	vec3 tint = mix(vec3(0.86, 0.94, 0.90), vec3(1.14, 1.05, 0.92), variety.y) * mix(0.88, 1.12, variety.x);
 	ALBEDO = texel.rgb * base_color * COLOR.rgb * tint * (1.0 - 0.18 * wetness);
-	ROUGHNESS = mix(base_roughness, 0.3, wetness * 0.6);
-	SPECULAR = 0.35;
+	ROUGHNESS = mix(base_roughness, 0.45, wetness * 0.6);
+	AO = open_sky;
+	AO_LIGHT_AFFECT = 0.0;
+	// No mirror image of the sky: normals bent with the crown would catch it edge-on.
+	SPECULAR = 0.0;
 	// A share of the light goes through the blade and leaves it yellower.
 	BACKLIGHT = ALBEDO * vec3(0.95, 1.0, 0.45) * 0.75;
 }
@@ -49,5 +56,5 @@ void light() {
 	DIFFUSE_LIGHT += lit * BACKLIGHT / max(ALBEDO, vec3(0.001)) * clamp(-n, 0.0, 1.0) * 0.7;
 	vec3 h = normalize(LIGHT + VIEW);
 	float gloss = exp2(8.0 * (1.0 - ROUGHNESS));
-	SPECULAR_LIGHT += lit * SPECULAR_AMOUNT * 0.08 * (gloss + 8.0) * 0.125 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss) * step(0.0, n);
+	SPECULAR_LIGHT += lit * 0.022 * (gloss + 8.0) * 0.125 * pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss) * step(0.0, n);
 }

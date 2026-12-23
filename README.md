@@ -1,0 +1,53 @@
+# Rivebrume
+
+A survival game on an archipelago whose every tree is grown by
+[Arbrume](https://github.com/arbrume/arbrume). Cut off on a beach, you gather, fell trees and
+build boats to sail from tundra to rainforest.
+
+The world is made by simulation rather than painted:
+
+- **Land.** Islands of 16 × 16 km with mountains, shaped by uplift and river erosion.
+- **Climate.** Temperature from latitude and height, rain from the prevailing winds and the
+  relief. The map squeezes 70° N to 14° N into its 16 km.
+- **Forests.** Arbrume's ecosystem model grows 28 real species for 250 years; they compete for
+  light, water and warmth. A world holds about five million trees, each with its own place,
+  height and species, and each can be felled.
+- **Weather.** Lows and highs cross the map and bring wind, clouds, rain and fog.
+- **Sea.** Waves follow the wind of the last hours. Boats float by the water they displace, and
+  their wood sets how high.
+
+## Build
+
+You need Rust, Godot 4.7, and Python with NumPy and Pillow. From the root:
+
+```sh
+cargo build --release --manifest-path native/Cargo.toml
+cp native/target/release/rive_godot.dll game/bin/
+
+native/target/release/worldgen 7 WORLD            # 3 minutes
+native/target/release/flora WORLD DATA/flora      # 5 minutes
+python tools/ground.py TEXTURES DATA/ground       # Poly Haven textures, see the script
+
+godot --path game --headless --import             # once, and after adding a script
+godot --path game -- --world=WORLD --data=DATA
+```
+
+Tried on Windows with an RTX 5070. The plants alone take about 2 GB of video memory.
+
+## Checks
+
+```sh
+cargo test --release --manifest-path native/Cargo.toml
+godot --path game -- --new --script=res://checks/play.gd    # plays by itself, about a minute
+```
+
+## Documentation
+
+- [Playing](docs/play.md): keys, survival, boats
+- [How the world is made](docs/world.md): the models and their sources
+- [Data files](docs/data.md): formats of worlds and plants
+
+## Licence
+
+GPL-3.0-or-later, like Arbrume. Ground and wood textures are from
+[Poly Haven](https://polyhaven.com) (CC0). Godot and godot-rust are under their own licences.

@@ -1,0 +1,43 @@
+# Playing
+
+You wake on a beach of the temperate zone. Cold lies north, the tropics lie south, and only a
+boat takes you between islands.
+
+| Key | Action |
+|---|---|
+| W A S D, mouse | walk, swim, look; paddle and steer aboard |
+| Shift, Space | run, jump |
+| E | take, board or leave a boat, sleep in a shelter |
+| Left button | strike with the axe |
+| Tab | bag and crafting |
+| M | map, drawn as you explore |
+| R, F | hoist, lower the sail |
+| T | pass the time twenty times faster, and back |
+| F5 | save; closing the window saves too |
+
+Keys are named by their place on a US keyboard, and work at the same place on any other.
+
+## Staying alive
+
+- **Warmth** follows the air, the height, the wind and wet clothes. Fire dries and warms;
+  a shelter stops wind and rain. Swimming in cold water is quick to kill.
+- **Food** runs out in half an hour of play. Mussels at the water's edge, berries in clearings,
+  mushrooms under trees, coconuts on warm beaches.
+- **Stamina** goes in running, swimming, chopping and paddling.
+- Dying empties the bag and brings you back to the last shelter built, or the first beach.
+
+## First day
+
+Pluck fibre for a rope, then make an axe of a stick, a flint and the rope. Fell trees near the
+shore: boats are built from trunks lying within 45 m.
+
+## Boats
+
+| Boat | Needs | How it goes |
+|---|---|---|
+| Raft | 2.2 m³ of trunks, 8 rope, 3 cloth | square sail, downwind only; floats on its green wood, so oak, beech and other heavy trunks will not do |
+| Dugout | one trunk 55 cm thick, 1.2 m³, 4 stones | paddled, quick, rolls in a swell |
+| Sailing boat | 5 m³ of trunks, 14 rope, 12 cloth | square sail, up to about 60° from the wind |
+
+Blue on the compass is where the wind blows to. The sail braces itself; steer with A and D.
+A steep sea fills a hull; the crew bails it slowly.

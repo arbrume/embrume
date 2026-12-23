@@ -16,21 +16,11 @@ var _last := Vector2i(1 << 30, 0)
 
 func setup(land: Landscape) -> void:
 	landscape = land
-	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color(0.36, 0.34, 0.31)
-	grey.roughness = 0.95
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.13, 0.12, 0.12)
-	dark.roughness = 0.35
-	var shell := StandardMaterial3D.new()
-	shell.albedo_color = Color(0.07, 0.08, 0.13)
-	shell.roughness = 0.3
-	var husk := StandardMaterial3D.new()
-	husk.albedo_color = Color(0.30, 0.20, 0.11)
-	husk.roughness = 0.95
-	var cap := StandardMaterial3D.new()
-	cap.albedo_color = Color(0.45, 0.24, 0.12)
-	cap.roughness = 0.5
+	var grey := Landscape.plain(Color(0.36, 0.34, 0.31), 0.95)
+	var dark := Landscape.plain(Color(0.13, 0.12, 0.12), 0.35)
+	var shell := Landscape.plain(Color(0.07, 0.08, 0.13), 0.3)
+	var husk := Landscape.plain(Color(0.30, 0.20, 0.11), 0.95)
+	var cap := Landscape.plain(Color(0.45, 0.24, 0.12), 0.5)
 	_meshes["stone"] = _with(Shapes.stone(0.11, 3), grey)
 	_meshes["flint"] = _with(Shapes.stone(0.07, 11), dark)
 	_meshes["mussel"] = _with(Shapes.stone(0.045, 23), shell)
@@ -80,11 +70,7 @@ func _reeds(color: Color) -> ArrayMesh:
 				tool.set_color(color * lerpf(0.5, 1.1, t))
 				tool.set_normal((lean + Vector3.UP).normalized())
 				tool.add_vertex(p)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.roughness = 0.8
-	tool.set_material(material)
+	tool.set_material(Landscape.painted(0.8))
 	return tool.commit()
 
 
@@ -105,11 +91,7 @@ func _bush() -> ArrayMesh:
 			tool.set_color(color)
 			tool.set_normal((Vector3.UP + (p - Vector3(0, 0.1, 0))).normalized())
 			tool.add_vertex(p)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.roughness = 0.6
-	tool.set_material(material)
+	tool.set_material(Landscape.painted(0.6))
 	return tool.commit()
 
 

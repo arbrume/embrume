@@ -12,6 +12,7 @@ uniform bool has_normal = false;
 varying flat vec2 range;
 varying vec3 world;
 varying flat float sunny;
+varying float open_sky;
 varying float above;
 
 void vertex() {
@@ -22,6 +23,9 @@ void vertex() {
 	at = sway(at, foot, CUSTOM0, max(above / max(CUSTOM0.x, 0.05), 1.0), INSTANCE_CUSTOM.x);
 	world = at;
 	sunny = cloud_light(foot);
+	// The light that reaches this height under the canopy.
+	float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
+	open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
@@ -46,7 +50,8 @@ void fragment() {
 	color = mix(color, color * vec3(0.55, 0.62, 0.42), damp);
 	ALBEDO = color * (1.0 - 0.45 * wetness);
 	ROUGHNESS = mix(base_roughness, 0.45, wetness * 0.7);
-	SPECULAR = 0.3;
+	AO = open_sky;
+	SPECULAR = mix(0.02, 0.25, wetness);
 }
 
 void light() {

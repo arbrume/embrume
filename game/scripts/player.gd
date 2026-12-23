@@ -54,17 +54,14 @@ func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
 func _build_hand() -> void:
 	camera.add_child(_hand)
 	var handle := MeshInstance3D.new()
-	handle.mesh = Shapes.rod(0.62, 0.016)
+	handle.mesh = Shapes.rod(0.62, 0.013)
 	handle.material_override = landscape.wood_material("cut")
 	_hand.add_child(handle)
 	var head := MeshInstance3D.new()
 	head.mesh = Shapes.stone(0.06, 17)
-	head.scale = Vector3(0.55, 0.9, 1.7)
-	head.position = Vector3(0, 0.26, -0.05)
-	var flint := StandardMaterial3D.new()
-	flint.albedo_color = Color(0.12, 0.12, 0.13)
-	flint.roughness = 0.35
-	head.material_override = flint
+	head.scale = Vector3(0.34, 0.8, 1.55)
+	head.position = Vector3(0, 0.24, -0.04)
+	head.material_override = Landscape.plain(Color(0.30, 0.29, 0.28), 0.6)
 	_hand.add_child(head)
 	_hand.position = Vector3(0.34, -0.36, -0.62)
 	_hand.rotation_degrees = Vector3(-18, 12, -14)
@@ -192,7 +189,7 @@ func _ride(delta: float) -> void:
 	velocity = boat.linear_velocity
 	# The head keeps steadier than the hull.
 	var height := 1.45 if boat.kind != "dugout" else 1.0
-	camera.global_position = camera.global_position.lerp(position + boat.global_basis.y * height, 1.0 - exp(-14.0 * delta)) + velocity * delta * 0.0
+	camera.global_position = camera.global_position.lerp(position + boat.global_basis.y * height, 1.0 - exp(-14.0 * delta))
 	var tilt := boat.global_basis.orthonormalized()
 	var level := Basis(Vector3.UP, tilt.get_euler().y)
 	var frame := Basis(level.get_rotation_quaternion().slerp(tilt.get_rotation_quaternion(), 0.35))

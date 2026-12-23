@@ -11,7 +11,7 @@ const GRAVITY := 9.81
 
 ## Length, beam, depth, sail area (square meters), height of the sail's center and keel area.
 const KINDS := {
-	"raft": {name = "Raft", length = 4.2, beam = 2.5, depth = 0.34, sail = 5.0, mast = 3.4, keel = 0.35, close = 95.0, drag = 0.42, wood = 2.2},
+	"raft": {name = "Raft", length = 4.2, beam = 2.5, depth = 0.34, sail = 8.0, mast = 3.4, keel = 0.35, close = 95.0, drag = 0.42, wood = 2.2},
 	"dugout": {name = "Dugout canoe", length = 5.6, beam = 0.86, depth = 0.55, sail = 0.0, mast = 0.0, keel = 0.45, close = 180.0, drag = 0.07, wood = 0.45},
 	"karve": {name = "Sailing boat", length = 8.4, beam = 2.3, depth = 1.0, sail = 22.0, mast = 6.8, keel = 2.4, close = 52.0, drag = 0.055, wood = 1.9},
 }

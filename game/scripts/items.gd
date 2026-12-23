@@ -19,7 +19,7 @@ const ALL := {
 }
 
 ## `needs` items, `timber` cubic meters of felled trunks lying near, `trunk` the smallest
-## diameter of a single trunk. `place` puts a thing in the world instead of the bag.
+## diameter of a single trunk, `floats` the heaviest green wood in kg/m³. `place` puts a thing in the world instead of the bag.
 const RECIPES := [
 	{key = "rope", name = "Rope", needs = {"fibre": 4}, makes = 1},
 	{key = "cloth", name = "Woven cloth", needs = {"fibre": 10}, makes = 1},
@@ -28,7 +28,7 @@ const RECIPES := [
 	{key = "cooked_mussel", name = "Cooked mussels", needs = {"mussel": 1}, makes = 1, fire = true},
 	{key = "campfire", name = "Campfire", needs = {"stick": 8, "stone": 6}, place = "land"},
 	{key = "shelter", name = "Lean-to shelter", needs = {"stick": 14, "rope": 3, "fibre": 10}, place = "land"},
-	{key = "raft", name = "Raft", needs = {"rope": 8, "cloth": 3}, timber = 2.2, place = "water"},
+	{key = "raft", name = "Raft", needs = {"rope": 8, "cloth": 3}, timber = 2.2, floats = 940.0, place = "water"},
 	{key = "dugout", name = "Dugout canoe", needs = {"stone": 4}, timber = 1.2, trunk = 0.55, place = "water"},
 	{key = "karve", name = "Sailing boat", needs = {"rope": 14, "cloth": 12}, timber = 5.0, place = "water"},
 ]

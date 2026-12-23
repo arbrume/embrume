@@ -158,15 +158,17 @@ impl Placer {
     fn put(&self, lists: &mut Lists, model: usize, row: &[f32; FLOATS], away: f32, ends: &[f32; 3]) {
         let (first, meshes) = self.slots[model];
         // The lightest mesh casts the shadow of the nearer, finer ones.
-        if meshes > 1 && away <= ends[meshes.min(3) - 2] {
+        if meshes > 1 && away <= ends[meshes.min(3) - 2] * 0.95 {
             lists[first + meshes].extend_from_slice(row);
         }
         for k in 0..meshes.min(3) {
             let start = if k == 0 { 0.0 } else { ends[k - 1] * 0.9 };
-            if away >= start && away <= ends[k] {
+            // The last mesh serves up to the impostors.
+            let end = if k + 1 == meshes.min(3) { ends[2] } else { ends[k] };
+            if away >= start && away <= end {
                 let mut r = *row;
                 r[14] = start;
-                r[15] = ends[k];
+                r[15] = end;
                 lists[first + k].extend_from_slice(&r);
             }
         }
@@ -218,7 +220,9 @@ impl Placer {
             land_plant(self.land.biome[at], y, [m, light], dice, patch)?
         };
         let kind = UNDERGROWTH.iter().position(|u| u.key == key)?;
-        (draw(cell[0], cell[1], 910) < share).then_some((kind, height * size))
+        // Weeds stay under the troughs of the waves.
+        let height = if y < 0.0 { (height * size).min(0.8 * -y - 0.3) } else { height * size };
+        (draw(cell[0], cell[1], 910) < share).then_some((kind, height))
     }
 }
 

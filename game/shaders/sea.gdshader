@@ -12,12 +12,37 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mi
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D ripples : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
 
+// Boats, whose inside holds no sea: world to hull, then length, beam and depth.
+const int HULLS = 8;
+uniform mat4 hull_frames[HULLS];
+uniform vec3 hull_sizes[HULLS];
+uniform int hull_count = 0;
+
 varying vec2 rest;
 varying vec3 world;
 
 float floor_depth(vec2 xz) {
 	vec2 a = abs(xz);
 	return max(a.x, a.y) > WORLD * 0.5 ? 150.0 : -land_height_fast(xz);
+}
+
+// The section of `Shapes.hull`.
+bool in_hull(vec3 at) {
+	for (int i = 0; i < hull_count; i++) {
+		vec3 p = (hull_frames[i] * vec4(at, 1.0)).xyz;
+		vec3 size = hull_sizes[i];
+		float a = abs(p.z) / (size.x * 0.5);
+		if (a < 1.0) {
+			float keel = size.z * 0.95 * pow(a, 5.0);
+			float rail = size.z * (1.0 + 0.75 * pow(a, 3.0));
+			float up = (p.y - keel) / (rail - keel);
+			float side = size.y * 0.5 * pow(1.0 - pow(a, 2.6), 0.75) * pow(clamp(up, 0.0, 1.0), 0.29);
+			if (up > 0.0 && up < 1.0 && abs(p.x) < side) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 void vertex() {
@@ -42,7 +67,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (covered_by_finer(rest)) {
+	if (covered_by_finer(rest) || in_hull(world)) {
 		discard;
 	}
 	float away = distance(CAMERA_POSITION_WORLD, world);
