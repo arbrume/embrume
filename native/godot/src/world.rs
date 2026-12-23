@@ -1,0 +1,238 @@
+//! A generated world in memory, and its questions: heights, climate, streams, trees.
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
+
+use godot::classes::{Image, image};
+use godot::prelude::*;
+use rive_world::climate::{latitude, seasonality};
+use rive_world::grid::{Grid, SIZE};
+use rive_world::pack::{MAPS, Meta, TEMPERATURE, TILE, TILES, Tree, read_trees};
+
+/// What the threads share of a world.
+pub struct Land {
+    pub meta: Meta,
+    pub heights: Grid,
+    /// Temperature, moisture, light and wetness.
+    pub ground: Vec<[u8; 4]>,
+    pub biome: Vec<u8>,
+    pub canopy: Vec<[u8; 4]>,
+    pub first: Vec<u32>,
+    /// The trees by tile; a felled tree has no height.
+    pub trees: RwLock<Vec<Tree>>,
+}
+
+impl Land {
+    fn open(folder: &Path) -> Result<Self, Box<dyn std::error::Error>> {
+        let read = |name: &str| std::fs::read(folder.join(name)).map_err(|e| format!("{name}: {e}"));
+        let meta: Meta = serde_json::from_slice(&read("world.json")?)?;
+        let heights = Grid { n: meta.height_samples, v: bytemuck::pod_collect_to_vec(&read("heights.bin")?) };
+        let (ground, biome, canopy) = (read("ground.bin")?, read("biome.bin")?, read("canopy.bin")?);
+        let cells = MAPS * MAPS;
+        if heights.v.len() != heights.n * heights.n || [ground.len(), canopy.len()] != [4 * cells; 2] || biome.len() != cells {
+            return Err("a map of the world has the wrong size".into());
+        }
+        let (first, trees) = read_trees(&folder.join("trees.bin"))?;
+        Ok(Self {
+            meta,
+            heights,
+            ground: bytemuck::pod_collect_to_vec(&ground),
+            biome,
+            canopy: bytemuck::pod_collect_to_vec(&canopy),
+            first,
+            trees: RwLock::new(trees),
+        })
+    }
+
+    pub fn height(&self, x: f32, z: f32) -> f32 {
+        self.heights.sample_cubic(x, z)
+    }
+
+    pub fn normal(&self, x: f32, z: f32) -> Vector3 {
+        let g = 1.0;
+        let dx = self.height(x + g, z) - self.height(x - g, z);
+        let dz = self.height(x, z + g) - self.height(x, z - g);
+        Vector3::new(-dx, 2.0 * g, -dz).normalized()
+    }
+
+    pub fn cell(x: f32, z: f32) -> usize {
+        let at = |v: f32| (((v / SIZE + 0.5) * MAPS as f32).max(0.0) as usize).min(MAPS - 1);
+        at(z) * MAPS + at(x)
+    }
+
+    /// Range of the trees of a tile.
+    pub fn tile(&self, tile: usize) -> std::ops::Range<usize> {
+        self.first[tile] as usize..self.first[tile + 1] as usize
+    }
+
+    /// Place of a tree of a tile, from the center of the map.
+    pub fn place(tile: usize, t: &Tree) -> (f32, f32) {
+        let at = |k: usize, v: u16| (k as f32 + f32::from(v) / 65536.0) * TILE - SIZE * 0.5;
+        (at(tile % TILES, t.x), at(tile / TILES, t.z))
+    }
+
+    /// Tiles that a disc touches.
+    pub fn tiles_near(x: f32, z: f32, radius: f32) -> impl Iterator<Item = usize> {
+        let at = |v: f32| (((v + SIZE * 0.5) / TILE).floor().max(0.0) as usize).min(TILES - 1);
+        let (i0, i1, j0, j1) = (at(x - radius), at(x + radius), at(z - radius), at(z + radius));
+        (j0..=j1).flat_map(move |j| (i0..=i1).map(move |i| j * TILES + i))
+    }
+}
+
+/// The world, for the scripts.
+#[derive(GodotClass)]
+#[class(init, base = RefCounted)]
+pub struct RiveWorld {
+    land: Option<Arc<Land>>,
+    folder: PathBuf,
+}
+
+impl RiveWorld {
+    pub fn land(&self) -> Option<Arc<Land>> {
+        self.land.clone()
+    }
+}
+
+#[godot_api]
+impl RiveWorld {
+    /// Loads the world of a folder; false, with an error in the console, when it cannot.
+    #[func]
+    fn open(&mut self, folder: GString) -> bool {
+        self.folder = PathBuf::from(folder.to_string());
+        match Land::open(&self.folder) {
+            Ok(land) => {
+                self.land = Some(Arc::new(land));
+                true
+            }
+            Err(e) => {
+                godot_error!("{}: {e}", self.folder.display());
+                false
+            }
+        }
+    }
+
+    #[func]
+    fn seed(&self) -> i64 {
+        self.land.as_ref().map_or(0, |l| i64::from(l.meta.seed))
+    }
+
+    #[func]
+    fn height(&self, x: f32, z: f32) -> f32 {
+        self.land.as_ref().map_or(0.0, |l| l.height(x, z))
+    }
+
+    #[func]
+    fn normal(&self, x: f32, z: f32) -> Vector3 {
+        self.land.as_ref().map_or(Vector3::UP, |l| l.normal(x, z))
+    }
+
+    /// Code of the biome (`rive_world::climate::Biome`).
+    #[func]
+    fn biome(&self, x: f32, z: f32) -> i32 {
+        self.land.as_ref().map_or(0, |l| i32::from(l.biome[Land::cell(x, z)]))
+    }
+
+    /// Mean yearly temperature, moisture index, light under the trees, wetness index.
+    #[func]
+    fn ground(&self, x: f32, z: f32) -> Vector4 {
+        let Some(l) = &self.land else { return Vector4::ZERO };
+        let [t, m, light, w] = l.ground[Land::cell(x, z)].map(|v| f32::from(v) / 255.0);
+        Vector4::new(TEMPERATURE[0] + t * (TEMPERATURE[1] - TEMPERATURE[0]), m, light, w * 20.0)
+    }
+
+    /// Latitude, in degrees, and half the yearly range of temperature.
+    #[func]
+    fn latitude(&self, z: f32) -> Vector2 {
+        let l = latitude(z);
+        Vector2::new(l, seasonality(l))
+    }
+
+    /// The height map, one float per texel.
+    #[func]
+    fn height_image(&self) -> Option<Gd<Image>> {
+        let l = self.land.as_ref()?;
+        let bytes = PackedByteArray::from(bytemuck::cast_slice::<f32, u8>(&l.heights.v));
+        let n = l.heights.n as i32;
+        Image::create_from_data(n, n, false, image::Format::RF, &bytes)
+    }
+
+    /// Temperature, moisture, light and wetness as an RGBA image.
+    #[func]
+    fn ground_image(&self) -> Option<Gd<Image>> {
+        Self::map(&self.land.as_ref()?.ground)
+    }
+
+    /// Height of the canopy (0.25 m), cover, most common species + 1.
+    #[func]
+    fn canopy_image(&self) -> Option<Gd<Image>> {
+        Self::map(&self.land.as_ref()?.canopy)
+    }
+
+    fn map(texels: &[[u8; 4]]) -> Option<Gd<Image>> {
+        let bytes = PackedByteArray::from(bytemuck::cast_slice::<[u8; 4], u8>(texels));
+        Image::create_from_data(MAPS as i32, MAPS as i32, false, image::Format::RGBA8, &bytes)
+    }
+
+    /// Codes of the biomes, one byte per texel.
+    #[func]
+    fn biome_image(&self) -> Option<Gd<Image>> {
+        let bytes = PackedByteArray::from(self.land.as_ref()?.biome.as_slice());
+        Image::create_from_data(MAPS as i32, MAPS as i32, false, image::Format::R8, &bytes)
+    }
+
+    /// The streams, each a line of (x, level, z, width).
+    #[func]
+    fn streams(&self) -> Array<PackedVector4Array> {
+        let lines = self.land.iter().flat_map(|l| &l.meta.streams);
+        lines.map(|s| s.iter().map(|p| Vector4::new(p[0], p[1], p[2], p[3])).collect()).collect()
+    }
+
+    /// Name, height, diameter and wood densities of a species.
+    #[func]
+    fn species(&self, index: i32) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        if let Some(s) = self.land.as_ref().and_then(|l| l.meta.species.get(index as usize)) {
+            out.set("key", s.key.as_str());
+            out.set("name", s.name.as_str());
+            out.set("latin", s.latin.as_str());
+            out.set("height", s.height);
+            out.set("dbh", s.dbh);
+            out.set("green", s.green);
+            out.set("dry", s.dry);
+        }
+        out
+    }
+
+    /// Standing trees within `radius`: (x, z, height, id) each.
+    #[func]
+    fn trees_near(&self, x: f32, z: f32, radius: f32) -> PackedVector4Array {
+        let Some(l) = &self.land else { return PackedVector4Array::new() };
+        let Ok(trees) = l.trees.read() else { return PackedVector4Array::new() };
+        let mut out = PackedVector4Array::new();
+        for tile in Land::tiles_near(x, z, radius) {
+            for k in l.tile(tile).filter(|k| trees[*k].height > 0) {
+                let (a, b) = Land::place(tile, &trees[k]);
+                if (a - x).hypot(b - z) < radius {
+                    // An id fits a float exactly up to 16.7 million trees.
+                    out.push(Vector4::new(a, b, f32::from(trees[k].height) * 0.01, k as f32));
+                }
+            }
+        }
+        out
+    }
+
+    #[func]
+    fn tree_species(&self, id: i64) -> i32 {
+        let trees = self.land.as_ref().and_then(|l| l.trees.read().ok());
+        trees.and_then(|t| t.get(id as usize).map(|t| i32::from(t.species))).unwrap_or(-1)
+    }
+}
+
+impl RiveWorld {
+    /// Fells a tree; returns the tile it stood on.
+    pub fn remove(&self, id: usize) -> Option<usize> {
+        let l = self.land.as_ref()?;
+        let mut trees = l.trees.write().ok()?;
+        trees.get_mut(id)?.height = 0;
+        Some(l.first.partition_point(|f| *f as usize <= id) - 1)
+    }
+}

@@ -1,0 +1,171 @@
+//! The plant models of `flora.json` and `flora.bin` as Godot meshes and materials.
+use std::path::Path;
+
+use godot::classes::mesh::{ArrayCustomFormat, ArrayFormat, ArrayType, PrimitiveType};
+use godot::classes::{ArrayMesh, Image, ImageTexture, Material, Shader, ShaderMaterial, Texture2DArray, image};
+use godot::obj::EngineBitfield;
+use godot::prelude::*;
+use rive_world::flora::{Flora, Level, Part, Span, Texture};
+
+/// What the placement of a model needs, without any engine object.
+#[derive(Debug, Clone)]
+pub struct Shape {
+    pub species: usize,
+    pub height: f32,
+    pub trunk_radius: f32,
+    /// Layer of its impostor, height of its center and radius.
+    pub impostor: Option<[f32; 3]>,
+}
+
+pub struct Models {
+    pub shapes: Vec<Shape>,
+    /// Meshes of each model, from the finest.
+    pub meshes: Vec<Vec<Gd<ArrayMesh>>>,
+    pub impostors: Option<Gd<ShaderMaterial>>,
+    /// Bark and leaf materials, for the parameters that change with time.
+    pub flora: Flora,
+}
+
+struct Loader {
+    bytes: Vec<u8>,
+    flora: Flora,
+    textures: Vec<Option<Gd<ImageTexture>>>,
+    bark: Gd<Shader>,
+    leaf: Gd<Shader>,
+}
+
+type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
+
+impl Loader {
+    fn slice(&self, s: Span) -> &[u8] {
+        &self.bytes[s.at as usize..(s.at + s.bytes) as usize]
+    }
+
+    fn floats<const N: usize>(&self, s: Span) -> Vec<[f32; N]> {
+        self.slice(s)
+            .chunks_exact(4 * N)
+            .map(|c| std::array::from_fn(|k| f32::from_le_bytes([c[4 * k], c[4 * k + 1], c[4 * k + 2], c[4 * k + 3]])))
+            .collect()
+    }
+
+    fn image(&self, t: &Texture) -> Option<Gd<Image>> {
+        let bytes = PackedByteArray::from(self.slice(t.span));
+        Image::create_from_data(t.width as i32, t.height as i32, true, image::Format::DXT5, &bytes)
+    }
+
+    fn texture(&mut self, index: usize) -> Option<Gd<ImageTexture>> {
+        if self.textures[index].is_none() {
+            let image = self.image(&self.flora.textures[index])?;
+            self.textures[index] = ImageTexture::create_from_image(&image);
+        }
+        self.textures[index].clone()
+    }
+
+    fn material(&mut self, part: &Part) -> Gd<ShaderMaterial> {
+        let mut m = ShaderMaterial::new_gd();
+        m.set_shader(if part.leaf { &self.leaf } else { &self.bark });
+        let [r, g, b, _] = part.base_color;
+        m.set_shader_parameter("base_color", &Vector3::new(r, g, b).to_variant());
+        m.set_shader_parameter("base_roughness", &part.roughness.to_variant());
+        m.set_shader_parameter("cutoff", &part.cutoff.unwrap_or(0.0).to_variant());
+        for (name, index) in [("albedo_map", part.albedo), ("normal_map", part.normal)] {
+            if let Some(texture) = index.and_then(|k| self.texture(k)) {
+                m.set_shader_parameter(name, &texture.to_variant());
+            }
+        }
+        m.set_shader_parameter("has_normal", &part.normal.is_some().to_variant());
+        m
+    }
+
+    fn surface(&self, part: &Part) -> VarArray {
+        let vec3 = |s: Span| -> PackedVector3Array {
+            self.floats::<3>(s).into_iter().map(|[x, y, z]| Vector3::new(x, y, z)).collect()
+        };
+        let uvs: PackedVector2Array = self.floats::<2>(part.uvs).into_iter().map(|[u, v]| Vector2::new(u, v)).collect();
+        let unit = |v: u8| f32::from(v) / 255.0;
+        let colors: PackedColorArray = self
+            .slice(part.colors)
+            .chunks_exact(4)
+            .map(|c| Color::from_rgba(unit(c[0]), unit(c[1]), unit(c[2]), unit(c[3])))
+            .collect();
+        let index = |c: &[u8]| i32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+        // Godot's front faces are clockwise, Arbrume's counter-clockwise.
+        let indices: PackedInt32Array =
+            self.slice(part.indices).chunks_exact(12).flat_map(|t| [index(&t[0..4]), index(&t[8..12]), index(&t[4..8])]).collect();
+        let mut arrays = VarArray::new();
+        arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+        let mut put = |kind: ArrayType, value: Variant| arrays.set(kind.ord() as usize, &value);
+        put(ArrayType::VERTEX, vec3(part.positions).to_variant());
+        put(ArrayType::NORMAL, vec3(part.normals).to_variant());
+        if !uvs.is_empty() {
+            put(ArrayType::TEX_UV, uvs.to_variant());
+        }
+        put(ArrayType::COLOR, colors.to_variant());
+        put(ArrayType::CUSTOM0, PackedByteArray::from(self.slice(part.wind)).to_variant());
+        put(ArrayType::INDEX, indices.to_variant());
+        arrays
+    }
+
+    fn mesh(&mut self, level: &Level) -> Gd<ArrayMesh> {
+        let mut mesh = ArrayMesh::new_gd();
+        let custom = (ArrayCustomFormat::RGBA8_UNORM.ord() as u64) << ArrayFormat::CUSTOM0_SHIFT.ord();
+        for part in &level.parts {
+            let arrays = self.surface(part);
+            mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &arrays)
+                .flags(ArrayFormat::from_ord(custom))
+                .done();
+            let material = self.material(part);
+            let last = mesh.get_surface_count() - 1;
+            mesh.surface_set_material(last, &material.upcast::<Material>());
+        }
+        mesh
+    }
+
+    /// Every impostor atlas of a size in one array, in the order of the models.
+    fn impostors(&self) -> Fallible<Option<Gd<ShaderMaterial>>> {
+        let layers: Vec<_> = self.flora.models.iter().filter_map(|m| m.levels.last()?.impostor.as_ref()).collect();
+        let Some(first) = layers.first() else { return Ok(None) };
+        let mut material = ShaderMaterial::new_gd();
+        material.set_shader(&load::<Shader>("res://shaders/impostor.gdshader"));
+        material.set_shader_parameter("frames", &(first.frames as f32).to_variant());
+        for (name, normal) in [("albedo_atlas", false), ("normal_atlas", true)] {
+            let index = |i: &rive_world::flora::Impostor| if normal { i.normal } else { i.albedo };
+            let images: Array<Gd<Image>> =
+                layers.iter().filter_map(|i| self.image(&self.flora.textures[index(i)])).collect();
+            let mut array = Texture2DArray::new_gd();
+            let error = array.create_from_images(&images);
+            if error != godot::global::Error::OK {
+                return Err(format!("impostor atlases: {error:?}").into());
+            }
+            material.set_shader_parameter(name, &array.to_variant());
+        }
+        Ok(Some(material))
+    }
+}
+
+impl Models {
+    pub fn open(folder: &Path) -> Fallible<Self> {
+        let flora: Flora = serde_json::from_slice(&std::fs::read(folder.join("flora.json"))?)?;
+        let bytes = std::fs::read(folder.join("flora.bin"))?;
+        let mut loader = Loader {
+            textures: vec![None; flora.textures.len()],
+            bark: load::<Shader>("res://shaders/bark.gdshader"),
+            leaf: load::<Shader>("res://shaders/leaf.gdshader"),
+            bytes,
+            flora: flora.clone(),
+        };
+        let impostors = loader.impostors()?;
+        let mut layer = -1.0;
+        let mut shapes = Vec::new();
+        let mut meshes = Vec::new();
+        for m in &flora.models {
+            let impostor = m.levels.last().and_then(|l| l.impostor.as_ref()).map(|i| {
+                layer += 1.0;
+                [layer, i.center[1], i.radius]
+            });
+            shapes.push(Shape { species: m.species, height: m.height, trunk_radius: m.trunk_radius, impostor });
+            meshes.push(m.levels.iter().filter(|l| l.impostor.is_none()).map(|l| loader.mesh(l)).collect());
+        }
+        Ok(Self { shapes, meshes, impostors, flora })
+    }
+}

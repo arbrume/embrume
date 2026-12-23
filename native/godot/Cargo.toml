@@ -1,5 +1,6 @@
 [package]
 name = "rive-godot"
+description = "Godot extension of Rivebrume: world loading, streaming, ocean, clouds and weather"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,6 +9,8 @@ license.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-godot = { version = "0.5.6", features = ["api-4-6", "experimental-threads"] }
+godot = { version = "0.5.6", features = ["experimental-threads"] }
 rive-world = { path = "../world" }
 rayon = "1.10"
+bytemuck = "1.25"
+serde_json = "1"

@@ -1,0 +1,231 @@
+//! The files of a world, as the game reads them (`docs/data.md`).
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use arbrume_ecosystem::TreeInfo;
+use bytemuck::{Pod, Zeroable};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::climate::{Biome, Climate, humidity, latitude, seasonality};
+use crate::forest::{Forests, moisture};
+use crate::grid::{Grid, SIZE, hash, to_world};
+use crate::species::PLANTS;
+use crate::water::Water;
+
+/// Side of a tile of trees, in meters.
+pub const TILE: f32 = 256.0;
+/// Tiles per side of the map.
+pub const TILES: usize = 64;
+/// Samples per side of the maps other than the heights.
+pub const MAPS: usize = 2048;
+/// Range of the temperatures stored in one byte, in degrees Celsius.
+pub const TEMPERATURE: [f32; 2] = [-15.0, 30.0];
+
+/// One tree of `trees.bin`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Pod, Zeroable)]
+#[repr(C)]
+pub struct Tree {
+    /// Place in its tile, in 1/65536 of its side.
+    pub x: u16,
+    pub z: u16,
+    /// Height, in centimeters.
+    pub height: u16,
+    pub species: u8,
+    pub seed: u8,
+}
+
+/// `world.json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Meta {
+    pub seed: u32,
+    pub size: f32,
+    pub height_samples: usize,
+    pub map_samples: usize,
+    pub trees: usize,
+    pub species: Vec<SpeciesMeta>,
+    /// Polylines of `[x, level, z, width]`.
+    pub streams: Vec<Vec<[f32; 4]>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpeciesMeta {
+    pub key: String,
+    pub name: String,
+    pub latin: String,
+    pub height: f32,
+    pub dbh: f32,
+    pub green: f32,
+    pub dry: f32,
+}
+
+/// The trees sorted by tile: the index of the first tree of each tile, then the trees.
+pub fn tiled(trees: &[TreeInfo]) -> (Vec<u32>, Vec<Tree>) {
+    let mut keyed: Vec<(u32, Tree)> = trees
+        .par_iter()
+        .map(|t| {
+            let (x, z) = (t.x as f32 / TILE, t.y as f32 / TILE);
+            let (i, j) = ((x as usize).min(TILES - 1), (z as usize).min(TILES - 1));
+            let part = |v: f32, k: usize| ((v - k as f32) * 65536.0).clamp(0.0, 65535.0) as u16;
+            let tree = Tree {
+                x: part(x, i),
+                z: part(z, j),
+                height: (t.h * 100.0).min(65535.0) as u16,
+                species: t.s as u8,
+                seed: hash(t.cx, t.cy, 77) as u8,
+            };
+            ((j * TILES + i) as u32, tree)
+        })
+        .collect();
+    keyed.par_sort_unstable_by_key(|(tile, t)| (*tile, u16::MAX - t.height, t.x, t.z));
+    let mut first = vec![0_u32; TILES * TILES + 1];
+    keyed.iter().for_each(|(tile, _)| first[*tile as usize + 1] += 1);
+    for k in 0..TILES * TILES {
+        first[k + 1] += first[k];
+    }
+    (first, keyed.into_iter().map(|(_, t)| t).collect())
+}
+
+/// Height of the canopy in units of 0.25 m, its cover, and its most common species, 8 m
+/// cells: what the far forests are drawn from.
+fn canopy(trees: &[TreeInfo]) -> Vec<[u8; 4]> {
+    let cell = SIZE / MAPS as f32;
+    let mut cover = vec![0.0_f32; MAPS * MAPS];
+    let mut top = vec![0.0_f32; MAPS * MAPS];
+    let mut most = vec![(0.0_f32, 0_u8); MAPS * MAPS];
+    for t in trees {
+        let (i, j) = ((t.x as f32 / cell) as usize, (t.y as f32 / cell) as usize);
+        let k = j.min(MAPS - 1) * MAPS + i.min(MAPS - 1);
+        let radius = PLANTS[t.s].crown * t.h as f32;
+        let area = std::f32::consts::PI * radius * radius / (cell * cell);
+        cover[k] += area;
+        top[k] = top[k].max(t.h as f32);
+        if area > most[k].0 {
+            most[k] = (area, t.s as u8 + 1);
+        }
+    }
+    let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
+    (0..MAPS * MAPS)
+        .map(|k| [byte(top[k] * 4.0), byte(255.0 * (1.0 - (-1.3 * cover[k]).exp())), most[k].1, 0])
+        .collect()
+}
+
+/// Biome of a place.
+pub fn biome_at(climate: &Climate, x: f32, z: f32, y: f32, wetness: f32) -> Biome {
+    if y <= 0.0 {
+        return Biome::Sea;
+    }
+    let t = climate.temperature_at(z, y);
+    let zonal = Biome::of_climate(t, t + seasonality(latitude(z)), climate.rain.sample(x, z));
+    match zonal {
+        Biome::Snow | Biome::Tundra => zonal,
+        _ if y < 2.2 => Biome::Beach,
+        _ if wetness > 11.5 => Biome::Wetland,
+        _ => zonal,
+    }
+}
+
+/// The parts of a world, ready to be written.
+pub struct World<'a> {
+    pub seed: u32,
+    pub heights: &'a Grid,
+    pub climate: &'a Climate,
+    pub water: &'a Water,
+    pub forests: &'a Forests,
+}
+
+impl World<'_> {
+    /// Temperature, moisture, light under the trees and wetness, one byte each.
+    fn ground(&self) -> (Vec<[u8; 4]>, Vec<u8>) {
+        let cell = SIZE / MAPS as f32;
+        (0..MAPS * MAPS)
+            .into_par_iter()
+            .map(|k| {
+                let (x, z) = (to_world(k % MAPS, cell), to_world(k / MAPS, cell));
+                let y = self.heights.sample(x, z);
+                let t = self.climate.temperature_at(z, y);
+                let rain = self.climate.rain.sample(x, z);
+                let wetness = self.water.wetness.sample(x, z);
+                let unit = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                debug_assert!(humidity(t, rain) >= 0.0);
+                let ground = [
+                    unit((t - TEMPERATURE[0]) / (TEMPERATURE[1] - TEMPERATURE[0])),
+                    unit(moisture(t, rain, wetness)),
+                    unit(self.forests.light[k]),
+                    unit(wetness / 20.0),
+                ];
+                (ground, biome_at(self.climate, x, z, y, wetness) as u8)
+            })
+            .unzip()
+    }
+
+    /// Writes the world into the folder `out`.
+    pub fn write(&self, out: &Path) -> io::Result<()> {
+        fs::create_dir_all(out)?;
+        let (ground, biome) = self.ground();
+        let (first, trees) = tiled(&self.forests.trees);
+        fs::write(out.join("heights.bin"), bytemuck::cast_slice(&self.heights.v))?;
+        fs::write(out.join("ground.bin"), bytemuck::cast_slice(&ground))?;
+        fs::write(out.join("biome.bin"), &biome)?;
+        fs::write(out.join("canopy.bin"), bytemuck::cast_slice(&canopy(&self.forests.trees)))?;
+        let mut bytes = bytemuck::cast_slice::<u32, u8>(&first).to_vec();
+        bytes.extend_from_slice(bytemuck::cast_slice(&trees));
+        fs::write(out.join("trees.bin"), bytes)?;
+        let meta = Meta {
+            seed: self.seed,
+            size: SIZE,
+            height_samples: self.heights.n,
+            map_samples: MAPS,
+            trees: trees.len(),
+            species: PLANTS.iter().map(SpeciesMeta::from).collect(),
+            streams: self.water.streams.iter().map(|s| s.points.clone()).collect(),
+        };
+        // Written last: a folder with a `world.json` is complete.
+        fs::write(out.join("world.json"), serde_json::to_vec(&meta)?)
+    }
+}
+
+impl From<&crate::species::Plant> for SpeciesMeta {
+    fn from(p: &crate::species::Plant) -> Self {
+        Self {
+            key: p.key.to_owned(),
+            name: p.name.to_owned(),
+            latin: p.latin.to_owned(),
+            height: p.height,
+            dbh: p.dbh,
+            green: p.green,
+            dry: p.dry,
+        }
+    }
+}
+
+/// Reads `trees.bin`: the first tree of each tile, then the trees.
+pub fn read_trees(path: &Path) -> io::Result<(Vec<u32>, Vec<Tree>)> {
+    let bytes = fs::read(path)?;
+    let head = 4 * (TILES * TILES + 1);
+    let bad = || io::Error::new(io::ErrorKind::InvalidData, format!("{}: not a tree file", path.display()));
+    if bytes.len() < head || (bytes.len() - head) % size_of::<Tree>() != 0 {
+        return Err(bad());
+    }
+    let first: Vec<u32> = bytemuck::pod_collect_to_vec(&bytes[..head]);
+    let trees: Vec<Tree> = bytemuck::pod_collect_to_vec(&bytes[head..]);
+    if first.last().copied() != Some(trees.len() as u32) || first.windows(2).any(|w| w[0] > w[1]) {
+        return Err(bad());
+    }
+    Ok((first, trees))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trees_are_filed_by_tile() {
+        let at = |x: f64, y: f64, h: f64| TreeInfo { s: 3, h, cx: x as i32 / 2, cy: y as i32 / 2, x, y, c: 1.0, age: 9.0, dbh: 0.1 };
+        let (first, trees) = tiled(&[at(300.0, 10.0, 5.0), at(128.0, 64.0, 7.5), at(301.0, 12.0, 9.0)]);
+        assert_eq!(&first[..3], &[0, 1, 3]);
+        assert_eq!((trees[0].x, trees[0].z, trees[0].height), (32768, 16384, 750));
+        assert_eq!(trees[1].height, 900);
+    }
+}

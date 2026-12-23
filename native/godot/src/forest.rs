@@ -1,0 +1,277 @@
+//! Draws the trees: meshes of falling detail near the camera, impostors in tiles beyond.
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::Arc;
+
+use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::{MultiMesh, MultiMeshInstance3D, QuadMesh};
+use godot::prelude::*;
+use rive_world::grid::SIZE;
+use rive_world::pack::{TILE, TILES};
+
+use crate::models::Models;
+use crate::placing::{FLOATS, Placer, View};
+use crate::world::RiveWorld;
+
+/// Farthest tile of impostors, in meters.
+const FAR: f32 = 3200.0;
+/// Up to this distance every tree of a tile is drawn; beyond, the tallest first.
+const FULL: f32 = 700.0;
+/// Tiles asked at once from the worker.
+const BATCH: usize = 6;
+
+enum Ask {
+    Near(View),
+    Tile(usize),
+}
+
+enum Answer {
+    Near(Vec<Vec<f32>>),
+    Tile(usize, Vec<f32>),
+}
+
+struct Tile {
+    node: Gd<MultiMeshInstance3D>,
+    count: i32,
+}
+
+#[derive(GodotClass)]
+#[class(init, base = Node3D)]
+pub struct RiveForest {
+    base: Base<Node3D>,
+    world: Option<Gd<RiveWorld>>,
+    models: Option<Models>,
+    placer: Option<Arc<Placer>>,
+    ask: Option<Sender<Ask>>,
+    answers: Option<Receiver<Answer>>,
+    /// One node per mesh of the models, in the order of [`Placer::slot`].
+    near: Vec<Gd<MultiMeshInstance3D>>,
+    waiting: bool,
+    last: Option<View>,
+    tiles: HashMap<usize, Tile>,
+    asked: HashSet<usize>,
+    #[var]
+    quality: f32,
+}
+
+fn multimesh(mesh: &Gd<godot::classes::Mesh>) -> Gd<MultiMesh> {
+    let mut m = MultiMesh::new_gd();
+    m.set_transform_format(TransformFormat::TRANSFORM_3D);
+    m.set_use_custom_data(true);
+    m.set_mesh(mesh);
+    m
+}
+
+fn fill(m: &mut Gd<MultiMesh>, data: &[f32]) {
+    let count = (data.len() / FLOATS) as i32;
+    // Growing by powers of two spares most reallocations.
+    if m.get_instance_count() < count {
+        m.set_instance_count((count as u32).next_power_of_two() as i32);
+    }
+    let room = m.get_instance_count() as usize * FLOATS;
+    let mut buffer = data.to_vec();
+    buffer.resize(room, 0.0);
+    if room > 0 {
+        m.set_buffer(&PackedFloat32Array::from(buffer));
+    }
+    m.set_visible_instance_count(count);
+}
+
+#[godot_api]
+impl RiveForest {
+    /// Loads the plants of `folder` and starts drawing the forests of `world`.
+    #[func]
+    fn open(&mut self, world: Gd<RiveWorld>, folder: GString) -> bool {
+        let Some(land) = world.bind().land() else { return false };
+        let models = match Models::open(&PathBuf::from(folder.to_string())) {
+            Ok(m) => m,
+            Err(e) => {
+                godot_error!("{folder}: {e}");
+                return false;
+            }
+        };
+        let meshes: Vec<usize> = models.meshes.iter().map(Vec::len).collect();
+        let placer = Arc::new(Placer::new(land, models.shapes.clone(), &meshes));
+        for mesh in models.meshes.iter().flatten() {
+            let mut node = MultiMeshInstance3D::new_alloc();
+            node.set_multimesh(&multimesh(&mesh.clone().upcast()));
+            node.set_visible(false);
+            let half = SIZE;
+            node.set_custom_aabb(Aabb::new(Vector3::new(-half, -400.0, -half), Vector3::new(2.0 * half, 2000.0, 2.0 * half)));
+            self.base_mut().add_child(&node);
+            self.near.push(node);
+        }
+        let (ask, asks) = channel::<Ask>();
+        let (reply, answers) = channel::<Answer>();
+        let worker = placer.clone();
+        std::thread::spawn(move || {
+            for a in asks {
+                let answer = match a {
+                    Ask::Near(view) => Answer::Near(worker.near(&view)),
+                    Ask::Tile(tile) => Answer::Tile(tile, worker.tile(tile)),
+                };
+                if reply.send(answer).is_err() {
+                    break;
+                }
+            }
+        });
+        (self.ask, self.answers) = (Some(ask), Some(answers));
+        (self.world, self.models, self.placer) = (Some(world), Some(models), Some(placer));
+        if self.quality <= 0.0 {
+            self.quality = 1.0;
+        }
+        true
+    }
+
+    /// Streams the plants around a camera; to be called every frame.
+    #[func]
+    fn follow(&mut self, eye: Vector3, forward: Vector3) {
+        self.receive();
+        let view = View { eye, forward, quality: self.quality };
+        let moved = self.last.is_none_or(|l| l.eye.distance_to(eye) > 0.7 || l.forward.dot(forward) < 0.997);
+        if moved && !self.waiting && self.send(Ask::Near(view)) {
+            self.waiting = true;
+            self.last = Some(view);
+        }
+        self.stream(eye);
+    }
+
+    /// True once every tile in sight is drawn.
+    #[func]
+    fn settled(&self) -> bool {
+        self.asked.is_empty() && !self.waiting && !self.tiles.is_empty()
+    }
+
+    /// Fells a tree: it is no longer drawn.
+    #[func]
+    fn fell(&mut self, id: i64) {
+        let tile = self.world.as_ref().and_then(|w| w.bind().remove(id as usize));
+        self.last = None;
+        if let Some(t) = tile.filter(|t| self.tiles.contains_key(t)) {
+            self.send(Ask::Tile(t));
+        }
+    }
+
+    /// Mesh, scale and turn a standing tree is drawn with, for its fall.
+    #[func]
+    fn look(&self, id: i64) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let (Some(p), Some(m)) = (&self.placer, &self.models) else { return out };
+        if let Some((model, scale, yaw)) = p.look(id as usize)
+            && let Some(mesh) = m.meshes[model].first()
+        {
+            out.set("mesh", mesh);
+            out.set("scale", scale);
+            out.set("yaw", yaw);
+            out.set("trunk", m.shapes[model].trunk_radius * scale);
+        }
+        out
+    }
+
+    /// Mean linear colour of the foliage by species, for the forests seen from afar.
+    #[func]
+    fn colors(&self) -> PackedVector3Array {
+        let Some(m) = &self.models else { return PackedVector3Array::new() };
+        let count = m.shapes.iter().map(|s| s.species + 1).max().unwrap_or(0);
+        let mut sum = vec![(Vector3::ZERO, 0.0_f32); count];
+        for model in &m.flora.models {
+            let [r, g, b] = model.color;
+            let e = &mut sum[model.species];
+            *e = (e.0 + Vector3::new(r, g, b), e.1 + 1.0);
+        }
+        sum.into_iter().map(|(c, n)| c / n.max(1.0)).collect()
+    }
+
+    #[func]
+    fn statistics(&self) -> GString {
+        let near: i32 = self.near.iter().filter_map(|n| n.get_multimesh()).map(|m| m.get_visible_instance_count().max(0)).sum();
+        let far: i32 = self.tiles.values().filter_map(|t| t.node.get_multimesh()).map(|m| m.get_visible_instance_count()).sum();
+        GString::from(&format!("{near} plants as meshes, {far} impostors in {} tiles", self.tiles.len()))
+    }
+}
+
+impl RiveForest {
+    fn send(&self, ask: Ask) -> bool {
+        self.ask.as_ref().is_some_and(|s| s.send(ask).is_ok())
+    }
+
+    fn receive(&mut self) {
+        let answers: Vec<Answer> = self.answers.iter().flat_map(Receiver::try_iter).collect();
+        for a in answers {
+            match a {
+                Answer::Near(slots) => {
+                    self.waiting = false;
+                    for (node, data) in self.near.iter_mut().zip(&slots) {
+                        node.set_visible(!data.is_empty());
+                        if let Some(mut m) = node.get_multimesh().filter(|_| !data.is_empty()) {
+                            fill(&mut m, data);
+                        }
+                    }
+                }
+                Answer::Tile(tile, data) => self.show(tile, &data),
+            }
+        }
+    }
+
+    fn show(&mut self, tile: usize, data: &[f32]) {
+        self.asked.remove(&tile);
+        let Some(material) = self.models.as_ref().and_then(|m| m.impostors.clone()) else { return };
+        let count = (data.len() / FLOATS) as i32;
+        if !self.tiles.contains_key(&tile) {
+            let mut quad = QuadMesh::new_gd();
+            quad.set_size(Vector2::new(2.0, 2.0));
+            let mut node = MultiMeshInstance3D::new_alloc();
+            node.set_multimesh(&multimesh(&quad.upcast()));
+            node.set_material_override(&material);
+            node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            let corner = |k: usize| k as f32 * TILE - SIZE * 0.5;
+            let at = Vector3::new(corner(tile % TILES) - 20.0, -10.0, corner(tile / TILES) - 20.0);
+            node.set_custom_aabb(Aabb::new(at, Vector3::new(TILE + 40.0, 1100.0, TILE + 40.0)));
+            self.base_mut().add_child(&node);
+            self.tiles.insert(tile, Tile { node, count });
+        }
+        if let Some(t) = self.tiles.get_mut(&tile) {
+            t.count = count;
+            if let Some(mut m) = t.node.get_multimesh().filter(|_| count > 0) {
+                m.set_instance_count(count);
+                m.set_buffer(&PackedFloat32Array::from(data));
+            }
+        }
+    }
+
+    /// Asks for the tiles that came into range, drops those that left it, and thins the
+    /// far ones.
+    fn stream(&mut self, eye: Vector3) {
+        let Some(land) = self.world.as_ref().and_then(|w| w.bind().land()) else { return };
+        let center = |k: usize| (k as f32 + 0.5) * TILE - SIZE * 0.5;
+        let away = |t: usize| (center(t % TILES) - eye.x).hypot(center(t / TILES) - eye.z);
+        let far = FAR * self.quality.max(0.3);
+        let mut wanted: Vec<(f32, usize)> = Land::tiles_near(eye.x, eye.z, far)
+            .filter(|t| !self.tiles.contains_key(t) && !self.asked.contains(t) && !land.tile(*t).is_empty())
+            .map(|t| (away(t), t))
+            .filter(|(d, _)| *d < far)
+            .collect();
+        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, t) in wanted.into_iter().take(BATCH.saturating_sub(self.asked.len())) {
+            if self.send(Ask::Tile(t)) {
+                self.asked.insert(t);
+            }
+        }
+        self.tiles.retain(|t, tile| {
+            let d = away(*t);
+            if d > far + TILE {
+                tile.node.queue_free();
+                return false;
+            }
+            let share = (FULL / (d - TILE).max(1.0)).clamp(0.0, 1.0).powf(1.3);
+            if let Some(mut m) = tile.node.get_multimesh().filter(|m| m.get_instance_count() > 0) {
+                m.set_visible_instance_count((tile.count as f32 * share).ceil() as i32);
+            }
+            true
+        });
+    }
+}
+
+use crate::world::Land;

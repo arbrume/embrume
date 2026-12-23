@@ -35,6 +35,12 @@ pub struct TerrainOptions {
     pub samples: usize,
 }
 
+impl Default for TerrainOptions {
+    fn default() -> Self {
+        Self { seed: 7, summit: 960.0, land: 0.21, samples: 4096 }
+    }
+}
+
 /// One raised block of crust.
 struct Massif {
     at: [f32; 2],
@@ -284,6 +290,25 @@ pub fn terrain(options: &TerrainOptions) -> Grid {
     drown(&h, options)
 }
 
+/// Brings every slope under what its rock holds: most hillsides stand at the angle of
+/// repose of their debris, and hard rock keeps cliffs.
+fn settle(h: &mut Grid, seed: u32) {
+    let (n, cell) = (h.n, h.cell());
+    let limit = Grid::from_fn(n, |x, z| {
+        let hard = fbm(x / 700.0, z / 700.0, 3, seed ^ 51) + 0.6 * fbm(x / 150.0, z / 150.0, 3, seed ^ 52);
+        0.64 + 0.9 * smoothstep(0.05, 0.75, hard) + 0.25 * hard.min(0.0)
+    });
+    let mut lower = |k: usize| {
+        for (q, d) in neighbours(n, k) {
+            h.v[k] = h.v[k].min(h.v[q] + limit.v[k] * d * cell);
+        }
+    };
+    for _ in 0..3 {
+        (0..n * n).for_each(&mut lower);
+        (0..n * n).rev().for_each(&mut lower);
+    }
+}
+
 /// Floods the eroded land to the wanted share of land, scales the summit, and shapes the
 /// sea floor and the detail finer than the erosion grid.
 fn drown(h: &Grid, options: &TerrainOptions) -> Grid {
@@ -292,8 +317,11 @@ fn drown(h: &Grid, options: &TerrainOptions) -> Grid {
     let sea = sorted[((1.0 - options.land) * (sorted.len() - 1) as f32) as usize];
     let top = sorted[sorted.len() - 1];
     let scale = options.summit / (top - sea);
+    // `settle` lowers the summits: the high ground starts higher to keep their height.
+    let lift = |v: f32| v * (1.0 + smoothstep(30.0, 400.0, v));
     let seed = options.seed;
-    let coarse = Grid { n: h.n, v: h.v.par_iter().map(|v| (v - sea) * scale).collect() };
+    let mut coarse = Grid { n: h.n, v: h.v.par_iter().map(|v| lift((v - sea) * scale)).collect() };
+    settle(&mut coarse, seed);
     let sea_depth = sea * scale;
     // How far from land the floor lies, as a blurred land mask.
     let near = coarse.reduced(8).map(|v| f32::from(v > -0.6 * sea_depth)).blurred(60);

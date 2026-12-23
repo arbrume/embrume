@@ -8,7 +8,7 @@ use crate::grid::{Grid, SIZE, fbm, smoothstep, to_world};
 use crate::terrain::{accumulate, drainage};
 
 /// Mean flow from which a stream is drawn, in cubic meters per second.
-const STREAM: f32 = 0.008;
+const STREAM: f32 = 0.0035;
 const SECONDS_PER_YEAR: f32 = 3.156e7;
 
 /// One reach of a stream, from its source or a confluence to the sea or the next one.

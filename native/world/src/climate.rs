@@ -108,7 +108,8 @@ impl Climate {
             .enumerate()
             .flat_map_iter(|(j, row)| orographic(row, cell, westerly(latitude((j as f32 + 0.5) * cell - SIZE * 0.5))))
             .collect();
-        let factor = Grid { n, v: factor }.blurred(8);
+        // Real gauges a few kilometers apart differ by less than the bare model.
+        let factor = Grid { n, v: factor }.blurred(8).map(|f| f.max(0.0).powf(0.62));
         let rain = Grid::from_fn(n, |x, z| {
             let drift = 2.5 * fbm(x / 5000.0, z / 5000.0, 2, seed ^ 41);
             base_rain(latitude(z) + drift) * factor.sample(x, z)

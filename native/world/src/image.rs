@@ -42,3 +42,9 @@ pub fn shaded(h: &Grid, ground: impl Fn(usize) -> [f32; 3] + Sync) -> Vec<[u8; 3
         })
         .collect()
 }
+
+/// A saturated colour for each `t` in `[0, 1)`.
+pub fn hue(t: f32) -> [f32; 3] {
+    let k = |o: f32| ((t * 6.0 + o).rem_euclid(6.0) - 3.0).abs() - 1.0;
+    [k(0.0), k(4.0), k(2.0)].map(|v| 0.15 + 0.8 * v.clamp(0.0, 1.0))
+}
