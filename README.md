@@ -24,7 +24,7 @@ You need Rust, Godot 4.7, and Python with NumPy and Pillow. From the root:
 cargo build --release --manifest-path native/Cargo.toml
 cp native/target/release/rive_godot.dll game/bin/
 
-native/target/release/worldgen 7 WORLD            # 3 minutes
+native/target/release/worldgen 21 WORLD            # 3 minutes
 native/target/release/flora WORLD DATA/flora      # 5 minutes
 python tools/ground.py TEXTURES DATA/ground       # Poly Haven textures, see the script
 

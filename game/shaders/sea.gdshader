@@ -94,7 +94,7 @@ void fragment() {
 	vec2 r3 = texture(ripples, rest / 23.0 - wind.xy * clock * 0.05).xy * 2.0 - 1.0;
 	float near = exp(-away / 160.0);
 	vec2 r4 = texture(ripples, rest.yx / 71.0 - wind.yx * clock * 0.03 + 0.61).xy * 2.0 - 1.0;
-	slope += ((r1 + r2) * 0.24 * near + r3 * 0.20 * exp(-away / 900.0) + r4 * 0.12 * exp(-away / 3000.0)) * breeze;
+	slope += ((r1 + r2) * 0.24 * near + r3 * 0.20 * exp(-away / 420.0) + r4 * 0.12 * exp(-away / 1100.0)) * breeze;
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	bool below = !FRONT_FACING;

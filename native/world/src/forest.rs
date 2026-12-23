@@ -9,7 +9,7 @@ use arbrume_ecosystem::{
 use arbrume_forest::Terrain;
 use rayon::prelude::*;
 
-use crate::climate::{Climate, humidity, latitude, sea_temperature};
+use crate::climate::{Climate, humidity, latitude, sea_temperature, seasonality};
 use crate::grid::{Grid, SIZE, draw, fbm, smoothstep, to_world};
 use crate::species::{PLANTS, Plant, ecosystem};
 use crate::water::Water;
@@ -165,11 +165,12 @@ fn season(mean: f32) -> f32 {
 }
 
 /// Whether a plant is drawn: the open woods of dry land are sparser than the simulation
-/// leaves them, and the understorey counts more plants than a view can show.
-fn kept(t: &TreeInfo, moisture: f32) -> bool {
+/// leaves them, the understorey counts more plants than a view can show, and trees give way
+/// to the tundra where the `warmest` month falls under 10 degrees (Köppen).
+fn kept(t: &TreeInfo, moisture: f32, warmest: f32) -> bool {
     let dry = 0.12 + 0.88 * smoothstep(0.10, 0.34, moisture);
     let tall = 0.35 + 0.65 * smoothstep(5.0, 11.0, t.h as f32);
-    draw(t.cx, t.cy, 0x7ee5) < dry * tall
+    draw(t.cx, t.cy, 0x7ee5) < dry * tall * smoothstep(8.2, 11.0, warmest)
 }
 
 /// Monthly temperatures of a mean and a half range.
@@ -208,6 +209,7 @@ pub fn grow(
 ) -> Result<Forests, EcosystemError> {
     let channel = channels(water);
     let side = (SIZE / WINDOW) as usize;
+    let warmest = |x: f32, z: f32| climate.temperature_at(z, heights.sample(x, z)) + seasonality(latitude(z));
     let mut out = Forests { light: vec![1.0; LIGHT_SAMPLES * LIGHT_SAMPLES], ..Forests::default() };
     for w in 0..side * side {
         let cell = [(w % side) as f32, (w / side) as f32];
@@ -228,7 +230,7 @@ pub fn grow(
         window.favour(&mut buffers, &which)?;
         let state = run(buffers, years)?;
         let shift = cell.map(|c| (c * WINDOW / CELL) as i32);
-        collect(&mut out, &state, (&data, &which), shift, &maps.moist_map);
+        collect(&mut out, &state, (&data, &which), shift, &maps.moist_map, &warmest);
     }
     out.trees.extend(strand(heights, climate));
     out.trees.extend(banks(heights, climate, water));
@@ -302,10 +304,14 @@ fn banks(heights: &Grid, climate: &Climate, water: &Water) -> Vec<TreeInfo> {
 }
 
 /// Adds the plants of a window to those of the world.
-fn collect(out: &mut Forests, state: &Buffers, (data, which): (&EcosystemData, &[usize]), shift: [i32; 2], moisture: &ScalarField2) {
+fn collect(out: &mut Forests, state: &Buffers, (data, which): (&EcosystemData, &[usize]), shift: [i32; 2], moisture: &ScalarField2, warmest: &dyn Fn(f32, f32) -> f32) {
     let trees = arbrume_ecosystem::ecosystem_simulation::compute_tree_instances(state, data);
     let wet = |t: &TreeInfo| moisture.field[t.cy as usize * moisture.nx + t.cx as usize];
-    out.trees.extend(trees.into_iter().filter(|t| kept(t, wet(t))).map(|mut t| {
+    let warmth = |t: &TreeInfo| {
+        let at = |v: f64, k: usize| v as f32 + shift[k] as f32 * CELL - SIZE * 0.5;
+        warmest(at(t.x, 0), at(t.y, 1))
+    };
+    out.trees.extend(trees.into_iter().filter(|t| kept(t, wet(t), warmth(t))).map(|mut t| {
         t.s = which[t.s];
         t.x += f64::from(shift[0]) * f64::from(CELL);
         t.y += f64::from(shift[1]) * f64::from(CELL);

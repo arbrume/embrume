@@ -2,37 +2,42 @@
 ## with `--views=NAME,NAME` for some of [constant VIEWS] only.
 extends Node
 
-## Place (x, z), height of the eye, yaw (0 north, 90 east), pitch, hour of the day, and the
-## weather to wait for.
+## Kind of place, height of the eye, pitch, hour of the day, and the weather to wait for.
+## `clearing` and `woods` take the code of a biome (`Biome` in `climate.rs`).
 const VIEWS := {
-	"temperate_forest": [-672, -2912, 1.7, 30, 4, 10.5, "fair"],
-	"tropical_forest": [1408, 5408, 1.7, 120, 6, 10.0, "fair"],
-	"mediterranean": [-512, 3008, 1.7, 40, 2, 16.5, "fair"],
-	"boreal": [1248, -6752, 1.7, 200, 2, 9.0, "fair"],
-	"mountain": [128, 1568, 60, 330, -8, 17.5, "fair"],
-	"open_sea": [-3500, -2400, 3.0, 90, 2, 11.0, "fair"],
-	"sunset": [-3500, -2400, 4.0, 285, 4, 19.4, "fair"],
-	"storm": [-3500, -2400, 4.0, 90, 2, 13.0, "gale"],
-	"rain": [-672, -2912, 1.7, 30, 4, 14.0, "rain"],
-	"fog": [3194, -2553, 1.7, 180, 1, 7.5, "fog"],
-	"night": [3194, -2553, 1.7, 150, 14, 23.5, "fair"],
-	"seagrass_bed": [3230, -2480, -1.0, 150, -6, 12.0, "fair"],
-	"islands": [-3500, -2400, 500, 100, -14, 9.5, "fair"],
-}
-
-## Views of a clearing of a biome, by its code (`Biome` in `climate.rs`), with an open view.
-const BIOMES := {
-	"tundra": 2, "boreal_forest": 3, "temperate_rainforest": 4, "mediterranean_woods": 6, "steppe": 7,
-	"savanna": 8, "tropical_dry_forest": 9, "rainforest": 10, "wetland": 11, "snow": 13,
+	"tundra": ["clearing 2", 1.7, 0, 10.0, "fair"],
+	"boreal_forest": ["clearing 3", 1.7, 1, 9.0, "fair"],
+	"temperate_rainforest": ["woods 4", 1.7, 4, 11.0, "fair"],
+	"temperate_forest": ["woods 5", 1.7, 4, 10.5, "fair"],
+	"mediterranean": ["clearing 6", 1.7, 1, 16.5, "fair"],
+	"steppe": ["clearing 7", 1.7, 0, 9.5, "fair"],
+	"savanna": ["clearing 8", 1.7, 0, 17.0, "fair"],
+	"dry_forest": ["woods 9", 1.7, 4, 10.0, "fair"],
+	"rainforest": ["woods 10", 1.7, 6, 11.0, "fair"],
+	"wetland": ["clearing 11", 1.7, -2, 9.0, "fair"],
+	"stream": ["stream", 2.2, -10, 11.0, "fair"],
+	"beach": ["beach", 1.7, 1, 9.0, "fair"],
+	"summit": ["summit", 14.0, -10, 17.0, "fair"],
+	"islands": ["sea", 450.0, -14, 9.5, "fair"],
+	"open_sea": ["sea", 3.0, 2, 11.0, "fair"],
+	"sunset": ["sea", 4.0, 4, 19.4, "fair"],
+	"storm": ["sea", 4.0, 2, 13.0, "gale"],
+	"rain": ["woods 5", 1.7, 4, 14.0, "rain"],
+	"fog": ["beach", 1.7, 1, 7.5, "fog"],
+	"night": ["beach", 1.7, 14, 23.5, "fair"],
+	"under_water": ["shallows", -1.2, -8, 12.0, "fair"],
 }
 
 var _main: Node
+var _world: RiveWorld
 var _folder := "."
+var _random := RandomNumberGenerator.new()
 
 
 func run(main: Node) -> void:
 	_main = main
-	var wanted: PackedStringArray = VIEWS.keys() + BIOMES.keys() + ["stream"]
+	_world = main.world
+	var wanted: PackedStringArray = VIEWS.keys()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--pictures="):
 			_folder = argument.trim_prefix("--pictures=")
@@ -43,57 +48,94 @@ func run(main: Node) -> void:
 	main.sky.speed = 0.0
 	main.player._hand.visible = false
 	for called in wanted:
-		var v: Array = VIEWS[called] if VIEWS.has(called) else _stream() if called == "stream" else _clearing(BIOMES[called])
-		if v.is_empty():
+		var v: Array = VIEWS[called]
+		var at := _place(v[0])
+		if at == Vector3.INF:
 			print("no place for ", called)
 			continue
-		var ground: float = main.world.height(v[0], v[1])
-		main.camera.global_position = Vector3(v[0], maxf(ground, 0.0) + v[2] if v[2] > 0.0 else maxf(ground + 0.5, float(v[2])), v[1])
-		main.camera.rotation_degrees = Vector3(v[4], -float(v[3]), 0)
-		main.sky.hours = _wait_for(v[6], v[0], v[1], v[5])
+		var ground := _world.height(at.x, at.y)
+		main.camera.global_position = Vector3(at.x, maxf(ground, 0.0) + v[1] if v[1] > 0.0 else maxf(ground + 0.5, float(v[1])), at.y)
+		main.camera.rotation_degrees = Vector3(v[2], -at.z, 0)
+		main.sky.hours = _wait_for(v[4], at.x, at.y, v[3])
+		if called == "sunset":
+			main.camera.rotation_degrees.y = 75.0
 		await main.picture("%s/%s.png" % [_folder, called])
 	get_tree().quit()
 
 
-## A gentle clearing whose surroundings are of one biome, looking where the land falls most.
-func _clearing(code: int) -> Array:
-	var random := RandomNumberGenerator.new()
-	random.seed = 11
-	var world: RiveWorld = _main.world
-	var best := []
+## Place of a kind: x, z and the yaw to look to (0 north, 90 east).
+func _place(kind: String) -> Vector3:
+	_random.seed = 11
+	var parts := kind.split(" ")
+	match parts[0]:
+		"beach":
+			var b: Vector3 = _main.crafting.home
+			return Vector3(b.x, b.z, _open_view(b.x, b.z).x)
+		"stream":
+			return _stream()
+	var best := Vector3.INF
 	var score := -INF
 	for k in 60000:
-		var x := random.randf_range(-8000, 8000)
-		var z := random.randf_range(-8000, 8000)
-		if world.biome(x, z) != code or world.normal(x, z).y < 0.93:
-			continue
-		var worth := minf(world.ground(x, z).z, 0.8) * 4.0
-		var fall := -INF
-		var yaw := 0.0
-		for a in 12:
-			var d := Vector2(sin(a * TAU / 12), -cos(a * TAU / 12))
-			worth += 0.3 * float(world.biome(x + d.x * 60.0, z + d.y * 60.0) == code)
-			var down := world.height(x, z) - maxf(world.height(x + d.x * 250.0, z + d.y * 250.0), -5.0)
-			if down > fall:
-				fall = down
-				yaw = a * 30.0
-		worth += clampf(fall / 20.0, -1.0, 1.5)
+		var x := _random.randf_range(-7600, 7600)
+		var z := _random.randf_range(-7600, 7600)
+		var worth := _worth(parts, x, z)
 		if worth > score:
-			score = worth
-			best = [x, z, 1.8, yaw, -2, 10.0, "fair"]
+			var view := _open_view(x, z)
+			if parts[0] == "clearing":
+				worth += clampf(view.y / 20.0, -1.0, 1.5)
+			if worth > score:
+				score = worth
+				best = Vector3(x, z, view.x)
 	return best
 
 
-## The middle of the widest stream, from its bank.
-func _stream() -> Array:
-	var best := []
+func _worth(parts: PackedStringArray, x: float, z: float) -> float:
+	var y := _world.height(x, z)
+	match parts[0]:
+		"summit":
+			return y
+		"shallows":
+			return -absf(y + 4.5) - absf(_world.latitude(z).x - 45.0) * 0.1 if y < 0.0 else -INF
+		"sea":
+			# Deep water in the middle latitudes, islands all around.
+			if y > -25.0 or absf(z) > 4000.0:
+				return -INF
+			var land := 0
+			for a in 16:
+				land += int(_world.height(x + cos(a * TAU / 16) * 1300.0, z + sin(a * TAU / 16) * 1300.0) > 0.0)
+			return -absf(land - 8.0)
+	if _world.biome(x, z) != int(parts[1]) or _world.normal(x, z).y < 0.93 or y < 4.0:
+		return -INF
+	var light := _world.ground(x, z).z
+	var worth := minf(light, 0.8) * 4.0 if parts[0] == "clearing" else -light * 4.0
+	for a in 8:
+		worth += 0.3 * float(_world.biome(x + cos(a * TAU / 8) * 60.0, z + sin(a * TAU / 8) * 60.0) == int(parts[1]))
+	# Room for the eye between the branches.
+	for t in _world.trees_near(x, z, 3.5):
+		worth -= 0.8
+	return worth
+
+
+## Yaw of the direction where the land falls the most over 250 m, and the fall.
+func _open_view(x: float, z: float) -> Vector2:
+	var best := Vector2(0, -INF)
+	for a in 12:
+		var down := _world.height(x, z) - maxf(_world.height(x + sin(a * TAU / 12) * 250.0, z - cos(a * TAU / 12) * 250.0), -5.0)
+		if down > best.y:
+			best = Vector2(a * 30.0, down)
+	return best
+
+
+## The middle of the widest stream, looking down it.
+func _stream() -> Vector3:
+	var best := Vector3.INF
 	var wide := 0.0
-	for line in _main.world.streams():
+	for line in _world.streams():
 		var p: Vector4 = line[line.size() / 2]
 		var q: Vector4 = line[line.size() / 2 - 1]
 		if p.w > wide and p.y > 4.0:
 			wide = p.w
-			best = [q.x, q.z, 2.2, rad_to_deg(atan2(p.x - q.x, q.z - p.z)), -14, 10.0, "fair"]
+			best = Vector3(q.x, q.z, rad_to_deg(atan2(p.x - q.x, q.z - p.z)))
 	return best
 
 

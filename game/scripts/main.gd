@@ -5,7 +5,7 @@
 extends Node3D
 
 var data := "C:/rivebrume/data"
-var folder := "C:/rivebrume/worlds/w7"
+var folder := "C:/rivebrume/worlds/w21"
 var world := RiveWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()

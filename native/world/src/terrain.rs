@@ -37,7 +37,7 @@ pub struct TerrainOptions {
 
 impl Default for TerrainOptions {
     fn default() -> Self {
-        Self { seed: 7, summit: 960.0, land: 0.235, samples: 4096 }
+        Self { seed: 7, summit: 960.0, land: 0.20, samples: 4096 }
     }
 }
 
@@ -58,14 +58,14 @@ fn massifs(seed: u32) -> Vec<Massif> {
     let turn = r(0, 0) * std::f32::consts::TAU;
     out.push(Massif {
         at: [1500.0 * turn.cos(), 1500.0 * turn.sin()],
-        half: [3000.0, 1500.0],
+        half: [2300.0, 1250.0],
         axis: r(0, 1) * std::f32::consts::PI,
         uplift: 1.0,
     });
     for k in 1..=7 {
         let angle = turn + (k as f32 + 0.6 * (r(k, 0) - 0.5)) * std::f32::consts::TAU / 7.0;
-        let far = 4700.0 + 1500.0 * r(k, 1);
-        let size = 750.0 + 850.0 * r(k, 2);
+        let far = 5000.0 + 1300.0 * r(k, 1);
+        let size = 650.0 + 600.0 * r(k, 2);
         out.push(Massif {
             at: [far * angle.cos(), far * angle.sin()],
             half: [size * (1.2 + 0.7 * r(k, 3)), size * 0.8],
@@ -77,11 +77,11 @@ fn massifs(seed: u32) -> Vec<Massif> {
     for k in 80..84 {
         let north = if k < 82 { -1.0 } else { 1.0 };
         let east = if k % 2 == 0 { -1.0 } else { 1.0 };
-        let size = 850.0 + 450.0 * r(k, 2);
+        let size = 650.0 + 350.0 * r(k, 2);
         out.push(Massif {
-            at: [east * (1200.0 + 3600.0 * r(k, 0)), north * (6050.0 + 350.0 * r(k, 1))],
-            half: [size * (1.3 + 0.7 * r(k, 3)), size * 0.75],
-            axis: 0.6 * (r(k, 4) - 0.5),
+            at: [east * (1800.0 + 3000.0 * r(k, 0)), north * (5500.0 + 500.0 * r(k, 1))],
+            half: [size * (1.2 + 0.5 * r(k, 3)), size * 0.85],
+            axis: r(k, 4) * std::f32::consts::PI,
             uplift: 0.25 + 0.3 * r(k, 5),
         });
     }
@@ -116,7 +116,9 @@ fn uplift(n: usize, seed: u32) -> Grid {
             let body = core + LOWLAND * (1.0 - smoothstep(0.9, 1.9, d));
             sum = sum.max(body) + 0.2 * sum.min(body);
         }
-        let edge = 1.0 - smoothstep(0.80, 0.95, x.abs().max(z.abs()) / (SIZE * 0.5));
+        // The border is rounded and bent, so that no coast follows the edge of the map.
+        let out = (x.abs().powi(6) + z.abs().powi(6)).powf(1.0 / 6.0) + 0.9 * warp(14);
+        let edge = 1.0 - smoothstep(0.76, 0.93, out / (SIZE * 0.5));
         let rough = 1.0 + 0.9 * fbm(x / 1300.0, z / 1300.0, 4, seed ^ 13);
         (sum * rough - 0.016) * edge
     })
