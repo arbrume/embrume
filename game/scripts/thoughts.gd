@@ -88,7 +88,7 @@ func notice(delta: float) -> void:
 		say("leaving")
 
 
-## Whether the light stands in the picture, with neither ground nor a close canopy before it.
+## Whether the light stands in the picture, with neither ground nor close trees before it.
 func beacon_in_view() -> bool:
 	var beacon: Beacon = _game.beacon
 	var camera: Camera3D = _game.camera
@@ -96,5 +96,15 @@ func beacon_in_view() -> bool:
 		return false
 	var eye := camera.global_position
 	var to := beacon.position - eye
-	var level := Vector2(to.x, to.z).normalized().dot(Vector2(-camera.global_basis.z.x, -camera.global_basis.z.z).normalized())
-	return level > 0.85 and _game.world.ground(eye.x, eye.z).z > 0.3 and beacon.in_sight(eye)
+	var way := Vector2(to.x, to.z).normalized()
+	var ahead := -camera.global_basis.z
+	if way.dot(Vector2(ahead.x, ahead.z).normalized()) < 0.85 or not beacon.in_sight(eye):
+		return false
+	# The light shows above the crowns that do not reach the top of the picture.
+	var top := minf(asin(ahead.y) + deg_to_rad(camera.fov * 0.4), atan(Beacon.HEIGHT * 0.5 / maxf(Vector2(to.x, to.z).length(), 1.0)))
+	for tree: Vector4 in _game.world.trees_near(eye.x, eye.z, 40.0):
+		var off := Vector2(tree.x - eye.x, tree.y - eye.z)
+		var crown: float = _game.world.height(tree.x, tree.y) + tree.z - eye.y
+		if off.dot(way) > 0.0 and absf(off.cross(way)) < tree.z * 0.15 and crown > off.dot(way) * tan(top):
+			return false
+	return true

@@ -78,6 +78,7 @@ func light() -> void:
 	game.menu.values.third = false
 	stand(game.crafting.home)
 	check(game.landscape.footing(player.position) == "sand", "the castaway wakes on sand, at %s" % player.position)
+	check(game._floats(player.position), "water for a boat lies close by")
 	var away := Vector2(beacon.position.x - player.position.x, beacon.position.z - player.position.z).length()
 	print("      the light stands at %s, %.0f m from the beach" % [beacon.position, away])
 	var cells := beacon.island(game.crafting.home)
@@ -98,7 +99,7 @@ func light() -> void:
 	check(beacon.shine > 0.99, "full light before midnight")
 	await wait(3.0)
 	await picture("night")
-	print("      open sky %.2f, fog %.2f, rain %.1f, cover %.2f" % [game.world.ground(player.position.x, player.position.z).z, game.sky.here.fog, game.sky.here.rain, game.sky.here.cover])
+	print("      fog %.2f, rain %.1f, cover %.2f" % [game.sky.here.fog, game.sky.here.rain, game.sky.here.cover])
 	check("light" in game.thoughts.said or game.sky.here.fog > 0.5, "the castaway remarks on it")
 	# From the sea, one to four kilometers off.
 	for k in 400:

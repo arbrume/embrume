@@ -300,14 +300,18 @@ func first_beach() -> Vector3:
 	return _sand_near(best)
 
 
-## The nearest level sand along the shore, or the place itself where only pebbles lie about.
+## The nearest level sand with water for a boat close by, or the place itself where there is none.
 func _sand_near(from: Vector3) -> Vector3:
 	for k in 40000:
 		var at := from + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 3.0
 		at.y = world.height(at.x, at.z)
-		if at.y > 1.2 and at.y < 2.0 and world.normal(at.x, at.z).y > 0.985 and _all_sand(at):
+		if at.y > 1.2 and at.y < 2.0 and world.normal(at.x, at.z).y > 0.985 and _floats(at) and _all_sand(at):
 			return at
 	return from
+
+
+func _floats(at: Vector3) -> bool:
+	return range(8).any(func(a: int) -> bool: return world.height(at.x + cos(a * PI / 4) * 32.0, at.z + sin(a * PI / 4) * 32.0) < -1.0)
 
 
 func _all_sand(at: Vector3) -> bool:
