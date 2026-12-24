@@ -1,5 +1,5 @@
 ## Things to pick up. Each cell of the ground holds at most one, drawn from its place, so
-## that only what was taken has to be remembered.
+## that only what was taken has to be remembered. The tufts of tall grass can be plucked too.
 class_name Gathering
 extends Node3D
 
@@ -159,6 +159,33 @@ func aimed(eye: Vector3, forward: Vector3) -> Variant:
 			score = to.normalized().dot(forward)
 			best = cell
 	return best
+
+
+## The tuft of grass the player looks at, within reach; empty when there is none.
+func tuft(eye: Vector3, forward: Vector3) -> Dictionary:
+	var best := {}
+	var score := 0.94
+	for t: Dictionary in landscape.forest.tufts(eye, 2.9):
+		var to: Vector3 = t.at + Vector3(0, t.height * 0.35, 0) - eye
+		if to.normalized().dot(forward) > score:
+			score = to.normalized().dot(forward)
+			best = t
+	return best
+
+
+## Plucks a tuft and tells how much fibre it gives.
+func pluck(t: Dictionary) -> int:
+	restore("g" + _name(t.cell))
+	return 2 if t.height > 0.6 else 1
+
+
+## Marks a cell as taken, by its name in a saved game. A name that starts with a g is a tuft of
+## grass, which is no longer drawn.
+func restore(cell: String) -> void:
+	taken[cell] = true
+	if cell.begins_with("g"):
+		var at := cell.substr(1).split(",")
+		landscape.forest.pluck(Vector2i(int(at[0]), int(at[1])))
 
 
 func kind_of(cell: Vector2i) -> String:

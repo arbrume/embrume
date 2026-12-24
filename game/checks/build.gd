@@ -208,17 +208,17 @@ func furnish() -> void:
 	game.hud.open_store(chest)
 	await wait(0.2)
 	var ropes: int = player.bag.rope
-	press(game.hud._bag_list, "Rope")
+	game.hud.bag.press("rope")
 	await wait(0.2)
 	check(chest.store.get("rope", 0) > 200 and player.bag.get("rope", 0) < 200, "rope goes into the chest up to its room: %s" % chest.store)
 	await picture("store")
-	press(game.hud._made_list, "Rope")
+	game.hud.bag.press("rope", true)
 	check(not chest.store.has("rope") and player.bag.rope == ropes, "and back into the bag")
 	chest.store = {"stone": 7}
 	var rack := place("wood_rack")
 	game.hud.open_store(rack)
 	await wait(0.1)
-	check(press(game.hud._bag_list, "Stone") == false and press(game.hud._bag_list, "Stick"), "the wood rack takes sticks, not stones")
+	check(not game.hud.bag.press("stone") and game.hud.bag.press("stick"), "the wood rack takes sticks, not stones")
 	game.hud.open_bag(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for made: Array in [["tanning_frame", "leather", {"hide": 2}], ["workbench", "coat", {"leather": 2}], ["smoking_rack", "smoked_venison", {"venison": 1}], ["spit", "cooked_fish", {"trout": 1}]]:
@@ -233,17 +233,6 @@ func furnish() -> void:
 
 func place(kind: String) -> Dictionary:
 	return game.crafting.places.filter(func(p: Dictionary) -> bool: return p.kind == kind)[0]
-
-
-## Presses the button of a list that names a thing; false when there is none or it is off.
-func press(list: Node, words: String) -> bool:
-	for child in list.get_children():
-		if child is Button and not child.is_queued_for_deletion() and child.text.contains(words):
-			if child.disabled:
-				return false
-			child.pressed.emit()
-			return true
-	return false
 
 
 func shape() -> String:

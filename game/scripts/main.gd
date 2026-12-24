@@ -8,7 +8,7 @@ extends Node3D
 ## Set by a restart: the scene loads again, and begins a new game.
 static var restarted := false
 
-var data := "C:/embrume/data-2"
+var data := "C:/embrume/data-4"
 var folder := "C:/embrume/worlds/w21"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
@@ -274,7 +274,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.look(event.relative * menu.values.mouse)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not hud.bag_open:
+		if hud.bag_open:
+			return
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
 			player.swing()

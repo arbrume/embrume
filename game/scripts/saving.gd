@@ -66,7 +66,7 @@ static func read(game: Node, copy := "") -> bool:
 	for key: String in state.bag:
 		player.gain(key, int(state.bag[key]))
 	for cell: String in state.taken:
-		game.gathering.taken[cell] = true
+		game.gathering.restore(cell)
 	for id: float in state.felled:
 		game.landscape.forest.fell(int(id))
 		game.woods.felled.append(int(id))
