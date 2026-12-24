@@ -44,7 +44,8 @@ func setup(which: String, wood: int, land: Landscape, air: Sky3D) -> void:
 	var plant := landscape.world.species(species)
 	# Freshly felled logs float low; planks have had time to dry.
 	var density: float = plant.green if kind == "raft" else plant.dry
-	_dry_mass = density * k.wood + (60.0 if kind == "karve" else 15.0)
+	# The sailing boat carries stones under her floor, which keep her low and upright.
+	_dry_mass = density * k.wood + (2400.0 if kind == "karve" else 15.0)
 	mass = _dry_mass
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, k.depth * (0.5 if kind == "raft" else 0.32), 0)
