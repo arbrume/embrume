@@ -19,11 +19,15 @@ func _ready() -> void:
 	_process_material.gravity = Vector3.ZERO
 	_process_material.spread = 1.5
 	process_material = _process_material
+	# Each drop lies along its way, so that the wind slants the rain.
+	transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	_drop.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_drop.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_drop.albedo_color = Color(0.75, 0.80, 0.86, 0.20)
-	_drop.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_drop.billboard_keep_scale = true
+	# A drop just before the eye would cross the whole picture.
+	_drop.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	_drop.distance_fade_min_distance = 1.0
+	_drop.distance_fade_max_distance = 4.0
 	_quad.material = _drop
 	draw_pass_1 = _quad
 	emitting = false
