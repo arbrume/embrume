@@ -162,10 +162,19 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	float soaked = max(wetness * 0.7, smoothstep(0.9, 0.1, level) * 0.85);
 	soaked = max(soaked, smoothstep(8.0, 10.0, wet) * 0.6);
+	// The sand shines where the last wave has just drawn back.
+	float film = 0.0;
+	if (world.y < 1.5 && away < 600.0) {
+		vec2 now = surge(world.xz);
+		float reached = smoothstep(0.03, -0.02, world.y - run_up * now.y) * smoothstep(0.42, 0.60, now.x);
+		film = reached * smoothstep(1.0, 0.70, now.x);
+		soaked = max(soaked, smoothstep(0.05, -0.05, world.y - run_up) * 0.9);
+	}
 	ALBEDO = s.color * (1.0 - 0.45 * soaked) * under_leaves(light);
-	ROUGHNESS = mix(s.rough, 0.38, soaked * 0.7);
+	ROUGHNESS = mix(mix(s.rough, 0.38, soaked * 0.7), 0.12, film);
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, film * 0.85));
 	AO = s.ao * mix(0.14 + 0.86 * light * light, 0.55, smoothstep(200.0, 500.0, away) * shade);
-	SPECULAR = mix(0.05, 0.3, soaked) * light * light;
+	SPECULAR = mix(mix(0.05, 0.3, soaked) * light * light, 0.5, film);
 }
 
 void light() {

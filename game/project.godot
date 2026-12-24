@@ -68,6 +68,10 @@ wetness={
 "type": "float",
 "value": 0.0
 }
+run_up={
+"type": "float",
+"value": 0.3
+}
 height_map={
 "type": "sampler2D",
 "value": ""

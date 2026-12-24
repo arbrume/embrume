@@ -125,7 +125,9 @@ impl Placer {
     /// The impostors of a tile, the tallest trees first.
     pub fn tile(&self, tile: usize) -> Vec<f32> {
         debug_assert!(tile < TILES * TILES);
-        self.standing(tile)
+        let mut trees = self.standing(tile);
+        trees.sort_by_key(|(_, _, t)| u16::MAX - t.height);
+        trees
             .par_iter()
             .filter_map(|(x, z, t)| {
                 let (model, scale, yaw) = self.resolve(t)?;

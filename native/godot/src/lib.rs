@@ -2,6 +2,7 @@
 use godot::prelude::*;
 
 mod air;
+mod edges;
 mod forest;
 mod models;
 mod placing;

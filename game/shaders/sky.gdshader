@@ -8,6 +8,7 @@ uniform vec3 eye = vec3(0.0);
 uniform float gloom = 0.0;
 // Light of the fog about the eye, and the share of the sky it hides at the horizon.
 uniform vec4 fog = vec4(0.0);
+uniform float moon_light = 0.5;
 uniform vec3 moon_direction = vec3(0.0, 1.0, 0.0);
 // The last two panoramas of the clouds, where from and how far along the wind since each.
 uniform sampler2D clouds_before : filter_linear, repeat_enable;
@@ -65,6 +66,52 @@ float stars(vec3 dir) {
 	return h > 0.985 ? smoothstep(0.32, 0.0, d) * (h - 0.985) * 66.0 : 0.0;
 }
 
+// Middle and radius of the dark plains of the moon, seen with its north up, then how dark.
+const vec4 PLAINS[12] = {
+	vec4(-0.27, 0.52, 0.30, 0.9), vec4(0.28, 0.45, 0.19, 0.9), vec4(0.47, 0.14, 0.24, 1.0), vec4(0.84, 0.28, 0.10, 1.0),
+	vec4(0.76, -0.08, 0.16, 0.8), vec4(0.55, -0.27, 0.10, 0.8), vec4(-0.66, 0.28, 0.27, 0.9), vec4(-0.62, -0.02, 0.24, 0.8),
+	vec4(-0.62, -0.42, 0.12, 0.9), vec4(-0.24, -0.34, 0.20, 0.7), vec4(0.02, 0.82, 0.13, 0.6), vec4(0.06, 0.06, 0.13, 0.5)
+};
+
+// Brightness of the face of the moon at `p`, in radii from its middle.
+float moon_face(vec2 p) {
+	float rough = fractal(p * 7.0 + 31.0) - 0.5;
+	float dark = 0.0;
+	for (int i = 0; i < 12; i++) {
+		vec4 plain = PLAINS[i];
+		dark = max(dark, plain.w * smoothstep(1.25, 0.75, length(p - plain.xy) / plain.z + rough * 0.9));
+	}
+	float face = mix(1.0, 0.38, dark) * (1.0 + 0.35 * (fractal(p * 23.0 + 7.0) - 0.5));
+	// Young craters throw bright rays: Tycho, Copernicus, Kepler.
+	const vec3 YOUNG[3] = { vec3(-0.14, -0.68, 0.55), vec3(-0.33, 0.17, 0.24), vec3(-0.61, 0.14, 0.15) };
+	for (int i = 0; i < 3; i++) {
+		vec2 d = p - YOUNG[i].xy;
+		float r = length(d) / YOUNG[i].z;
+		float rays = 0.35 + 0.65 * value_noise(vec2(atan(d.y, d.x) * 4.0 + 40.0, float(i) * 5.0 + 3.5));
+		face += 0.38 * rays * exp(-3.5 * r) + 0.25 * smoothstep(0.10, 0.05, r);
+	}
+	return face;
+}
+
+// Radius of the moon in the sky: three times the real one, so that its plains show.
+const float MOON = 0.0137;
+
+// The moon in a direction: its light, then how much of the sky behind it hides.
+vec4 moon(vec3 dir, vec3 light) {
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), moon_direction));
+	vec3 north = cross(moon_direction, side);
+	vec2 p = vec2(-dot(dir, side), dot(dir, north)) / MOON;
+	float r = length(p);
+	if (r > 1.1 || dot(dir, moon_direction) < 0.0) {
+		return vec4(0.0);
+	}
+	float disc = smoothstep(1.04, 0.96, r);
+	vec3 n = -side * p.x + north * p.y - moon_direction * sqrt(max(1.0 - r * r, 0.0));
+	// Its dust sends the light back to where it comes from: the full moon has no dark limb.
+	float lit = smoothstep(-0.02, 0.22, dot(n, light));
+	return vec4(vec3(1.0, 0.96, 0.88) * moon_face(p) * lit, 1.0) * disc;
+}
+
 void sky() {
 	vec3 dir = EYEDIR, passed;
 	vec3 light = normalize(sun.xyz);
@@ -77,15 +124,19 @@ void sky() {
 	vec3 color = atmosphere(normalize(seen), light, passed);
 	color = mix(color, vec3(dot(color, vec3(0.25, 0.6, 0.15))) * vec3(0.92, 1.0, 1.08) * 0.34, gloom);
 	float disc = smoothstep(0.99996, 0.99999, dot(dir, light));
-	vec3 night = vec3(0.0010, 0.0016, 0.0030) + vec3(stars(dir)) * 0.35 * smoothstep(0.02, 0.2, dir.y);
-	float moon = smoothstep(0.99994, 0.99997, dot(dir, moon_direction));
-	night += vec3(0.9, 0.88, 0.8) * moon * 1.5 + vec3(0.02, 0.025, 0.035) * pow(max(dot(dir, moon_direction), 0.0), 60.0) * 0.2;
-	color += night * smoothstep(0.02, -0.18, light.y) * passed;
+	vec4 c = mix(clouds(clouds_before, from_before, way_before, dir), clouds(clouds_after, from_after, way_after, dir), clouds_mix);
+	// A thin cloud is brighter than the stars behind it.
+	float clear = pow(1.0 - c.a, 5.0) * (1.0 - gloom);
+	vec4 face = moon(dir, light);
+	// The first stars come out as the sun is five degrees down, the last ones at eighteen.
+	float shining = stars(dir) * 0.35 * smoothstep(0.02, 0.2, dir.y) * smoothstep(-0.08, -0.30, light.y) * clear;
+	vec3 night = vec3(0.0010, 0.0016, 0.0030) + vec3(shining) * (1.0 - face.a);
+	night += vec3(0.02, 0.025, 0.035) * pow(max(dot(dir, moon_direction), 0.0), 60.0) * 0.2;
+	color += (night + face.rgb * moon_light * (1.0 - gloom) * pow(1.0 - c.a, 2.0)) * smoothstep(0.02, -0.18, light.y) * passed;
 	if (AT_CUBEMAP_PASS) {
 		color *= mix(1.0, 0.25, smoothstep(0.0, -0.25, dir.y));
 	} else {
 		color += vec3(900.0) * disc * passed * (1.0 - gloom);
 	}
-	vec4 c = mix(clouds(clouds_before, from_before, way_before, dir), clouds(clouds_after, from_after, way_after, dir), clouds_mix);
 	COLOR = mix(color * (1.0 - c.a) + c.rgb, fog.rgb, fog.a * mix(1.0, 0.93, smoothstep(0.1, 0.9, dir.y)));
 }

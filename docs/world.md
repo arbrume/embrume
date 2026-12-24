@@ -39,6 +39,12 @@ that spreads into them to most trees, witches' brooms to silver firs and mistlet
 The small plants of the ground and of the sea floor are grown from presets as they are, and the game
 scatters them around you.
 
+The simulation grows a wood as tall at its rim as at its heart. As the game loads a world,
+`native/godot/src/edges.rs` softens the rim in memory: the line wanders, gaps open, shrubs of the
+climate close it, trees rise over about 40 m, and salt wind keeps them low up to 130 m behind a
+shore. Copses and open woods without a heart stay as grown. Those distances are chosen by eye. A
+tree keeps its place and its index, so saved games still fit.
+
 ## Forest floor (`floor.rs`, `native/godot/src/scenery.rs`)
 
 `flora` also makes the things that are no plants, with `arbrume-floor`: rocks of four shapes, sawn
@@ -67,10 +73,18 @@ a front can be seen coming, and their shadow falls on land, forest and sea. They
 through on panoramas of the sky, a strip per frame (`clouds.gd`); the sky moves the last two with
 the wind and fades from one to the other, which keeps the clouds from flickering.
 
+The first stars show with the sun five degrees down. The moon stands opposite the sun, always
+full, and is drawn three times its real size so that its plains and the rays of its young craters show.
+
 ## Sea (`sea.rs`, `sea.gdshader`)
 
 Sixty waves have fixed directions and lengths. Their heights relax towards the JONSWAP spectrum
 of the wind, so a swell outlives its storm. The shader and the boats sum the same waves.
+
+On the shores, a wave comes in every eight seconds, runs up the sand and draws back (`surge` in
+`land.gdshaderinc`). It climbs 0.16 m plus 0.38 times the significant height, 1 m at most, after
+Stockdon and others (2006) for a beach of 1 in 12. Only the drawing knows of it: boats and swimmers
+do not feel it.
 
 A boat is cut into columns, each pushed up by the water it displaces (`game/scripts/boat.gd`).
 

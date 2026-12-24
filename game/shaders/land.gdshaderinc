@@ -15,6 +15,8 @@ global uniform vec4 sun;
 global uniform float clock;
 global uniform float frame;
 global uniform float wetness;
+// Height the waves run up the shores to, in meters.
+global uniform float run_up;
 
 const float WORLD = 16384.0;
 
@@ -73,6 +75,22 @@ float cloud_shape(vec2 xz, float cover) {
 	vec2 p = xz - cloud_drift;
 	float n = fractal(p / 2600.0) * 0.72 + 0.28 * fractal(p / 610.0 + 9.0);
 	return smoothstep(0.80 - 0.68 * cover, 0.98 - 0.52 * cover, n + 0.12 * cover);
+}
+
+// Seconds between the waves that run up a shore.
+const float SURGE = 8.0;
+
+// Where a shore is in the run of its waves: the share of the wave done, and its strength.
+vec2 surge(vec2 xz) {
+	float turn = clock / SURGE + 2.2 * fractal(xz / 85.0);
+	return vec2(fract(turn), mix(0.55, 1.0, hash12(vec2(floor(turn), 7.0))));
+}
+
+// Height of the edge of the water over the calm sea: a fast rush up, a slow way back.
+float swash(vec2 now) {
+	float up = sin(clamp((now.x - 0.42) / 0.16, 0.0, 1.0) * 1.5708);
+	float back = cos(clamp((now.x - 0.60) / 0.40, 0.0, 1.0) * 1.5708);
+	return run_up * now.y * up * back;
 }
 
 vec4 weather_at(vec2 xz) {
