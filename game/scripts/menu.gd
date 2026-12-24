@@ -4,13 +4,18 @@ extends CanvasLayer
 
 signal save_asked
 signal quit_asked
+signal choice_asked
+signal restart_asked
 
 const PATH := "user://settings.cfg"
 
-## Reach of the forests, scale of the picture, loudness, speed of the mouse, full screen.
-var values := {quality = 1.0, scale = 1.0, volume = 0.8, mouse = 1.0, fullscreen = false}
+## Reach of the forests, scale of the picture, loudness, speed of the mouse, full screen,
+## and the castaway seen from behind.
+var values := {quality = 1.0, scale = 1.0, volume = 0.8, mouse = 1.0, fullscreen = false, third = true}
 
 var _landscape: Landscape
+var _third := CheckButton.new()
+var _restart: Button
 
 
 func setup(landscape: Landscape) -> void:
@@ -28,6 +33,7 @@ func setup(landscape: Landscape) -> void:
 
 func open(shown: bool) -> void:
 	visible = shown
+	_restart.text = "Restart"
 	get_tree().paused = shown
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shown else Input.MOUSE_MODE_CAPTURED
 
@@ -36,6 +42,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		open(false)
+
+
+## Goes from the view from behind to that of the eyes, and back.
+func change_view() -> void:
+	_third.button_pressed = not _third.button_pressed
 
 
 func _build() -> void:
@@ -64,7 +75,13 @@ func _build() -> void:
 	full.button_pressed = values.fullscreen
 	full.toggled.connect(func(on: bool) -> void: _change("fullscreen", on))
 	column.add_child(full)
+	_third.text = "Seen from behind"
+	_third.button_pressed = values.third
+	_third.toggled.connect(func(on: bool) -> void: _change("third", on))
+	column.add_child(_third)
 	_button(column, "Back to the game", open.bind(false))
+	_button(column, "Change castaway", choice_asked.emit)
+	_restart = _button(column, "Restart", _ask_restart)
 	_button(column, "Save", save_asked.emit)
 	_button(column, "Save and quit", quit_asked.emit)
 
@@ -87,11 +104,20 @@ func _slider(column: Control, key: String, text: String, low: float, high: float
 	column.add_child(row)
 
 
-func _button(column: Control, text: String, act: Callable) -> void:
+## The first click asks, the second one restarts.
+func _ask_restart() -> void:
+	if _restart.text == "Restart":
+		_restart.text = "Leave this castaway and begin again?"
+	else:
+		restart_asked.emit()
+
+
+func _button(column: Control, text: String, act: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.pressed.connect(act)
 	column.add_child(button)
+	return button
 
 
 func _change(key: String, value: Variant) -> void:

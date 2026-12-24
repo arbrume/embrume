@@ -17,6 +17,7 @@ var sun := DirectionalLight3D.new()
 var under_water := false
 
 var _material := ShaderMaterial.new()
+var _clouds := Clouds.new()
 var _map: ImageTexture
 var _map_age := INF
 var _way := Vector4.ZERO
@@ -28,10 +29,8 @@ var _latitude := 45.0
 func setup(world_seed: int) -> void:
 	weather.set_seed(world_seed)
 	_material.shader = load("res://shaders/sky.gdshader")
-	var noise := ImageTexture3D.new()
-	var slices := EmbrumeNoise.clouds()
-	noise.create(Image.FORMAT_RG8, slices[0].get_width(), slices[0].get_height(), slices.size(), false, slices)
-	_material.set_shader_parameter("cloud_noise", noise)
+	add_child(_clouds)
+	_clouds.setup(_material)
 	var sky := Sky.new()
 	sky.sky_material = _material
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME
@@ -91,6 +90,7 @@ func advance(delta: float, eye: Vector3, world: EmbrumeWorld, time: float) -> vo
 	if _map_age > 1.0:
 		_map_age = 0.0
 		var image := weather.map(hours)
+		_clouds.weather = image
 		if _map == null:
 			_map = ImageTexture.create_from_image(image)
 			RenderingServer.global_shader_parameter_set("weather_map", _map)
@@ -108,12 +108,14 @@ func advance(delta: float, eye: Vector3, world: EmbrumeWorld, time: float) -> vo
 	RenderingServer.global_shader_parameter_set("frame", float(Engine.get_process_frames() % 64))
 	RenderingServer.global_shader_parameter_set("cloud_drift", _drift)
 	RenderingServer.global_shader_parameter_set("wetness", _wetness)
+	_clouds.advance(eye, _drift, time)
 
 
 func settle(eye: Vector3) -> void:
 	here = weather.at(eye.x, eye.z, hours)
 	_wetness = clampf(here.rain * 1.2, 0.0, 1.0)
 	_map_age = INF
+	_clouds.redraw()
 
 
 func day_light() -> float:
@@ -126,6 +128,8 @@ func _light(eye: Vector3) -> void:
 	var moon := Vector3(-toward.x, -toward.y + 0.25, -toward.z).normalized()
 	_material.set_shader_parameter("eye", eye)
 	_material.set_shader_parameter("moon_direction", moon)
+	_clouds.light = toward
+	_clouds.moon = moon
 	RenderingServer.global_shader_parameter_set("sun", Vector4(toward.x, toward.y, toward.z, 1.0))
 	var is_day := toward.y > -0.07
 	var source := toward if is_day else moon
@@ -148,6 +152,7 @@ func _air(eye: Vector3) -> void:
 	var haze: float = 1.0 + 2.0 * here.cover + 9.0 * here.fog + 0.35 * here.rain
 	var gloom: float = smoothstep(0.55, 0.95, here.cover) * lerpf(0.5, 1.0, here.layer)
 	_material.set_shader_parameter("haze", minf(haze, 14.0))
+	_clouds.haze = minf(haze, 14.0)
 	_material.set_shader_parameter("gloom", gloom)
 	if under_water:
 		environment.fog_density = 0.055

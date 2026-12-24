@@ -9,7 +9,7 @@ const LIMBED := 0.62
 
 var landscape: Landscape
 var felled := PackedInt64Array()
-## Trunks on the ground: species, volume, diameter, length, node.
+## Trunks on the ground: species, volume, diameter, length, node, and the ends `a` and `b`.
 var trunks: Array[Dictionary] = []
 
 var _wounds := {}
@@ -126,8 +126,14 @@ func lay(species: int, d: float, height: float, foot: Vector3, way: Vector3) -> 
 	node.look_at_from_position((a + b) * 0.5, a, Vector3.UP)
 	trunks.append({
 		species = species, diameter = d, height = height, foot = foot, way = way,
-		volume = volume(d, height), node = node,
+		volume = volume(d, height), node = node, a = a, b = b,
 	})
+
+
+## Whether a place is in a trunk on the ground, or within `margin` meters of one.
+func in_trunk(at: Vector3, margin: float) -> bool:
+	return trunks.any(func(t: Dictionary) -> bool:
+		return Geometry3D.get_closest_point_to_segment(at, t.a, t.b).distance_to(at) < t.diameter * 0.5 + margin)
 
 
 ## Trunks within hauling distance, the largest first.

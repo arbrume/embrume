@@ -37,14 +37,16 @@ stream banks, and coconut palms on warm strands. Four are taken away:
 levels of detail. Each uses a preset of Arbrume. The small plants of the ground and of the sea floor
 are grown the same way, but the game scatters them around you.
 
-## Weather and sky (`weather.rs`, `sky.gdshader`)
+## Weather and sky (`weather.rs`, `sky.gdshader`, `clouds.gdshader`)
 
 Everything is a function of the seed and the hour. Pressure systems drift east, and west in the trades. The wind follows
 their gradient; clouds, rain and a cold front follow the lows, fog the calm and damp air. The
 systems are as small as the map, so a depression passes in about a day.
 
-The sky scatters sunlight once in air and haze, and marches through clouds shaped by that same
-weather map, so a front can be seen coming. Their shadow falls on land, forest and sea.
+The sky scatters sunlight once in air and haze. The clouds are shaped by that same weather map, so
+a front can be seen coming, and their shadow falls on land, forest and sea. They are marched
+through on panoramas of the sky, a strip per frame (`clouds.gd`); the sky moves the last two with
+the wind and fades from one to the other, which keeps the clouds from flickering.
 
 ## Sea (`sea.rs`, `sea.gdshader`)
 

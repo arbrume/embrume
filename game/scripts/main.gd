@@ -1,8 +1,12 @@
 ## Starts the game: loads the world, then runs the sky, the landscape and the player.
 ##
 ## Options after `--`: `--world=FOLDER`, `--data=FOLDER`, `--new` to ignore the saved game,
+## `--who=man` or `--who=woman` to pick the castaway,
 ## `--script=res://FILE.gd` to run a script of `checks/`, which gets this node.
 extends Node3D
+
+## Set by a restart: the scene loads again, and begins a new game.
+static var restarted := false
 
 var data := "C:/embrume/data"
 var folder := "C:/embrume/worlds/w21"
@@ -22,6 +26,11 @@ var playing := false
 var ready_to_run := false
 var _fresh := false
 var _check := ""
+var _who := ""
+var _choice: Choice
+var _beach := Vector3.ZERO
+## The hour of the game while the choice shows its morning.
+var _hours := 0.0
 
 
 func _ready() -> void:
@@ -31,6 +40,7 @@ func _ready() -> void:
 			"--world": folder = parts[1]
 			"--data": data = parts[1]
 			"--new": _fresh = true
+			"--who": _who = parts[1]
 			"--script": _check = parts[1]
 	_bind_keys()
 	if not world.open(folder):
@@ -65,8 +75,11 @@ func _bind_keys() -> void:
 	var keys := {
 		forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, run = KEY_SHIFT, use = KEY_E,
 		hoist = KEY_R, lower = KEY_F, bag = KEY_TAB, map = KEY_M, save = KEY_F5, faster = KEY_T,
+		view = KEY_V,
 	}
 	for action: String in keys:
+		if InputMap.has_action(action):
+			continue
 		InputMap.add_action(action)
 		var event := InputEventKey.new()
 		# The place of the key, so that every keyboard layout works.
@@ -97,19 +110,31 @@ func _start_game() -> void:
 	menu.quit_asked.connect(func() -> void:
 		_save()
 		get_tree().quit())
+	menu.choice_asked.connect(func() -> void:
+		menu.open(false)
+		_choose())
+	menu.restart_asked.connect(_restart)
 	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
 		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
-	crafting.home = first_beach()
+	_beach = first_beach()
+	crafting.home = _beach
 	player.position = crafting.home
 	player.yaw = PI
-	if _fresh or not Saving.read(self):
+	if _fresh or restarted or not Saving.read(self):
 		hud.say("Embrume. Gather sticks, flint and fibre; make an axe.")
 	sky.settle(player.position)
 	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
+	if _check != "" and player.body == null and _who == "":
+		_who = "man"
+	if _who in Character.PEOPLE:
+		player.become(_who)
+	if player.body == null:
+		_choose()
+		return
+	playing = true
 	if _check == "":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	playing = true
-	if _check != "":
+	else:
 		var source: GDScript = load(_check)
 		if source == null or not source.can_instantiate():
 			get_tree().quit(1)
@@ -117,6 +142,47 @@ func _start_game() -> void:
 		var script: Node = source.new()
 		add_child(script)
 		script.run(self)
+
+
+## Asks which of the two to play, on the first beach and by the light of the morning.
+func _choose() -> void:
+	playing = false
+	_hours = sky.hours
+	var moment := time
+	var speed := sky.speed
+	# A game already begun is held, the day with it.
+	if player.body:
+		sky.speed = 0.0
+	var pace := crafting.boats.map(func(b: Boat) -> Array: return [b.linear_velocity, b.angular_velocity])
+	for boat in crafting.boats:
+		boat.process_mode = Node.PROCESS_MODE_DISABLED
+	hud.visible = false
+	player.visible = false
+	player.put_away()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	sky.hours = floorf(_hours / 24.0) * 24.0 + 9.0
+	sky.settle(_beach)
+	_choice = Choice.new()
+	add_child(_choice)
+	_choice.setup(landscape, _beach, sky.sun_direction(world.latitude(_beach.z).x, sky.hours), camera)
+	var who: String = await _choice.chosen
+	_choice.queue_free()
+	_choice = null
+	player.become(who)
+	sky.speed = speed
+	sky.hours = _hours
+	sky.settle(player.position)
+	# The boats waited: the waves come back to where they left them.
+	time = moment
+	for k in pace.size():
+		var boat := crafting.boats[k]
+		boat.process_mode = Node.PROCESS_MODE_INHERIT
+		boat.linear_velocity = pace[k][0]
+		boat.angular_velocity = pace[k][1]
+	hud.visible = true
+	player.visible = true
+	playing = true
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## A low sandy shore of the temperate zone to begin on.
@@ -145,6 +211,13 @@ func first_beach() -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _choice and event.is_action_pressed("ui_cancel"):
+		# Keeps the present castaway; before there is one, leaves the game.
+		if player.body:
+			_choice.chosen.emit(player.body.who)
+		else:
+			get_tree().quit()
+		return
 	if not playing:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -164,6 +237,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.open_map(not hud.map_open)
 	elif event.is_action_pressed("save"):
 		_save()
+	elif event.is_action_pressed("view"):
+		menu.change_view()
 	elif event.is_action_pressed("faster"):
 		sky.speed = 20.0 if sky.speed < 2.0 else 1.0
 	elif event.is_action_pressed("ui_cancel"):
@@ -179,8 +254,21 @@ func _save() -> void:
 	hud.say("Saved." if Saving.write(self) else "The game could not be saved.")
 
 
+## Sets the game aside in a file of its own and begins a new one.
+func _restart() -> void:
+	if not Saving.set_aside(self):
+		menu.open(false)
+		hud.say("The game could not be saved, so it goes on.")
+		return
+	restarted = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and playing and _check == "":
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and player.body != null and _check == "":
+		if _choice:
+			sky.hours = _hours
 		Saving.write(self)
 
 
@@ -191,6 +279,8 @@ func _process(delta: float) -> void:
 	time += delta
 	if playing:
 		player.busy = hud.bag_open
+		player.third = menu.values.third
+		player.time = time
 		player.advance(delta)
 		gathering.follow(player.position)
 		for boat in crafting.boats:
@@ -200,7 +290,8 @@ func _process(delta: float) -> void:
 	var surface := landscape.sea_height(eye.x, eye.z, time) if depth > 0.0 else -INF
 	sky.under_water = eye.y < surface
 	sky.advance(delta, eye, world, time)
-	landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
+	if _choice == null or player.body == null:
+		landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
 	landscape.dry(crafting.boats, eye)
 	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
