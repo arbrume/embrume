@@ -4,6 +4,9 @@ extends Node3D
 
 signal said(text: String)
 
+## Width and length of the thatch of a shelter.
+const THATCH := Vector2(3.2, 3.05)
+
 var player: Player
 var landscape: Landscape
 var sky: Sky3D
@@ -205,11 +208,10 @@ func _build_shelter(node: Node3D) -> void:
 		pole.call(Vector3(x, 1.95, 0.75), Vector3(x + 0.05 * sin(k * 3.0), -0.1, -1.5), 0.035)
 	var thatch := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(3.2, 3.05)
+	plane.size = THATCH
 	thatch.mesh = plane
 	thatch.material_override = landscape.thatch_material()
-	thatch.position = Vector3(0, 0.98, -0.38)
-	thatch.rotation.x = -atan2(2.05, 2.25)
+	thatch.transform = _thatch()
 	node.add_child(thatch)
 
 
@@ -224,6 +226,29 @@ func fire_heat(at: Vector3) -> float:
 
 func sheltered(at: Vector3) -> bool:
 	return places.any(func(p: Dictionary) -> bool: return p.kind == "shelter" and p.node.global_position.distance_to(at) < 2.3)
+
+
+## Share of the way between two places before it meets the thatch of a shelter.
+func under_roof(from: Vector3, to: Vector3) -> float:
+	var free := 1.0
+	for p in places:
+		if p.kind != "shelter" or p.node.global_position.distance_to(from) > 10.0:
+			continue
+		var frame: Transform3D = (p.node.global_transform * _thatch()).affine_inverse()
+		var a := frame * from
+		var b := frame * to
+		if a.y * b.y >= 0.0:
+			continue
+		var share := a.y / (a.y - b.y)
+		var at := a.lerp(b, share)
+		if absf(at.x) < THATCH.x * 0.5 + 0.1 and absf(at.z) < THATCH.y * 0.5 + 0.1:
+			free = minf(free, maxf(share - 0.2 / maxf(from.distance_to(to), 0.2), 0.0))
+	return free
+
+
+## Where the thatch lies on its poles.
+func _thatch() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -atan2(2.05, 2.25)), Vector3(0, 0.98, -0.38))
 
 
 ## Sleeps to seven in the morning.

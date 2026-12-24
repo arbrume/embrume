@@ -50,7 +50,8 @@ func run(main: Node) -> void:
 	main.playing = false
 	main.hud.visible = false
 	main.sky.speed = 0.0
-	main.player._hand.visible = false
+	main.player.visible = false
+	main.player.put_away()
 	for called in wanted:
 		var v: Array = VIEWS[called]
 		var at := _place(v[0])

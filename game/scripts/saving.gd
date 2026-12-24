@@ -15,7 +15,7 @@ static func write(game: Node) -> bool:
 	var player: Player = game.player
 	var crafting: Crafting = game.crafting
 	var state := {
-		world = str(game.world.mark()), hours = game.sky.hours, place = _three(player.position), yaw = player.yaw,
+		world = str(game.world.mark()), hours = game.sky.hours, place = _three(player.position), yaw = player.yaw, who = player.body.who,
 		aboard = crafting.boats.find(player.boat), bag = player.bag, health = player.health, food = player.food, warmth = player.warmth,
 		taken = game.gathering.taken.keys(), felled = Array(game.woods.felled), home = _three(crafting.home),
 		explored = Marshalls.raw_to_base64(game.hud.explored.get_data()),
@@ -38,6 +38,11 @@ static func write(game: Node) -> bool:
 	return DirAccess.rename_absolute(to + ".new", to) == OK
 
 
+## Writes the game, then moves it to `.before`, where only the next restart replaces it.
+static func set_aside(game: Node) -> bool:
+	return write(game) and DirAccess.rename_absolute(file_of(game), file_of(game) + ".before") == OK
+
+
 ## Restores the saved game; false when there is none for this world.
 static func read(game: Node) -> bool:
 	var from := file_of(game)
@@ -50,6 +55,8 @@ static func read(game: Node) -> bool:
 	game.sky.hours = state.hours
 	player.position = _vector(state.place)
 	player.yaw = state.yaw
+	if state.get("who", "") in Character.PEOPLE:
+		player.become(state.who)
 	player.health = state.health
 	player.food = state.food
 	player.warmth = state.warmth

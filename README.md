@@ -47,8 +47,10 @@ Tried on Windows with an RTX 5070. The plants alone take about 2 GB of video mem
 
 ```sh
 cargo test --release --manifest-path native/Cargo.toml
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.gd  # plays by itself, two minutes
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.gd  # plays by itself, two minutes; --parts=build,sail,save plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/mouse.gd  # the captured mouse, some seconds
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 ```
 
@@ -62,3 +64,16 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/cloud
 
 GPL-3.0-or-later, like Arbrume. Ground and wood textures are from
 [Poly Haven](https://polyhaven.com) (CC0). Godot and godot-rust are under their own licences.
+
+The castaways in `game/characters` are put together by `tools/character.py`, which changed the
+colours, the cut of the boots and the badges of the jacket, from:
+
+| Part | Author | Licence |
+|---|---|---|
+| Bodies, skins, eyes, brows, lashes, hair and skeleton: [MakeHuman](https://github.com/makehumancommunity/makehuman) and its [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) | MakeHuman team | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Jackets: EMT uniform jacket, male and female ([suits 03](https://static.makehumancommunity.org/assets/assetpacks/suits03.html)) | Elvaerwyn and punkduck | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Trousers of the man: cargo pants ([pants 01](https://static.makehumancommunity.org/assets/assetpacks/pants01.html)) | Cortu Johnstone | CC0 |
+| Trousers of the woman: male trousers 2 ([pants 02](https://static.makehumancommunity.org/assets/assetpacks/pants02.html)) | Mindfront | CC BY 4.0 |
+| Boots: biker boots, male and female ([shoes 03](https://static.makehumancommunity.org/assets/assetpacks/shoes03.html)) | Mindfront | CC BY 4.0 |
+| Movements: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
+| Backpacks | made by the script | GPL-3.0-or-later |

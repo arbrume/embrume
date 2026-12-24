@@ -1,11 +1,13 @@
 ## Plays through the game by itself: walking, gathering, felling, crafting, sailing, saving.
 ##
-## Run with `-- --new --script=res://checks/play.gd`; add `--pictures=FOLDER` to see it.
+## Run with `-- --new --script=res://checks/play.gd`; add `--pictures=FOLDER` to see it, and
+## `--parts=walk,gather,fell` or `--parts=build,sail,save` to play a part of it.
 extends Node
 
 var game: Node
 var failures := 0
 var folder := ""
+var parts: PackedStringArray = ["walk", "gather", "fell", "build", "sail", "save"]
 
 
 func run(main: Node) -> void:
@@ -13,15 +15,13 @@ func run(main: Node) -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--pictures="):
 			folder = argument.trim_prefix("--pictures=")
-	Saving.path = "user://check.json"
+		elif argument.begins_with("--parts="):
+			parts = argument.trim_prefix("--parts=").split(",")
+	Saving.path = "user://check-%d.json" % OS.get_process_id()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await wait(1.0)
-	await walk()
-	await gather()
-	await fell()
-	await build()
-	await sail()
-	await save()
+	for part in parts:
+		await call(part)
 	print("play: %s" % ("all good" if failures == 0 else "%d failures" % failures))
 	DirAccess.remove_absolute(Saving.path)
 	get_tree().quit(mini(failures, 1))
@@ -46,9 +46,12 @@ func picture(called: String) -> void:
 
 func look_at_point(at: Vector3) -> void:
 	var player: Player = game.player
-	var to := at - (player.position + Vector3(0, Player.EYES, 0))
-	player.yaw = atan2(-to.x, -to.z)
-	player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	# The camera moves as it turns: aim again from where it comes to be.
+	for k in 6:
+		var to: Vector3 = at - (player.position + Vector3(0, Player.EYES, 0) if k == 0 else game.camera.global_position)
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		player.advance(0.0)
 
 
 func walk() -> void:
@@ -232,5 +235,5 @@ func save() -> void:
 	check(Saving.write(game), "the game was saved")
 	check(player.boat != null, "still aboard after saving")
 	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Saving.path))
-	check(state.boats.size() == 3 and state.felled.size() == 1 and state.places.size() == 2, "the save holds boats, stump and camp")
+	check(state.boats.size() == 3 and state.felled.size() == game.woods.felled.size() and state.places.size() == 2 and state.who == player.body.who, "the save holds boats, stump and camp")
 	check(Saving.read(game) and game.crafting.boats.size() == 6, "the save is read back, beside what is there")

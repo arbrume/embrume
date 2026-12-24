@@ -11,6 +11,8 @@ uniform vec3 base_color = vec3(1.0);
 uniform float base_roughness = 1.0;
 uniform vec2 repeat = vec2(1.0);
 uniform bool vertex_colors = false;
+// Hair and lashes: what is more transparent than this is not there.
+uniform float cutoff = 0.0;
 
 varying vec3 world;
 varying float open_sky;
@@ -23,7 +25,11 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = UV * repeat;
-	vec3 color = texture(albedo_map, uv).rgb * base_color;
+	vec4 texel = texture(albedo_map, uv);
+	if (texel.a < cutoff) {
+		discard;
+	}
+	vec3 color = texel.rgb * base_color;
 	ALBEDO = color * (vertex_colors ? COLOR.rgb : vec3(1.0)) * (1.0 - 0.35 * wetness);
 	ROUGHNESS = texture(rough_map, uv).r * base_roughness * (1.0 - 0.45 * wetness);
 	NORMAL_MAP = texture(normal_map, uv).rgb;
