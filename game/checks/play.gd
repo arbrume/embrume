@@ -172,11 +172,13 @@ func build() -> void:
 	game.crafting.make(recipe("shelter"))
 	player.position += Vector3(4, 0, 0)
 	player.position.y = game.world.height(player.position.x, player.position.z)
+	# The hour comes first: a fire burns down with the clock.
+	game.sky.hours = 21.6
+	await wait(0.1)
 	game.crafting.make(recipe("campfire"))
 	check(game.crafting.places.size() == 2, "built a shelter and a fire")
 	player.position += Vector3(0, 0, 4.5)
 	look_at_point(game.crafting.places[1].node.global_position + Vector3(-2, 0.6, 0))
-	game.sky.hours = 21.6
 	await wait(2.0)
 	await picture("camp")
 	player.position = game.crafting.home
