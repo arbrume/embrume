@@ -51,6 +51,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/mouse.gd  # the captured mouse, some seconds
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
+godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 ```
 
@@ -59,6 +60,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/cloud
 - [Playing](docs/play.md): keys, survival, boats
 - [How the world is made](docs/world.md): the models and their sources
 - [Data files](docs/data.md): formats of worlds and plants
+- [Debug mode](docs/live.md): notes on the picture, mending the game while it runs
 
 ## Licence
 
