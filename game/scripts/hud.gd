@@ -26,6 +26,15 @@ var _map := TextureRect.new()
 var _marker := Polygon2D.new()
 var _explored_texture: ImageTexture
 var _dial := Control.new()
+var builder: Builder
+## The store that is open beside the bag, if any.
+var _store := {}
+var _bar := PanelContainer.new()
+var _bar_lines: Array[Label] = []
+var _tools := Label.new()
+var _lesson := PanelContainer.new()
+var _lesson_title := Label.new()
+var _lesson_text := Label.new()
 
 
 func setup(who: Player, air: Sky3D, land: Landscape, craft: Crafting) -> void:
@@ -42,8 +51,11 @@ func setup(who: Player, air: Sky3D, land: Landscape, craft: Crafting) -> void:
 	_build_texts(root)
 	_build_bag(root)
 	_build_map(root)
+	_build_bar(root)
+	_build_lesson(root)
 	player.said.connect(say)
 	crafting.said.connect(say)
+	crafting.opened.connect(open_store)
 
 
 func _style(color: Color, round_by := 4) -> StyleBoxFlat:
@@ -154,12 +166,77 @@ func _build_bag(root: Control) -> void:
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 40)
 	for list: VBoxContainer in [_bag_list, _made_list]:
-		list.custom_minimum_size.x = 340 if list == _bag_list else 540
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size = Vector2(340 if list == _bag_list else 540, 540)
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_theme_constant_override("separation", 6)
-		columns.add_child(list)
+		scroll.add_child(list)
+		columns.add_child(scroll)
 	margin.add_child(columns)
 	_panel.add_child(margin)
 	root.add_child(_panel)
+
+
+func _panel_at(root: Control, panel: PanelContainer, inside: Control) -> void:
+	panel.add_theme_stylebox_override("panel", _style(Color(0.06, 0.08, 0.09, 0.72), 8))
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.visible = false
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	margin.add_child(inside)
+	panel.add_child(margin)
+	root.add_child(panel)
+
+
+## The bar of the build mode, and the tools at hand.
+func _build_bar(root: Control) -> void:
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for size: int in [16, 23, 16, 17, 14]:
+		var line := _label(size)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.custom_minimum_size.x = 720
+		_bar_lines.append(line)
+		column.add_child(line)
+	_bar_lines[3].add_theme_color_override("font_color", Color(0.98, 0.62, 0.45))
+	_bar_lines[4].text = "Click build   ·   Wheel choose   ·   R turn   ·   X take down   ·   B or right click leave"
+	_bar_lines[4].modulate.a = 0.75
+	_panel_at(root, _bar, column)
+	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bar.offset_bottom = -26
+	_tools = _label(15)
+	_tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_tools.position = Vector2(28, -262)
+	_tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(_tools)
+
+
+func _build_lesson(root: Control) -> void:
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.custom_minimum_size.x = 400
+	column.add_theme_constant_override("separation", 6)
+	_lesson_title = _label(20)
+	_lesson_text = _label(17)
+	_lesson_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lesson_text.custom_minimum_size.x = 400
+	column.add_child(_lesson_title)
+	column.add_child(_lesson_text)
+	_panel_at(root, _lesson, column)
+	_lesson.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_lesson.position = Vector2(26, 26)
+
+
+## Shows a step of the tutorial, or nothing for an empty title.
+func teach(title: String, text: String) -> void:
+	_lesson.visible = title != ""
+	_lesson_title.text = title
+	_lesson_text.text = text
 
 
 func _build_map(root: Control) -> void:
@@ -185,7 +262,15 @@ func say(text: String) -> void:
 	_message_time = 4.5
 
 
+## Opens a store beside the bag; with an empty one, the bag alone.
+func open_store(place: Dictionary) -> void:
+	open_bag(true)
+	_store = place
+	_fill_bag()
+
+
 func open_bag(open: bool) -> void:
+	_store = {}
 	bag_open = open
 	_panel.visible = open
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
@@ -207,6 +292,9 @@ func _fill_bag() -> void:
 	var title := _label(22)
 	title.text = "Bag — %.1f kg" % player.weight()
 	_bag_list.add_child(title)
+	if not _store.is_empty():
+		_fill_store()
+		return
 	for key: String in player.bag:
 		var item: Dictionary = Items.ALL[key]
 		var text := "%d × %s" % [player.bag[key], item.name]
@@ -225,7 +313,12 @@ func _fill_bag() -> void:
 	var head := _label(22)
 	head.text = "Make"
 	_made_list.add_child(head)
+	var tip := _label(15)
+	tip.text = "Shelters, fires, storage and workshops: close the bag and press B."
+	_made_list.add_child(tip)
 	for recipe: Dictionary in Items.RECIPES:
+		if recipe.get("place", "") == "land":
+			continue
 		var problem := crafting.can_make(recipe)
 		var button := Button.new()
 		button.text = "%s   —   %s%s" % [recipe.name, Items.describe(recipe), "" if problem == "" else "\n" + problem]
@@ -238,6 +331,40 @@ func _fill_bag() -> void:
 			else:
 				_fill_bag())
 		_made_list.add_child(button)
+
+
+## The bag on the left, the store on the right; a click moves a kind of thing over.
+func _fill_store() -> void:
+	var what: Dictionary = Furniture.ALL[_store.kind]
+	var store: Dictionary = _store.store
+	var inside := 0.0
+	for key: String in store:
+		inside += Items.ALL[key].mass * store[key]
+	var head := _label(22)
+	head.text = "%s — %.1f of %.0f kg" % [what.name, inside, what.holds]
+	_made_list.add_child(head)
+	for key: String in player.bag:
+		var fits := floori((what.holds - inside + 0.001) / Items.ALL[key].mass)
+		var allowed: bool = key in what.get("only", [key])
+		_move_button(_bag_list, "%d × %s   →" % [player.bag[key], Items.ALL[key].name], not allowed or fits < 1, func() -> void:
+			var count := mini(player.bag[key], fits)
+			store[key] = store.get(key, 0) + count
+			player.gain(key, -count))
+	for key: String in store:
+		_move_button(_made_list, "←   %d × %s" % [store[key], Items.ALL[key].name], false, func() -> void:
+			player.gain(key, store[key])
+			store.erase(key))
+
+
+func _move_button(list: VBoxContainer, text: String, off: bool, act: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.disabled = off
+	button.pressed.connect(func() -> void:
+		act.call()
+		_fill_bag())
+	list.add_child(button)
 
 
 func _explore() -> void:
@@ -256,7 +383,19 @@ func advance(delta: float) -> void:
 		_gauges[key].value = player.get(key)
 	_message_time -= delta
 	_message.modulate.a = clampf(_message_time, 0.0, 1.0)
-	var offer := player.offer()
+	_bar.visible = builder.active and not bag_open and not map_open
+	if _bar.visible:
+		var words := builder.words()
+		for k in words.size():
+			_bar_lines[k].text = words[k]
+	var owned: Array[String] = []
+	for k in Player.TOOLS.size():
+		if player.has(Player.TOOLS[k]):
+			var name: String = Items.ALL[Player.TOOLS[k]].name
+			owned.append("[%d] %s" % [k + 1, name if player.held() != Player.TOOLS[k] else "▸" + name + "◂"])
+	_tools.text = "   ".join(owned)
+	_tools.visible = not builder.active
+	var offer := {} if builder.active else player.offer()
 	var action := "[E]  " if offer.has("act") else ""
 	_hint.text = "" if bag_open or map_open or offer.is_empty() else action + offer.text
 	var here: Dictionary = sky.here

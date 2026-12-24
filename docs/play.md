@@ -4,14 +4,19 @@ You wake on a beach of the temperate zone. Cold lies north, the tropics lie sout
 boat takes you between islands.
 
 A new game asks who washes ashore, a man or a woman; the saved game keeps the answer, and
-**Change castaway** in the pause menu asks again.
+**Change castaway** in the pause menu asks again. **Teach me the basics**, off unless you tick it there,
+starts a tutorial of ten short steps, from the first walk to the first night slept under a roof.
+**Tutorial** in the pause menu starts or stops it at any time, and N skips a step.
 
 | Key | Action |
 |---|---|
 | W A S D, mouse | walk, swim, look; paddle and steer aboard |
 | Shift, Space | run, jump |
-| E | take, board or leave a boat, sleep in a shelter |
-| Left button | strike with the axe |
+| E | take, open, feed a fire, turn a door, board or leave a boat, sleep |
+| Left button | use what is in the hand: strike with the axe, cast the line, throw the spear |
+| 1, 2, 3 | take the axe, the fishing rod, the spear |
+| B | build, and back |
+| N | skip a step of the tutorial |
 | Tab | bag and crafting |
 | M | map, drawn as you explore |
 | R, F | hoist, lower the sail |
@@ -23,7 +28,7 @@ A new game asks who washes ashore, a man or a woman; the saved game keeps the an
 
 From behind, the camera comes closer where ground, trunks or a roof leave no room, and goes to
 the eyes where less than about a meter is left. What is in the middle of the picture is what E
-takes and the axe strikes.
+takes, the axe strikes, the line and the spear fly to.
 
 Keys are named by their place on a US keyboard, and work at the same place on any other.
 
@@ -43,17 +48,56 @@ dawn, crickets on warm nights and cicadas in the heat.
 ## Staying alive
 
 - **Warmth** follows the air, the height, the wind and wet clothes. Fire dries and warms;
-  a shelter stops wind and rain. Swimming in cold water is quick to kill.
-- **Food** runs out in half an hour of play. Mussels at the water's edge, berries in clearings,
+  a roof stops the rain and walls the wind. A leather coat is worth 5 °C, less when wet.
+  Swimming in cold water is quick to kill.
+- **Food** runs out in half an hour of play. Fish and venison feed best, once cooked. Mussels at the water's edge, berries in clearings,
   mushrooms under trees, coconuts on warm beaches. Only the single brown mushrooms can be
   picked: the groups that grow in the woods are there to be looked at.
 - **Stamina** goes in running, swimming, chopping and paddling: a rested swimmer has 130 m in them.
-- Dying empties the bag and brings you back to the last shelter built, or the first beach.
+- Dying empties the bag and brings you back to the last lean-to built or bed slept in, or the first beach.
 
 ## First day
 
 Pluck fibre for a rope, then make an axe of a stick, a flint and the rope. Fell trees near the
 shore: boats are built from trunks lying within 45 m.
+
+## Building
+
+B shows the piece to come, blue where it can stand and red where it cannot, with the reason. 1 to 4 pick
+a group, the wheel a piece, R turns it, a click builds, X takes down what you look at. Trunks lying within
+45 m serve as timber; sticks, stones, fibre and rope come from the bag.
+
+A house starts with a **floor**, on legs where the ground falls away. Log and wattle walls, doors, windows,
+low walls, open frames, stairs, thatched roofs and gables snap to it and to each other. A piece needs
+the ground or a neighbour that holds it: each one farther from the ground is weaker, and what nothing
+holds comes down. Half of the sticks, fibre and rope of a piece comes back, not the timber.
+
+| Group | Things |
+|---|---|
+| Shelter | the pieces of a house; a straw bed, to sleep in under a roof; the lean-to, quick and small |
+| Fire | campfire; a fire with a spit, which cooks one portion more; stone hearth, which burns longest and warms farthest; standing torch, for light alone; signal fire |
+| Storage | basket 25 kg, wood rack 90 kg of sticks and torches, chest 120 kg |
+| Workshops | workbench, for the chest, the loom and the coat; loom, cloth of less fibre; tanning frame, leather of hides; smoking rack, for fish and venison |
+
+Fires burn down hour by hour, faster in the rain without a roof. E adds up to four sticks.
+
+## Fishing
+
+Make a rod, look at water within 15 m and click. Click again when the float goes under, then hold the
+button to reel in, and let go while the line strains: it breaks when the gauge is full. Fish bite soonest
+around dawn and dusk.
+
+Streams hold trout nearly everywhere, char and grayling in the cold, salmon in the wide ones, barbel and
+mountain mullet in the warmth. The sea has cod, herring and mackerel in the north, bass, bream, sardine and bonito
+farther south, snapper, parrotfish and mahi-mahi in the tropics; some keep to deep water, for which you
+need a boat. You can see them swim.
+
+## Deer
+
+Red and roe deer live in temperate and boreal woods, fallow deer around dry open woods, white-tailed deer in
+the savanna and the dry tropical forest, reindeer in the north. They see you move, hear you run and smell
+you downwind: come slowly, against the wind. A thrown spear brings one down; E takes meat and hide, and the
+spear back. A herd grows back four days after the last kill.
 
 ## Boats
 

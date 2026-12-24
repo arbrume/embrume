@@ -2,32 +2,30 @@
 class_name Shapes
 
 
-static func log_mesh(length: float, radius: float, taper := 0.9, bark: Material = null, cut: Material = null) -> ArrayMesh:
+static func log_mesh(length: float, radius: float, taper := 0.9, bark: Material = null, cut: Material = null, sides := 14, rings := 6) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SIDES := 14
-	const RINGS := 6
 	var at := func(ring: int, side: int) -> Vector3:
-		var t := float(ring) / RINGS
-		var a := TAU * side / SIDES
+		var t := float(ring) / rings
+		var a := TAU * side / sides
 		var r := radius * lerpf(1.0, taper, t) * (1.0 + 0.05 * sin(a * 3.0 + ring) + 0.03 * sin(a * 5.0 - 2.0 * ring))
 		return Vector3(cos(a) * r, sin(a) * r, (t - 0.5) * length)
-	for ring in RINGS:
-		for side in SIDES:
+	for ring in rings:
+		for side in sides:
 			for c: Array in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
 				var p: Vector3 = at.call(ring + c[0], side + c[1])
 				tool.set_normal(Vector3(p.x, p.y, 0).normalized())
-				tool.set_uv(Vector2(float(side + c[1]) / SIDES * roundf(maxf(TAU * radius / 0.5, 1.0)), p.z / 0.5))
+				tool.set_uv(Vector2(float(side + c[1]) / sides * roundf(maxf(TAU * radius / 0.5, 1.0)), p.z / 0.5))
 				tool.add_vertex(p)
 	tool.generate_tangents()
 	var mesh := tool.commit()
 	tool.clear()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for end in 2:
-		var ring := end * RINGS
+		var ring := end * rings
 		var facing := Vector3(0, 0, 1 if end == 1 else -1)
 		var middle := Vector3(0, 0, (end - 0.5) * length)
-		for side in SIDES:
+		for side in sides:
 			var fan := [middle, at.call(ring, side + 1), at.call(ring, side)]
 			if end == 0:
 				fan = [middle, at.call(ring, side), at.call(ring, side + 1)]
@@ -43,12 +41,12 @@ static func log_mesh(length: float, radius: float, taper := 0.9, bark: Material 
 	return mesh
 
 
-static func stone(radius: float, seed_value: int) -> ArrayMesh:
+static func stone(radius: float, seed_value: int, segments := 20) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
 	sphere.height = radius * 1.4
-	sphere.radial_segments = 20
-	sphere.rings = 12
+	sphere.radial_segments = segments
+	sphere.rings = segments * 3 / 5
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value
 	noise.frequency = 0.9 / radius
@@ -133,3 +131,29 @@ static func rod(length: float, radius: float) -> CylinderMesh:
 	mesh.bottom_radius = radius
 	mesh.radial_segments = 12
 	return mesh
+
+
+## A board along Z, wide along X and thick along Y; the grain runs along it. Each side shows one of
+## the 13 planks of the picture, picked by `shift`; `straw` is spread over the board instead.
+static func board(size: Vector3, shift := 0.0, straw := false) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := size * 0.5
+	for face: Array in [[Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.BACK, Vector3.LEFT],
+			[Vector3.RIGHT, Vector3.BACK, Vector3.DOWN], [Vector3.LEFT, Vector3.BACK, Vector3.UP],
+			[Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.LEFT, Vector3.UP]]:
+		var n: Vector3 = face[0]
+		var u: Vector3 = face[1]
+		var v: Vector3 = face[2]
+		var corners := [-u - v, u - v, u + v, -u + v]
+		var order := [0, 1, 2, 0, 2, 3] if u.cross(v).dot(n) < 0.0 else [0, 2, 1, 0, 3, 2]
+		for k: int in order:
+			var p: Vector3 = corners[k] * half
+			tool.set_normal(n)
+			var across := p.dot(v)
+			if not straw:
+				across = (floorf(shift * 29.0) + 0.5 + 0.88 * signf(across) * 0.5) / 13.0
+			tool.set_uv(Vector2(p.dot(u) * 0.5 + shift, across))
+			tool.add_vertex(p)
+	tool.generate_tangents()
+	return tool.commit()

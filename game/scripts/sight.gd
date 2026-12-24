@@ -84,7 +84,7 @@ static func _trees(game: Node, from: Vector3, way: Vector3, reach: float) -> Arr
 	return out.slice(0, 6)
 
 
-## Boats, fires, shelters, trunks and the castaway near the ray.
+## Boats, fires, buildings, animals, trunks and the castaway near the ray.
 static func _things(game: Node, from: Vector3, way: Vector3, reach: float) -> Array:
 	var out := []
 	var look := func(what: String, place: Vector3, size: float) -> void:
@@ -95,6 +95,14 @@ static func _things(game: Node, from: Vector3, way: Vector3, reach: float) -> Ar
 		look.call(boat.kind, boat.global_position, Boat.KINDS[boat.kind].length * 0.5)
 	for p: Dictionary in game.crafting.places:
 		look.call(p.kind, p.node.global_position, 2.0)
+	for d: Dictionary in game.herds.deer:
+		look.call(d.node.kind, d.at + Vector3(0, 0.6, 0), 1.2)
+	for f: Dictionary in game.shoals.fish:
+		look.call(f.kind, f.at, 0.5)
+	for piece: Dictionary in game.crafting.building.near(from):
+		var share := Building._hit(piece, from, from + way * reach)
+		if share < 1.0:
+			out.append({what = piece.kind, cell = str(piece.cell), turn = piece.turn, strength = snappedf(piece.strength, 0.01), distance = snappedf(share * reach, 0.1)})
 	for t: Dictionary in game.woods.trunks:
 		var pair := Geometry3D.get_closest_points_between_segments(from, from + way * reach, t.a, t.b)
 		if pair[0].distance_to(pair[1]) < t.diameter * 0.5 + 0.2:

@@ -21,6 +21,11 @@ var player := Player.new()
 var hud := Hud.new()
 var menu := Menu.new()
 var rain := Rain.new()
+var builder := Builder.new()
+var shoals := Shoals.new()
+var angling := Angling.new()
+var herds := Herds.new()
+var tutorial := Tutorial.new()
 var time := 0.0
 var playing := false
 var ready_to_run := false
@@ -82,7 +87,7 @@ func _bind_keys() -> void:
 	var keys := {
 		forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, run = KEY_SHIFT, use = KEY_E,
 		hoist = KEY_R, lower = KEY_F, bag = KEY_TAB, map = KEY_M, save = KEY_F5, faster = KEY_T,
-		view = KEY_V,
+		view = KEY_V, build = KEY_B, remove = KEY_X, skip = KEY_N,
 	}
 	for action: String in keys:
 		if InputMap.has_action(action):
@@ -111,12 +116,28 @@ func _start_game() -> void:
 	crafting.landscape = landscape
 	crafting.sky = sky
 	crafting.woods = woods
+	crafting.setup()
 	player.woods = woods
 	player.gathering = gathering
 	player.crafting = crafting
+	player.angling = angling
+	player.herds = herds
 	player.setup(landscape, sky, camera)
+	add_child(shoals)
+	shoals.setup(landscape)
+	add_child(angling)
+	angling.setup(player, shoals, landscape, sky)
+	add_child(herds)
+	herds.setup(landscape, sky, player)
+	add_child(builder)
+	builder.setup(player, crafting, landscape)
+	hud.builder = builder
 	add_child(hud)
 	hud.setup(player, sky, landscape, crafting)
+	for source: Node in [angling, herds, builder]:
+		source.said.connect(hud.say)
+	add_child(tutorial)
+	tutorial.setup(self)
 	add_child(menu)
 	menu.setup(landscape)
 	menu.save_asked.connect(_save)
@@ -127,6 +148,12 @@ func _start_game() -> void:
 		menu.open(false)
 		_choose())
 	menu.restart_asked.connect(_restart)
+	menu.lessons_asked.connect(func() -> void:
+		menu.open(false)
+		if tutorial.step < 0:
+			tutorial.start()
+		else:
+			tutorial.stop())
 	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
 		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
 	_beach = first_beach()
@@ -184,8 +211,10 @@ func _choose() -> void:
 	sky.settle(_beach)
 	_choice = Choice.new()
 	add_child(_choice)
-	_choice.setup(landscape, _beach, sky.sun_direction(world.latitude(_beach.z).x, sky.hours), camera)
+	_choice.setup(landscape, _beach, sky.sun_direction(world.latitude(_beach.z).x, sky.hours), camera, player.body == null)
 	var who: String = await _choice.chosen
+	if _choice.lessons:
+		tutorial.start()
 	_choice.queue_free()
 	_choice = null
 	player.become(who)
@@ -240,6 +269,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not playing:
 		return
+	if builder.active and not hud.bag_open and not hud.map_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and builder.handle(event):
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.look(event.relative * menu.values.mouse)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -253,6 +284,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			offer.act.call()
 	elif event.is_action_pressed("bag"):
 		hud.open_bag(not hud.bag_open)
+	elif event.is_action_pressed("build"):
+		if player.boat or player.swimming:
+			hud.say("Not from the water.")
+		else:
+			hud.open_bag(false)
+			builder.open(not builder.active)
+			angling.reel_in()
+	elif event.is_action_pressed("skip"):
+		tutorial.skip()
+	elif event is InputEventKey and event.pressed and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_3:
+		player.take_tool(event.physical_keycode - KEY_1)
 	elif event.is_action_pressed("map"):
 		hud.open_map(not hud.map_open)
 	elif event.is_action_pressed("save"):
@@ -265,6 +307,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hud.bag_open or hud.map_open:
 			hud.open_bag(false)
 			hud.open_map(false)
+		elif builder.active:
+			builder.open(false)
 		else:
 			get_viewport().set_input_as_handled()
 			menu.open(true)
@@ -303,6 +347,11 @@ func _process(delta: float) -> void:
 		player.time = time
 		player.advance(delta)
 		gathering.follow(player.position)
+		crafting.advance()
+		builder.follow()
+		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
+		herds.follow(player.position, delta)
+		tutorial.follow()
 		for boat in crafting.boats:
 			boat.time = time
 	var eye := camera.global_position

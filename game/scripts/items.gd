@@ -1,4 +1,9 @@
 ## What can be carried and made.
+##
+## `needs` items, `timber` cubic meters of felled trunks lying near, `trunk` the smallest
+## diameter of a single trunk, `floats` the heaviest green wood in kg/m³. `place` puts a thing in
+## the world instead of the bag; those of the land are built from the build menu. `any` takes one
+## item of a sort, and `by` a workshop close by.
 class_name Items
 
 ## Name, mass in kilograms, food value.
@@ -16,16 +21,49 @@ const ALL := {
 	"cooked_mussel": {name = "Cooked mussels", mass = 0.15, food = 18.0},
 	"coconut": {name = "Coconut", mass = 1.1, food = 14.0},
 	"mushroom": {name = "Mushroom", mass = 0.08, food = 5.0},
+	"rod": {name = "Fishing rod", mass = 0.6},
+	"spear": {name = "Spear", mass = 1.2},
+	"trout": {name = "Brown trout", mass = 0.5, sort = "fish"},
+	"char": {name = "Arctic char", mass = 0.9, sort = "fish"},
+	"grayling": {name = "Grayling", mass = 0.6, sort = "fish"},
+	"salmon": {name = "Atlantic salmon", mass = 4.0, sort = "fish"},
+	"barbel": {name = "Barbel", mass = 1.4, sort = "fish"},
+	"mountain_mullet": {name = "Mountain mullet", mass = 0.3, sort = "fish"},
+	"cod": {name = "Atlantic cod", mass = 3.5, sort = "fish"},
+	"herring": {name = "Herring", mass = 0.25, sort = "fish"},
+	"mackerel": {name = "Mackerel", mass = 0.45, sort = "fish"},
+	"sea_bass": {name = "Sea bass", mass = 1.6, sort = "fish"},
+	"sea_bream": {name = "Gilt-head bream", mass = 0.9, sort = "fish"},
+	"sardine": {name = "Sardine", mass = 0.09, sort = "fish"},
+	"bonito": {name = "Bonito", mass = 2.8, sort = "fish"},
+	"snapper": {name = "Yellowtail snapper", mass = 1.1, sort = "fish"},
+	"parrotfish": {name = "Stoplight parrotfish", mass = 1.5, sort = "fish"},
+	"mahi_mahi": {name = "Mahi-mahi", mass = 7.0, sort = "fish"},
+	"cooked_fish": {name = "Grilled fish", mass = 0.3, food = 20.0},
+	"smoked_fish": {name = "Smoked fish", mass = 0.2, food = 24.0},
+	"venison": {name = "Venison", mass = 0.5},
+	"cooked_venison": {name = "Roast venison", mass = 0.4, food = 30.0},
+	"smoked_venison": {name = "Smoked venison", mass = 0.25, food = 34.0},
+	"hide": {name = "Hide", mass = 2.5},
+	"leather": {name = "Leather", mass = 1.5},
+	"coat": {name = "Leather coat", mass = 2.6},
 }
 
-## `needs` items, `timber` cubic meters of felled trunks lying near, `trunk` the smallest
-## diameter of a single trunk, `floats` the heaviest green wood in kg/m³. `place` puts a thing in the world instead of the bag.
 const RECIPES := [
 	{key = "rope", name = "Rope", needs = {"fibre": 4}, makes = 1},
 	{key = "cloth", name = "Woven cloth", needs = {"fibre": 10}, makes = 1},
 	{key = "axe", name = "Flint axe", needs = {"stick": 1, "flint": 1, "rope": 1}, makes = 1},
 	{key = "torch", name = "Torch", needs = {"stick": 1, "fibre": 3}, makes = 1},
 	{key = "cooked_mussel", name = "Cooked mussels", needs = {"mussel": 1}, makes = 1, fire = true},
+	{key = "rod", name = "Fishing rod", needs = {"stick": 2, "rope": 1}, makes = 1},
+	{key = "spear", name = "Spear", needs = {"stick": 2, "flint": 1, "rope": 1}, makes = 1},
+	{key = "cooked_fish", name = "Grilled fish", needs = {}, any = "fish", makes = 1, fire = true},
+	{key = "cooked_venison", name = "Roast venison", needs = {"venison": 1}, makes = 1, fire = true},
+	{key = "smoked_fish", name = "Smoked fish", needs = {"stick": 1}, any = "fish", makes = 1, by = "smoking_rack"},
+	{key = "smoked_venison", name = "Smoked venison", needs = {"venison": 1, "stick": 1}, makes = 1, by = "smoking_rack"},
+	{key = "cloth", name = "Woven cloth, on a loom", needs = {"fibre": 6}, makes = 1, by = "loom"},
+	{key = "leather", name = "Leather", needs = {"hide": 1}, makes = 1, by = "tanning_frame"},
+	{key = "coat", name = "Leather coat", needs = {"leather": 2, "rope": 1}, makes = 1, by = "workbench"},
 	{key = "campfire", name = "Campfire", needs = {"stick": 8, "stone": 6}, place = "land"},
 	{key = "shelter", name = "Lean-to shelter", needs = {"stick": 14, "rope": 3, "fibre": 10}, place = "land"},
 	{key = "raft", name = "Raft", needs = {"rope": 8, "cloth": 3}, timber = 2.2, floats = 940.0, place = "water"},
@@ -36,12 +74,16 @@ const RECIPES := [
 
 static func describe(recipe: Dictionary) -> String:
 	var parts: Array[String] = []
+	if recipe.has("any"):
+		parts.append("1 " + recipe.any)
 	for key: String in recipe.needs:
 		parts.append("%d %s" % [recipe.needs[key], ALL[key].name.to_lower()])
 	if recipe.has("trunk"):
 		parts.append("one trunk at least %d cm thick" % int(recipe.trunk * 100))
 	elif recipe.has("timber"):
-		parts.append("%.1f m³ of trunks nearby" % recipe.timber)
+		parts.append(("%.1f" if recipe.timber > 0.9 else "%.2f") % recipe.timber + " m³ of trunks nearby")
+	if recipe.has("by"):
+		parts.append("a " + Furniture.ALL[recipe.by].name.to_lower())
 	if recipe.has("fire"):
 		parts.append("a fire")
 	if recipe.get("place", "") == "water":

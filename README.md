@@ -2,9 +2,9 @@
 
 A survival game on an archipelago whose every tree is grown by
 [Arbrume](https://github.com/arbrume/arbrume). Cut off on a beach, you gather, fell trees and
-build boats to sail from tundra to rainforest.
+build a house, fish, hunt, and make boats to sail from tundra to rainforest.
 
-It is a demo and test bed for Arbrume, not a finished game: there are no animals or enemies yet.
+It is a demo and test bed for Arbrume, not a finished game: fish and deer are the only animals, and nothing hunts you.
 
 | | |
 |---|---|
@@ -55,12 +55,15 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/plant
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
 godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build.gd  # builds, furnishes, saves and takes down a hut
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutorial.gd  # the tutorial, step by step
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 ```
 
 ## Documentation
 
-- [Playing](docs/play.md): keys, survival, boats
+- [Playing](docs/play.md): keys, survival, building, fishing, deer, boats
 - [How the world is made](docs/world.md): the models and their sources
 - [Data files](docs/data.md): formats of worlds and plants
 - [Debug mode](docs/live.md): notes on the picture, mending the game while it runs
@@ -82,6 +85,8 @@ colours, the cut of the boots and the badges of the jacket, from:
 | Boots: biker boots, male and female ([shoes 03](https://static.makehumancommunity.org/assets/assetpacks/shoes03.html)) | Mindfront | CC BY 4.0 |
 | Movements: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
 | Backpacks | made by the script | GPL-3.0-or-later |
+
+The deer in `game/animals` are made by `tools/deer.py` alone: `python tools/deer.py game/animals/deer.glb`.
 
 The sounds in `game/sounds` are made by `tools/sounds.py`, which cuts, filters and mixes these recordings;
 wind, leaves, rain and surf are made by the script alone. RECORDINGS is the folder it reads, with the
