@@ -297,11 +297,12 @@ func _walk(delta: float) -> void:
 		if position.y <= ground or (not _airborne and position.y < ground + 0.45):
 			if velocity.y < -9.0:
 				blow = pow(-velocity.y - 8.0, 2.0) * 2.0
-			if _airborne and velocity.y < -2.0:
-				_tread(5.0)
+			var landed := _airborne and velocity.y < -2.0
 			position.y = ground
 			velocity.y = 0.0
 			_airborne = false
+			if landed:
+				_tread(5.0)
 		else:
 			_airborne = true
 	if blow > 0.0:

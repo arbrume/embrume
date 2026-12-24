@@ -21,6 +21,11 @@ crosses, the nearest first: number, species, size, and `model`, the index in `fl
 plant Arbrume grew. A tree counts when the line passes within its crown radius, so several can
 be listed. Grass and undergrowth are not named.
 
+`things` names what else is near that line: boats, fires, shelters, felled trunks, the rocks,
+stumps, fallen trunks and mushrooms of the forest floor, and the castaway when seen from behind.
+Those of the forest floor carry their kind (`THINGS` in `native/world/src/floor.rs`), place, size
+and `model`, which is again an index in `flora.json`.
+
 `--new --script=res://checks/note.gd --note=FOLDER --out=FILE.png` shows the same view again in a
 game of its own, to compare before and after.
 
@@ -31,6 +36,7 @@ game of its own, to compare before and after.
 | Change | Command | What happens |
 |---|---|---|
 | scripts, shaders | `push` | replaced in the running game, which keeps its values. When a file does not compile, the former version stays |
+| `live.gd` | `handover FOLDER` | it does the reload itself and cannot replace itself: `push` refuses it, and pushes nothing |
 | nodes built at the start, new classes, Rust, models, world or plant data | `handover FOLDER` | the build in that `game` folder loads minimised, then goes on at the same place, and the old one closes |
 
 `push` runs no `_ready` or `setup` again: what those build changes with a handover. `wait` ends

@@ -34,9 +34,27 @@ stream banks, and coconut palms on warm strands. Four are taken away:
 - trees that stand under the crown of one about as tall.
 
 `flora` then grows each species with Arbrume at three ages, two plants each, and makes their
-levels of detail. Each uses a preset of Arbrume, except the Norway spruce, whose species file is in
-`native/world/species`. The small plants of the ground and of the sea floor are grown the same way,
+levels of detail. Each starts from a preset of Arbrume, except the Norway spruce, whose species file
+is in `native/world/species`. `species.rs` adds roots that show and a trunk that spreads into them
+to most trees, witches' brooms to silver firs and mistletoe to black poplars. The small plants of the ground and of the sea floor are grown the same way,
 but the game scatters them around you.
+
+## Forest floor (`floor.rs`, `native/godot/src/scenery.rs`)
+
+`flora` also makes the things that are no plants, with `arbrume-floor`: rocks of four shapes, sawn
+and snapped stumps, fallen trunks with or without their root plate, and mushrooms. Each kind has a
+few models, of set sizes, decay and moss.
+
+The game places them, and no file lists them: what lies on a plot of 36 m follows from the
+position alone, so it is the same at every visit. Each plot is cut into cells that hold one thing
+at most, if it is clear of the trees and of what already lies there:
+
+- dead wood, 9 m: under the trees, more where it is moist, conifer, birch or broadleaf by biome.
+  A trunk lies only where the ground is close to a straight line under it;
+- rocks, 4.5 m: more on slopes, along streams and in some fields, sunk deeper on steep ground;
+- mushrooms, 3 m: in moist shade, many in some places and none in most.
+
+The same shapes stop a walker, or carry one up a low step. Every share is chosen by eye.
 
 ## Weather and sky (`weather.rs`, `sky.gdshader`, `clouds.gdshader`)
 

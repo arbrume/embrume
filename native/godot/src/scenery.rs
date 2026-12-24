@@ -109,7 +109,7 @@ impl Scenery {
         self.land.normal(x, z)
     }
 
-    /// Feet of the trees that may stand on a plot, with the radius to leave free.
+    /// Feet of the trees that may stand on a plot.
     fn trees(&self, center: [f32; 2]) -> Vec<Vector2> {
         let Ok(trees) = self.land.trees.read() else { return Vec::new() };
         let reach = 0.5 * PLOT + 6.0;
@@ -338,6 +338,14 @@ impl Scenery {
         }
         place.y = ground;
         place
+    }
+
+    /// Kind of the thing that feet at `at` rest on, if any.
+    pub fn under(&self, at: Vector3) -> Option<usize> {
+        let ground = self.land.height(at.x, at.z);
+        let plots = self.near(at.x, at.z, 6.0);
+        let tops = plots.iter().flat_map(|p| p.iter()).filter(|l| l.is_solid()).filter_map(|l| Some((l.kind, self.surface(l, at.x, at.z, 0.2)?)));
+        tops.filter(|(_, top)| *top > ground && (at.y - top).abs() < 0.1).max_by(|a, b| a.1.total_cmp(&b.1)).map(|(kind, _)| kind)
     }
 
     /// Whether a place is in a thing or within `margin` of one.

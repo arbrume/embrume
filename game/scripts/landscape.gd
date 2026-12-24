@@ -13,6 +13,8 @@ var sounds := Sounds.new()
 var _ground_material := ShaderMaterial.new()
 var _materials := {}
 var _data := ""
+## Values of the noise texture, for what is told of the ground without the shaders.
+var _dice := PackedFloat32Array()
 
 
 func setup(loaded: EmbrumeWorld, data: String) -> bool:
@@ -53,11 +55,25 @@ func _keep(image: Image) -> Texture2D:
 func _noise() -> Image:
 	var random := RandomNumberGenerator.new()
 	random.seed = world.seed()
-	var values := PackedFloat32Array()
-	values.resize(512 * 512)
-	for k in values.size():
-		values[k] = random.randf()
-	return Image.create_from_data(512, 512, false, Image.FORMAT_RF, values.to_byte_array())
+	_dice.resize(512 * 512)
+	for k in _dice.size():
+		_dice[k] = random.randf()
+	return Image.create_from_data(512, 512, false, Image.FORMAT_RF, _dice.to_byte_array())
+
+
+## `value_noise` of the shaders.
+func _value_noise(p: Vector2) -> float:
+	var i := Vector2i(p.floor())
+	var f := p - p.floor()
+	f = f * f * (Vector2(3, 3) - 2.0 * f)
+	var read := func(x: int, y: int) -> float: return _dice[posmod(i.y + y, 512) * 512 + posmod(i.x + x, 512)]
+	return lerpf(lerpf(read.call(0, 0), read.call(1, 0), f.x), lerpf(read.call(0, 1), read.call(1, 1), f.x), f.y)
+
+
+## `fractal` of the shaders.
+func _fractal(p: Vector2) -> float:
+	return (0.5 * _value_noise(p) + 0.27 * _value_noise(p * 2.03 + Vector2(17.1, 17.1))
+			+ 0.15 * _value_noise(p * 4.1 + Vector2(5.3, 5.3)) + 0.08 * _value_noise(p * 8.3 + Vector2(1.7, 1.7)))
 
 
 func _setup_ground(folder: String) -> bool:
@@ -183,14 +199,18 @@ func _add_streams() -> void:
 	add_child(node)
 
 
-## What a foot comes down on, as `terrain.gdshader` paints it: the second half of the name of a sheet of steps.
+## What a foot at `at` comes down on: the second half of the name of a sheet of steps. The ground
+## is told as `terrain.gdshader` paints it.
 func footing(at: Vector3) -> String:
+	# No sheet is of steps on wood: those on stone, as hard, stand for stumps and trunks too.
+	if forest.under(at) != "":
+		return "stone"
 	var y := world.height(at.x, at.z)
 	if y < 0.02:
 		return "water"
 	# Mean temperature, moisture, light under the trees, wetness.
 	var ground := world.ground(at.x, at.z)
-	var steep := 1.0 - world.normal(at.x, at.z).y
+	var steep := _slope(at)
 	if ground.w > 14.5:
 		return "water"
 	if ground.w > 12.5:
@@ -199,15 +219,24 @@ func footing(at: Vector3) -> String:
 		return "snow"
 	if steep > 0.27:
 		return "stone"
-	if y < 2.2:
-		return "sand"
 	if steep > 0.18 and ground.z > 0.5:
 		return "gravel"
+	# Halfway through the `beach` and the `stony` of the shader: sand in the bays, pebbles on open coasts.
+	var place := Vector2(at.x, at.z)
+	if y + (_fractal(place / 6.3 + Vector2(40, 40)) - 0.5) * 1.2 < 2.35:
+		return "gravel" if _fractal(place / 420.0) + steep * 1.5 > 0.56 else "sand"
 	if ground.w > 8.7:
 		return "mud"
 	if ground.z < 0.55:
 		return "needles" if ground.x < 8.5 else "litter"
 	return "sand" if ground.y < 0.16 and ground.x > 21.0 else "grass"
+
+
+## One minus the vertical part of the normal, over the 3 m that the shader takes.
+func _slope(at: Vector3) -> float:
+	var dx := world.height(at.x + 3.0, at.z) - world.height(at.x - 3.0, at.z)
+	var dz := world.height(at.x, at.z + 3.0) - world.height(at.x, at.z - 3.0)
+	return 1.0 - Vector3(-dx, 6.0, -dz).normalized().y
 
 
 ## Share of the ring points at `reach` meters around where `there` holds.

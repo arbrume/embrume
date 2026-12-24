@@ -9,6 +9,7 @@ const MUSHROOMS: Array[String] = ["bolete", "fly_agaric", "chanterelle", "bonnet
 
 var _main: Node
 var _folder := ""
+var _failures := 0
 
 
 func run(main: Node) -> void:
@@ -26,6 +27,7 @@ func run(main: Node) -> void:
 	for kind in KINDS + MUSHROOMS:
 		var all: Array = found.get(kind, [])
 		_say(all.size() >= 3, "%s: %d found" % [kind, all.size()])
+	_look_up(found)
 	_walk(found)
 	if _folder:
 		for kind in KINDS + MUSHROOMS:
@@ -33,7 +35,8 @@ func run(main: Node) -> void:
 			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _leaves(a) < _leaves(b))
 			for k in mini(2, all.size()):
 				await _picture(all[k], "%s_%d" % [kind, k])
-	get_tree().quit()
+	print("floor: %s" % ("all good" if _failures == 0 else "%d failures" % _failures))
+	get_tree().quit(mini(_failures, 1))
 
 
 ## Things of every kind, from places drawn over the land.
@@ -51,6 +54,15 @@ func _find() -> Dictionary:
 				found[t.what] = []
 			found[t.what].append(t)
 	return found
+
+
+## The model told for a thing is one of its kind in `flora.json`.
+func _look_up(found: Dictionary) -> void:
+	var models: Array = JSON.parse_string(FileAccess.get_file_as_string(_main.data + "/flora/flora.json")).models
+	var wrong := 0
+	for kind: String in found:
+		wrong += found[kind].filter(func(t: Dictionary) -> bool: return models[t.model].key != kind).size()
+	_say(wrong == 0, "%d things with a model of another kind" % wrong)
 
 
 ## A walker crosses things of every kind from four sides.
@@ -103,3 +115,4 @@ func _picture(t: Dictionary, called: String) -> void:
 
 func _say(good: bool, what: String) -> void:
 	print("ok    " if good else "FAIL  ", what)
+	_failures += int(not good)

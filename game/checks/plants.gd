@@ -46,4 +46,5 @@ func run(main: Node) -> void:
 			node.queue_free()
 	if missing == 0:
 		print("ok    %d plants" % keys.size())
-	get_tree().quit()
+	print("plants: %s" % ("all good" if missing == 0 else "%d failures" % missing))
+	get_tree().quit(mini(missing, 1))

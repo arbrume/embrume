@@ -236,7 +236,13 @@ impl EmbrumeForest {
         self.placer.as_ref().is_some_and(|p| p.scenery.holds(at, margin))
     }
 
-    /// The rocks, stumps and fallen trunks around a place: kind, model, place, size.
+    /// Kind of the rock, stump or fallen trunk that feet at `at` rest on; empty on the ground.
+    #[func]
+    fn under(&self, at: Vector3) -> GString {
+        GString::from(self.placer.as_ref().and_then(|p| p.scenery.under(at)).map_or("", |kind| THINGS[kind]))
+    }
+
+    /// The rocks, stumps, fallen trunks and mushrooms around a place: kind, model, place, size.
     #[func]
     fn things(&self, at: Vector3, reach: f32) -> Array<VarDictionary> {
         let mut out = Array::new();
@@ -244,7 +250,7 @@ impl EmbrumeForest {
         for l in p.scenery.near(at.x, at.z, reach).iter().flat_map(|plot| plot.iter()).filter(|l| l.at.distance_to(at) < reach) {
             let mut d = VarDictionary::new();
             d.set("what", THINGS[l.kind]);
-            d.set("model", l.which as i32);
+            d.set("model", p.model(l) as i32);
             d.set("place", l.at);
             d.set("size", l.form.half * l.scale * 2.0);
             d.set("height", l.form.height * l.scale);

@@ -79,7 +79,7 @@ pub struct Level {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Model {
-    /// Index of the species in the world, or of the plant in the undergrowth.
+    /// Index of the species in the world; the undergrowth, then the things, are numbered after the trees.
     pub species: usize,
     pub key: String,
     pub height: f32,

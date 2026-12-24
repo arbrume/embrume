@@ -47,7 +47,7 @@ func _ready() -> void:
 			"--live": _live = true
 			"--resume": _resume = parts[1]
 			"--script": _check = parts[1]
-	if _resume != "":
+	if _resume != "" and not restarted:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 	_bind_keys()
 	if not world.open(folder):

@@ -196,8 +196,12 @@ impl Placer {
         }
     }
 
+    /// Index in `flora.json` of the model of a thing.
+    pub fn model(&self, l: &Lying) -> usize {
+        self.of_species[PLANTS.len() + UNDERGROWTH.len() + l.kind][l.which]
+    }
+
     fn things(&self, view: &View, lists: &mut Lists) {
-        let first = PLANTS.len() + UNDERGROWTH.len();
         for plot in self.scenery.near(view.eye.x, view.eye.z, THING_REACH * view.quality) {
             for l in plot.iter() {
                 let size = (l.form.half * l.scale).max(l.form.height * l.scale);
@@ -207,7 +211,7 @@ impl Placer {
                 if away > reach || (away > 12.0 && !view.sees(d, 6.0)) {
                     continue;
                 }
-                let model = self.of_species[first + l.kind][l.which];
+                let model = self.model(l);
                 self.put(lists, model, &lying(l), away, &[0.10 * reach, 0.36 * reach, reach]);
             }
         }
