@@ -25,7 +25,8 @@ static func write(game: Node, copy := "") -> bool:
 		boats = crafting.boats.map(func(b: Boat) -> Dictionary:
 			return {kind = b.kind, species = b.species, at = _three(b.global_position), yaw = b.global_rotation.y}),
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
-			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw}),
+			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {})}),
+		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed,
 	}
 	var to := copy if copy != "" else file_of(game)
 	var file := FileAccess.open(to + ".new", FileAccess.WRITE)
@@ -75,7 +76,12 @@ static func read(game: Node, copy := "") -> bool:
 	for b: Dictionary in state.boats:
 		game.crafting.launch(b.kind, int(b.species), _vector(b.at), b.yaw)
 	for p: Dictionary in state.places:
-		game.crafting.put(p.kind, _vector(p.at), p.yaw)
+		if Furniture.ALL.has(p.kind):
+			game.crafting.put(p.kind, _vector(p.at), p.yaw, {fuel = p.fuel, store = p.store} if p.has("fuel") else {})
+	game.crafting.building.restore(state.get("houses", []))
+	player.tool = state.get("tool", "axe")
+	game.tutorial.step = int(state.get("lesson", -1))
+	game.herds.killed = state.get("killed", {})
 	game.crafting.home = _vector(state.home)
 	if int(state.aboard) >= 0:
 		player.board(game.crafting.boats[int(state.aboard)])

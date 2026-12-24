@@ -6,6 +6,7 @@ extends Node
 
 var game: Node
 var failures := 0
+var called := "play"
 var folder := ""
 var parts: PackedStringArray = ["walk", "gather", "fell", "build", "sail", "save"]
 
@@ -22,7 +23,7 @@ func run(main: Node) -> void:
 	await wait(1.0)
 	for part in parts:
 		await call(part)
-	print("play: %s" % ("all good" if failures == 0 else "%d failures" % failures))
+	print("%s: %s" % [called, "all good" if failures == 0 else "%d failures" % failures])
 	DirAccess.remove_absolute(Saving.path)
 	get_tree().quit(mini(failures, 1))
 
@@ -36,12 +37,42 @@ func check(good: bool, what: String) -> void:
 	failures += int(not good)
 
 
-func picture(called: String) -> void:
+func picture(title: String) -> void:
 	if folder != "":
 		while not get_tree().paused and not game.landscape.forest.settled():
 			await get_tree().process_frame
 		await wait(0.5)
-		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [folder, called])
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [folder, title])
+
+
+func recipe(key: String) -> Dictionary:
+	return Items.RECIPES.filter(func(r: Dictionary) -> bool: return r.key == key)[0]
+
+
+## Sets the castaway down at a place, on the ground or the floor there.
+func stand(at: Vector3) -> void:
+	at.y = game.crafting.building.stand(at, game.world.height(at.x, at.z))
+	game.player.position = at
+	game.player.velocity = Vector3.ZERO
+
+
+## Level, open ground without a trunk within `room` meters, the best about the first beach.
+func clearing(room: float) -> Vector3:
+	var best := Vector3.INF
+	var score := INF
+	for k in 9000:
+		var p: Vector3 = game.crafting.home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 12.0
+		p.y = game.world.height(p.x, p.z)
+		if p.y < 2.2 or p.y > 80.0 or game.world.normal(p.x, p.z).y < 0.98 or game.world.ground(p.x, p.z).w > 8.0:
+			continue
+		var steep := 0.0
+		for j in 8:
+			steep = maxf(steep, absf(game.world.height(p.x + cos(j * TAU / 8) * room, p.z + sin(j * TAU / 8) * room) - p.y))
+		var trees: int = game.world.trees_near(p.x, p.z, room).size()
+		if steep + trees * 3.0 < score:
+			score = steep + trees * 3.0
+			best = p
+	return best
 
 
 func look_at_point(at: Vector3) -> void:
@@ -89,7 +120,7 @@ func fell() -> void:
 	var player: Player = game.player
 	for key: String in ["stick", "flint", "rope"]:
 		player.gain(key, 1)
-	game.crafting.make(Items.RECIPES[2])
+	game.crafting.make(recipe("axe"))
 	check(player.has("axe"), "made an axe")
 	var tree: Variant = null
 	for reach: float in [30.0, 80.0, 200.0, 500.0]:
@@ -138,10 +169,10 @@ func build() -> void:
 	player.position = game.crafting.home
 	for need: String in ["stick", "stone", "rope", "fibre", "cloth"]:
 		player.gain(need, 60)
-	game.crafting.make(Items.RECIPES[6])
+	game.crafting.make(recipe("shelter"))
 	player.position += Vector3(4, 0, 0)
 	player.position.y = game.world.height(player.position.x, player.position.z)
-	game.crafting.make(Items.RECIPES[5])
+	game.crafting.make(recipe("campfire"))
 	check(game.crafting.places.size() == 2, "built a shelter and a fire")
 	player.position += Vector3(0, 0, 4.5)
 	look_at_point(game.crafting.places[1].node.global_position + Vector3(-2, 0.6, 0))
@@ -187,7 +218,7 @@ func sail() -> void:
 		if game.landscape.depth(out.x, out.z) > 12.0:
 			break
 	for kind: String in Boat.KINDS:
-		var recipe: Dictionary = Items.RECIPES.filter(func(r: Dictionary) -> bool: return r.key == kind)[0]
+		var recipe: Dictionary = recipe(kind)
 		player.position = near - toward * 4.0
 		player.position.y = game.world.height(player.position.x, player.position.z)
 		player.yaw = atan2(-toward.x, -toward.z)

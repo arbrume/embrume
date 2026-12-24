@@ -62,6 +62,17 @@ at most, if it is clear of the trees and of what already lies there:
 
 The same shapes stop a walker, or carry one up a low step. Every share is chosen by eye.
 
+## Fish and deer (`fish.gd`, `shoals.gd`, `deer.gd`, `herds.gd`)
+
+Each kind of fish has a range of mean temperature, and of depth in the sea or of width in the streams;
+what a place holds follows from these. The game keeps up to 34 fish within 30 m of you, all made
+from one body with other proportions, fins and patterns.
+
+The map is cut into cells of 220 m. A little over half of those in a biome with deer have a herd,
+whose kind, number and place follow from the cell alone. The five species share one body and
+skeleton (`tools/deer.py`), scaled and coloured; the gaits are computed, not recorded. The ranges
+come from what is commonly known of the species; they, the numbers and the senses are set by hand.
+
 ## Weather and sky (`weather.rs`, `sky.gdshader`, `clouds.gdshader`)
 
 Everything is a function of the seed and the hour. Pressure systems drift east, and west in the trades. The wind follows

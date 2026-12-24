@@ -3,9 +3,8 @@ class_name Crafting
 extends Node3D
 
 signal said(text: String)
-
-## Width and length of the thatch of a shelter.
-const THATCH := Vector2(3.2, 3.05)
+## A store is to be opened, or the bag at a workshop when it is empty.
+signal opened(place: Dictionary)
 
 var player: Player
 var landscape: Landscape
@@ -15,12 +14,25 @@ var boats: Array[Boat] = []
 var places: Array[Dictionary] = []
 ## Where the castaway wakes after dying.
 var home := Vector3.ZERO
+var building := Building.new()
+
+var _clock := INF
+var _covered := {}
+
+
+func setup() -> void:
+	add_child(building)
+	building.setup(landscape, woods)
 
 
 func can_make(recipe: Dictionary) -> String:
 	for key: String in recipe.needs:
 		if not player.has(key, recipe.needs[key]):
 			return "missing: " + Items.ALL[key].name.to_lower()
+	if recipe.has("any") and _any(recipe.any) == "":
+		return "missing: " + recipe.any
+	if recipe.has("by") and not workshop(recipe.by):
+		return "needs a %s nearby" % Furniture.ALL[recipe.by].name.to_lower()
 	if recipe.has("fire") and fire_heat(player.position) <= 0.05:
 		return "needs a fire"
 	if recipe.has("timber"):
@@ -35,7 +47,7 @@ func can_make(recipe: Dictionary) -> String:
 			for t in near:
 				sum += t.volume
 			if sum < recipe.timber:
-				return "timber nearby: %.1f of %.1f m³" % [sum, recipe.timber]
+				return "timber nearby: %.2f of %.2f m³" % [sum, recipe.timber]
 	if recipe.get("place", "") == "water" and _launch_place() == Vector3.INF:
 		return "needs shallow water within 14 m"
 	return ""
@@ -46,11 +58,19 @@ func make(recipe: Dictionary) -> void:
 	if problem != "":
 		said.emit(recipe.name + ": " + problem)
 		return
+	var count: int = recipe.get("makes", 1)
+	if recipe.has("any"):
+		var used := _any(recipe.any)
+		player.gain(used, -1)
+		# A portion is about 350 g; a spit loses none of it to the embers.
+		count = maxi(roundi(Items.ALL[used].mass / 0.35), 1)
+	if recipe.has("fire") and workshop("spit"):
+		count += 1
 	for key: String in recipe.needs:
 		player.gain(key, -recipe.needs[key])
 	match recipe.get("place", ""):
 		"":
-			player.gain(recipe.key, recipe.makes)
+			player.gain(recipe.key, count)
 		"land":
 			var ahead := player.position + Basis(Vector3.UP, player.yaw) * Vector3(0, 0, -2.4)
 			ahead.y = landscape.world.height(ahead.x, ahead.z)
@@ -63,6 +83,22 @@ func make(recipe: Dictionary) -> void:
 			launch(recipe.key, species, _launch_place(), player.yaw)
 	landscape.sounds.chop()
 	said.emit("Made: " + recipe.name.to_lower())
+
+
+## The first thing in the bag of a sort, such as "fish"; empty when there is none.
+func _any(sort: String) -> String:
+	for key: String in player.bag:
+		if Items.ALL[key].get("sort", "") == sort:
+			return key
+	return ""
+
+
+## Pays for a piece or a thing that is built, once `can_make` agrees.
+func pay(what: Dictionary) -> void:
+	for key: String in what.needs:
+		player.gain(key, -what.needs[key])
+	if what.has("timber"):
+		woods.consume(woods.near(player.position), what.timber)
 
 
 ## Whether a trunk is thick and whole enough to be hollowed.
@@ -104,151 +140,174 @@ func boat_near(at: Vector3) -> Boat:
 	return null
 
 
-func put(kind: String, at: Vector3, yaw: float) -> void:
+## Stands a thing of `Furniture` on the ground or on a floor. `more` holds its fuel or contents.
+func put(kind: String, at: Vector3, yaw: float, more := {}) -> Dictionary:
+	var what: Dictionary = Furniture.ALL[kind]
 	var node := Node3D.new()
 	add_child(node)
 	node.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
-	if kind == "campfire":
-		_build_fire(node)
-	else:
-		_build_shelter(node)
+	Furniture.build(kind, node, landscape)
+	var place := {kind = kind, node = node, yaw = yaw}
+	if what.has("lit"):
+		place.fuel = float(more.get("fuel", what.lit))
+	if what.has("holds"):
+		place.store = {}
+		for key: String in more.get("store", {}):
+			place.store[key] = int(more.store[key])
+	if kind == "shelter":
 		home = at + Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.0)
-	places.append({kind = kind, node = node, yaw = yaw})
+	places.append(place)
+	_covered.clear()
+	return place
 
 
-func _build_fire(node: Node3D) -> void:
-	var grey := Landscape.plain(Color(0.42, 0.40, 0.38))
-	for k in 9:
-		var stone := MeshInstance3D.new()
-		stone.mesh = Shapes.stone(0.12, k)
-		stone.material_override = grey
-		stone.position = Vector3(cos(k * TAU / 9), 0.03, sin(k * TAU / 9)) * Vector3(0.45, 1, 0.45)
-		node.add_child(stone)
-	for k in 6:
-		var stick := MeshInstance3D.new()
-		stick.mesh = Shapes.log_mesh(0.7, 0.03, 0.8, landscape.wood_material("cut"), landscape.wood_material("cut"))
-		node.add_child(stick)
-		stick.position = Vector3(cos(k * TAU / 6) * 0.14, 0.2, sin(k * TAU / 6) * 0.14)
-		stick.look_at(node.global_position + Vector3(0, 0.65, 0), Vector3.RIGHT)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.55, 0.22)
-	light.omni_range = 16.0
-	light.light_energy = 3.0
-	light.shadow_enabled = true
-	light.position.y = 0.7
-	light.set_script(load("res://scripts/flicker.gd"))
-	node.add_child(light)
-	node.add_child(_particles(Color(1.0, 0.45, 0.10, 0.75), 0.16, 0.7, 40, true))
-	var smoke := _particles(Color(0.35, 0.35, 0.36, 0.12), 0.6, 5.0, 30, false)
-	smoke.position.y = 0.8
-	node.add_child(smoke)
+## Burns the fires down with the hours; rain eats those without a roof.
+func advance() -> void:
+	var past := clampf(sky.hours - _clock, 0.0, 48.0)
+	_clock = sky.hours
+	for p in places:
+		if p.has("fuel"):
+			var drowned: bool = sky.here.get("rain", 0.0) > 0.5 and p.fuel > 0.0 and not _roofed(p)
+			p.fuel = maxf(p.fuel - past * (1.6 if drowned else 1.0), 0.0)
+			p.node.get_node("burning").visible = p.fuel > 0.0
+	# Shadows of a fire draw all that stands about it six times: only the closest one casts them.
+	var closest: Node3D = null
+	for p in places:
+		if p.has("fuel") and p.fuel > 0.0:
+			p.node.get_node("burning/light").shadow_enabled = false
+			if Furniture.ALL[p.kind].has("warms") and (closest == null or p.node.global_position.distance_to(player.position) < closest.global_position.distance_to(player.position)):
+				closest = p.node
+	if closest:
+		closest.get_node("burning/light").shadow_enabled = true
 
 
-func _particles(color: Color, size: float, life: float, count: int, glow: bool) -> GPUParticles3D:
-	var out := GPUParticles3D.new()
-	out.amount = count
-	out.lifetime = life
-	var process := ParticleProcessMaterial.new()
-	process.direction = Vector3.UP
-	process.spread = 12.0
-	process.initial_velocity_min = 0.6
-	process.initial_velocity_max = 1.3
-	process.gravity = Vector3(0, 0.3, 0)
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	process.emission_sphere_radius = 0.16
-	var fade := Curve.new()
-	fade.add_point(Vector2(0, 0.6))
-	fade.add_point(Vector2(1, 0.0 if glow else 2.2))
-	fade.max_value = 3.0
-	var texture := CurveTexture.new()
-	texture.curve = fade
-	process.scale_curve = texture
-	var ramp := Gradient.new()
-	ramp.set_color(0, color)
-	ramp.set_color(1, Color(color, 0.0))
-	var shades := GradientTexture1D.new()
-	shades.gradient = ramp
-	process.color_ramp = shades
-	out.process_material = process
-	var quad := QuadMesh.new()
-	quad.size = Vector2(size, size)
-	var material := StandardMaterial3D.new()
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.vertex_color_use_as_albedo = true
-	var spot := GradientTexture2D.new()
-	spot.fill = GradientTexture2D.FILL_RADIAL
-	spot.fill_from = Vector2(0.5, 0.5)
-	spot.fill_to = Vector2(1.0, 0.5)
-	var soft := Gradient.new()
-	soft.set_color(0, Color.WHITE)
-	soft.set_color(1, Color(1, 1, 1, 0))
-	spot.gradient = soft
-	material.albedo_texture = spot
-	if glow:
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	quad.material = material
-	out.draw_pass_1 = quad
-	return out
-
-
-func _build_shelter(node: Node3D) -> void:
-	var wood := landscape.wood_material("cut")
-	var pole := func(a: Vector3, b: Vector3, radius: float) -> void:
-		var piece := MeshInstance3D.new()
-		piece.mesh = Shapes.log_mesh(a.distance_to(b), radius, 0.85, wood, wood)
-		node.add_child(piece)
-		piece.look_at_from_position(node.global_transform * ((a + b) * 0.5), node.global_transform * b, node.global_basis.x)
-	pole.call(Vector3(-1.3, -0.2, 0.6), Vector3(-1.3, 1.9, 0.6), 0.05)
-	pole.call(Vector3(1.3, -0.2, 0.6), Vector3(1.3, 1.9, 0.6), 0.05)
-	pole.call(Vector3(-1.6, 1.85, 0.6), Vector3(1.6, 1.85, 0.6), 0.05)
-	for k in 12:
-		var x := lerpf(-1.5, 1.5, k / 11.0)
-		pole.call(Vector3(x, 1.95, 0.75), Vector3(x + 0.05 * sin(k * 3.0), -0.1, -1.5), 0.035)
-	var thatch := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = THATCH
-	thatch.mesh = plane
-	thatch.material_override = landscape.thatch_material()
-	thatch.transform = _thatch()
-	node.add_child(thatch)
+func _roofed(place: Dictionary) -> bool:
+	if not place.has("roofed") or building.houses.size() + places.size() != place.seen:
+		place.seen = building.houses.size() + places.size()
+		place.roofed = building.cover(place.node.global_position).roof
+	return place.roofed
 
 
 ## Heat of the fires at a place, 1 beside one.
 func fire_heat(at: Vector3) -> float:
 	var heat := 0.0
 	for p in places:
-		if p.kind == "campfire":
-			heat = maxf(heat, 1.0 - smoothstep(1.5, 6.0, p.node.global_position.distance_to(at)))
+		var warms: float = Furniture.ALL[p.kind].get("warms", 0.0)
+		if warms > 0.0 and p.fuel > 0.0:
+			heat = maxf(heat, 1.0 - smoothstep(warms * 0.25, warms, p.node.global_position.distance_to(at)))
 	return heat
 
 
+## What keeps the weather off a place: a roof or not, and the share of the wind that is stopped.
+func cover(at: Vector3) -> Dictionary:
+	if _covered.is_empty() or _covered.at.distance_squared_to(at) > 0.1 or Time.get_ticks_msec() > _covered.until:
+		_covered = building.cover(at)
+		if in_lean_to(at):
+			_covered = {roof = true, walls = maxf(_covered.walls, 0.88)}
+		_covered.at = at
+		_covered.until = Time.get_ticks_msec() + 500
+	return _covered
+
+
 func sheltered(at: Vector3) -> bool:
+	return cover(at).roof
+
+
+## The lean-to one stands in, if any.
+func in_lean_to(at: Vector3) -> bool:
 	return places.any(func(p: Dictionary) -> bool: return p.kind == "shelter" and p.node.global_position.distance_to(at) < 2.3)
 
 
-## Share of the way between two places before it meets the thatch of a shelter.
+## Whether a workshop is close enough to work at.
+func workshop(kind: String) -> bool:
+	return places.any(func(p: Dictionary) -> bool: return p.kind == kind and p.node.global_position.distance_to(player.position) < 5.0)
+
+
+## The thing one looks at, within reach.
+func thing(eye: Vector3, forward: Vector3) -> Dictionary:
+	var best := {}
+	var score := 0.86
+	for p in places:
+		var what: Dictionary = Furniture.ALL[p.kind]
+		var to: Vector3 = p.node.global_position + Vector3(0, what.tall, 0) - eye
+		if p.kind != "shelter" and to.length() < 2.9 + what.room and to.normalized().dot(forward) > score:
+			score = to.normalized().dot(forward)
+			best = p
+	return best
+
+
+## What the action key does with a thing: a text, and an action when there is one.
+func offer(p: Dictionary) -> Dictionary:
+	var what: Dictionary = Furniture.ALL[p.kind]
+	if p.has("fuel"):
+		var burns := "%s — burns %d h more" % [what.name, ceili(p.fuel)] if p.fuel > 0.0 else "%s — burnt out" % what.name
+		var room := floori((what.most - p.fuel) / what.stick)
+		if room < 1:
+			return {text = burns}
+		if not player.has("stick"):
+			return {text = burns + " (sticks feed it)"}
+		return {text = "%s: add sticks" % burns, act = feed.bind(p)}
+	if p.has("store"):
+		return {text = "Open: %s" % what.name.to_lower(), act = opened.emit.bind(p)}
+	if p.kind == "bed":
+		if not sheltered(p.node.global_position):
+			return {text = "Straw bed — needs a roof"}
+		return {text = "Sleep until morning", act = func() -> void:
+			home = p.node.global_position + p.node.global_basis.x * 0.9
+			sleep()}
+	return {text = "Work at the %s" % what.name.to_lower(), act = opened.emit.bind({})}
+
+
+## Puts up to four sticks on a fire.
+func feed(p: Dictionary) -> void:
+	var what: Dictionary = Furniture.ALL[p.kind]
+	var count := mini(mini(floori((what.most - p.fuel) / what.stick), 4), player.bag.get("stick", 0))
+	player.gain("stick", -count)
+	p.fuel += count * what.stick
+	landscape.sounds.pick()
+
+
+## Takes a thing away: what it was made of and what it held come back to the bag, but not the
+## sticks of a fire.
+func take_away(p: Dictionary) -> void:
+	for list: Dictionary in [Furniture.ALL[p.kind].needs, p.get("store", {})]:
+		for key: String in list:
+			if key != "stick" or not p.has("fuel"):
+				player.gain(key, list[key])
+	p.node.queue_free()
+	places.erase(p)
+	_covered.clear()
+
+
+## Share of the way between two places that no roof, wall or floor crosses.
 func under_roof(from: Vector3, to: Vector3) -> float:
-	var free := 1.0
+	var free := building.free_way(from, to)
 	for p in places:
 		if p.kind != "shelter" or p.node.global_position.distance_to(from) > 10.0:
 			continue
-		var frame: Transform3D = (p.node.global_transform * _thatch()).affine_inverse()
+		var frame: Transform3D = (p.node.global_transform * Furniture.thatch()).affine_inverse()
 		var a := frame * from
 		var b := frame * to
 		if a.y * b.y >= 0.0:
 			continue
 		var share := a.y / (a.y - b.y)
 		var at := a.lerp(b, share)
-		if absf(at.x) < THATCH.x * 0.5 + 0.1 and absf(at.z) < THATCH.y * 0.5 + 0.1:
+		if absf(at.x) < Furniture.THATCH.x * 0.5 + 0.1 and absf(at.z) < Furniture.THATCH.y * 0.5 + 0.1:
 			free = minf(free, maxf(share - 0.2 / maxf(from.distance_to(to), 0.2), 0.0))
 	return free
 
 
-## Where the thatch lies on its poles.
-func _thatch() -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, -atan2(2.05, 2.25)), Vector3(0, 0.98, -0.38))
+## Keeps a walker out of walls and of what stands about.
+func push_out(at: Vector3) -> Vector3:
+	at = building.push_out(at)
+	for p in places:
+		var room: float = Furniture.ALL[p.kind].room
+		var off: Vector3 = at - p.node.global_position
+		if room > 0.0 and absf(off.y) < 1.2 and Vector2(off.x, off.z).length() < room + 0.2:
+			var flat := Vector2(off.x, off.z).normalized() if Vector2(off.x, off.z).length() > 0.001 else Vector2.RIGHT
+			at.x = p.node.global_position.x + flat.x * (room + 0.2)
+			at.z = p.node.global_position.z + flat.y * (room + 0.2)
+	return at
 
 
 ## Sleeps to seven in the morning.

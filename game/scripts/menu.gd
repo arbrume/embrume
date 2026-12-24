@@ -6,6 +6,7 @@ signal save_asked
 signal quit_asked
 signal choice_asked
 signal restart_asked
+signal lessons_asked
 
 const PATH := "user://settings.cfg"
 
@@ -16,6 +17,8 @@ var values := {quality = 1.0, scale = 1.0, volume = 0.8, mouse = 1.0, fullscreen
 var _landscape: Landscape
 var _third := CheckButton.new()
 var _restart: Button
+## Whether the tutorial runs, for the words of its button.
+var _lessons: Button
 
 
 func setup(landscape: Landscape) -> void:
@@ -81,6 +84,7 @@ func _build() -> void:
 	column.add_child(_third)
 	_button(column, "Back to the game", open.bind(false))
 	_button(column, "Change castaway", choice_asked.emit)
+	_lessons = _button(column, "Tutorial", lessons_asked.emit)
 	_restart = _button(column, "Restart", _ask_restart)
 	_button(column, "Save", save_asked.emit)
 	_button(column, "Save and quit", quit_asked.emit)

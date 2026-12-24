@@ -91,8 +91,14 @@ func hold(tool: Node3D) -> void:
 	tool.transform = Transform3D(Basis(thumb.cross(-fingers), thumb, -fingers), fingers * 0.085 + palm * 0.03 + thumb * 0.12)
 
 
-func armed(shown: bool) -> void:
-	_tool.visible = shown
+func tool(which: String) -> Node3D:
+	return _tool.get_child(0).get_node(which)
+
+
+## Shows one of the tools in the hand, or none for an empty name.
+func armed(which: String) -> void:
+	for part in _tool.get_child(0).get_children():
+		part.visible = part.name == which
 
 
 ## Only the shadow stays when one looks through the eyes of the castaway.

@@ -2,6 +2,9 @@
 class_name Landscape
 extends Node3D
 
+## Length over which a stream widens from its source, in meters, chosen by eye.
+const SPRING := 9.0
+
 var world: EmbrumeWorld
 var forest := EmbrumeForest.new()
 var sea := EmbrumeSea.new()
@@ -149,12 +152,11 @@ func wood_material(kind: String) -> Material:
 	return _materials[kind]
 
 
-## Dry grass laid on a roof.
+## Straw laid on roofs and beds.
 func thatch_material() -> Material:
 	if not _materials.has("thatch"):
-		var material := plain(Color(0.86, 0.78, 0.62), 1.0)
-		material.set_shader_parameter("albedo_map", _picture("ground/dry_grass_a"))
-		material.set_shader_parameter("repeat", Vector2(1.6, 1.4))
+		var material := ShaderMaterial.new()
+		material.shader = load("res://shaders/thatch.gdshader")
 		_materials["thatch"] = material
 	return _materials["thatch"]
 
@@ -177,10 +179,11 @@ func _add_streams() -> void:
 			var ahead := line[mini(k + 1, line.size() - 1)]
 			var behind := line[maxi(k - 1, 0)]
 			var along := Vector3(ahead.x - behind.x, 0, ahead.z - behind.z).normalized()
-			var side := Vector3(-along.z, 0, along.x) * (p.w * 0.5 + 0.8)
 			var middle := Vector3(p.x, p.y, p.z)
 			if k > 0:
 				way += middle.distance_to(Vector3(behind.x, behind.y, behind.z))
+			# A spring widens over its first meters.
+			var side := Vector3(-along.z, 0, along.x) * (p.w * 0.5 + 0.8) * clampf(way / SPRING, 0.05, 1.0)
 			var pair := [middle - side, middle + side, way]
 			if k > 0:
 				for c: Array in [[before[0], 0.0, before[2]], [before[1], 1.0, before[2]], [pair[0], 0.0, way], [before[1], 1.0, before[2]], [pair[1], 1.0, way], [pair[0], 0.0, way]]:
