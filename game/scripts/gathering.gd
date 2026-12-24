@@ -179,7 +179,8 @@ func pluck(t: Dictionary) -> int:
 	return 2 if t.height > 0.6 else 1
 
 
-## Marks a cell of a saved game as taken; those of the grass start with a g.
+## Marks a cell as taken, by its name in a saved game. A name that starts with a g is a tuft of
+## grass, which is no longer drawn.
 func restore(cell: String) -> void:
 	taken[cell] = true
 	if cell.begins_with("g"):

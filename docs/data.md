@@ -53,8 +53,9 @@ finds by offset and length. The structures are in `native/world/src/flora.rs`.
   made before a new one was added still load.
 - For a thing `trunk_radius` is the radius of what stops a walker and `crown_radius` half its
   length.
-- `species/KEY.toml` is the Arbrume species each tree was grown from: the preset with its
-  roots, the foot of its trunk, and the witches' brooms or the mistletoe on its branches.
+- `species/KEY.toml` is the Arbrume species each tree was grown from: the preset, with the values
+  of its own that `species.rs` lays over it (hazel), its roots, the foot of its trunk, and the
+  witches' brooms or the mistletoe on its branches.
 - A model has up to three meshes, the finest first, then an impostor: 8 × 8 views of 256
   texels in octahedral order.
 - A level marked `caster` is never seen: it casts the shadow of the plant.

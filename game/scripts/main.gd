@@ -8,7 +8,7 @@ extends Node3D
 ## Set by a restart: the scene loads again, and begins a new game.
 static var restarted := false
 
-var data := "C:/embrume/data-3"
+var data := "C:/embrume/data-4"
 var folder := "C:/embrume/worlds/w21"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()

@@ -142,7 +142,7 @@ static func _button(text: String, act: Callable, size := 17) -> Button:
 	return button
 
 
-## A square of a grid: the picture of a thing, how many, and a mark in the corner.
+## A square of a grid: the picture of a thing and how many. Without a key it is an empty square.
 func _slot(key: String, count: String, tip: String, chosen: bool, bright: bool) -> Button:
 	var slot := Button.new()
 	slot.focus_mode = Control.FOCUS_NONE
@@ -328,6 +328,7 @@ func _fill_recipes() -> void:
 		slot.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and event.double_click and event.button_index == MOUSE_BUTTON_LEFT:
 				recipe = k
+				times = 1
 				make())
 		_side_grid.add_child(slot)
 
