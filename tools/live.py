@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 HOME = Path(os.environ["APPDATA"], "Godot") if os.name == "nt" else Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"), "godot")
 USER = HOME / "app_userdata/Embrume"
 HOT = {".gd", ".gdshader", ".gdshaderinc"}
+# The script that does the reload: Godot crashes when it replaces itself.
+BUSY = ROOT / "game/scripts/live.gd"
 
 
 class Game:
@@ -121,11 +123,13 @@ def even(data):
 
 def push(files):
     """Copies the files and reloads them; puts the former ones back when they fail."""
-    link = game()
-    target = Path(link.door["game"])
     if not files:
         names = git("diff", "--name-only", "HEAD", "--", "game/scripts", "game/shaders").stdout.decode().split()
         files = [ROOT / n for n in names]
+    if BUSY in (Path(f).resolve() for f in files):
+        sys.exit("live.gd cannot be replaced while it runs: hand over to a new build instead; nothing was pushed")
+    link = game()
+    target = Path(link.door["game"])
     pushed = target / ".godot/pushed"
     before = {}
     for file in map(Path, files):

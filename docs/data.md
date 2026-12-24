@@ -5,7 +5,7 @@ The game reads three folders. None is kept in git: all are generated.
 | Folder | Made by | Size |
 |---|---|---|
 | world | `worldgen SEED FOLDER` | about 150 MB |
-| `DATA/flora` | `flora WORLD DATA/flora` | about 1.9 GB |
+| `DATA/flora` | `flora WORLD DATA/flora` | about 2.3 GB |
 | `DATA/ground`, `DATA/wood` | `python tools/ground.py TEXTURES DATA/ground` | about 100 MB |
 
 All numbers are little-endian. x points east, z south and y up; the origin is the middle of
@@ -47,7 +47,14 @@ list of `[x, level, z, width]`.
 `flora.json` describes models and textures; `flora.bin` holds their arrays, which the JSON
 finds by offset and length. The structures are in `native/world/src/flora.rs`.
 
-- Species below 28 are those of `world.json`; the next ones are the undergrowth.
+- Species below 28 are those of `world.json`; the next ones are the undergrowth, then the
+  things that are no plants: rocks, stumps, fallen trunks and mushrooms (`THINGS` in
+  `native/world/src/floor.rs`). The game finds the last two groups by `key`, so that plants
+  made before a new one was added still load.
+- For a thing `trunk_radius` is the radius of what stops a walker and `crown_radius` half its
+  length.
+- `species/KEY.toml` is the Arbrume species each tree was grown from: the preset with its
+  roots, the foot of its trunk, and the witches' brooms or the mistletoe on its branches.
 - A model has up to three meshes, the finest first, then an impostor: 8 × 8 views of 256
   texels in octahedral order.
 - A level marked `caster` is never seen: it casts the shadow of the plant.

@@ -20,12 +20,11 @@ func setup(land: Landscape) -> void:
 	var dark := Landscape.plain(Color(0.13, 0.12, 0.12), 0.35)
 	var shell := Landscape.plain(Color(0.07, 0.08, 0.13), 0.3)
 	var husk := Landscape.plain(Color(0.30, 0.20, 0.11), 0.95)
-	var cap := Landscape.plain(Color(0.45, 0.24, 0.12), 0.5)
 	_meshes["stone"] = _with(Shapes.stone(0.11, 3), grey)
 	_meshes["flint"] = _with(Shapes.stone(0.07, 11), dark)
 	_meshes["mussel"] = _with(Shapes.stone(0.045, 23), shell)
 	_meshes["coconut"] = _with(Shapes.stone(0.12, 31), husk)
-	_meshes["mushroom"] = _with(_mushroom(), cap)
+	_meshes["mushroom"] = landscape.forest.thing("cep")
 	_meshes["stick"] = Shapes.log_mesh(0.95, 0.018, 0.6, landscape.wood_material("cut"), landscape.wood_material("cut"))
 	_meshes["fibre"] = _with(_reeds(Color(0.50, 0.46, 0.20)), null)
 	_meshes["berries"] = _with(_bush(), null)
@@ -36,17 +35,6 @@ func _with(mesh: ArrayMesh, material: Material) -> ArrayMesh:
 		for k in mesh.get_surface_count():
 			mesh.surface_set_material(k, material)
 	return mesh
-
-
-func _mushroom() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	var cap := SphereMesh.new()
-	cap.radius = 0.055
-	cap.height = 0.055
-	cap.is_hemisphere = true
-	tool.append_from(cap, 0, Transform3D(Basis(), Vector3(0, 0.07, 0)))
-	tool.append_from(Shapes.rod(0.09, 0.014), 0, Transform3D(Basis(), Vector3(0, 0.04, 0)))
-	return tool.commit()
 
 
 func _reeds(color: Color) -> ArrayMesh:

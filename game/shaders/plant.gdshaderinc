@@ -29,14 +29,13 @@ vec3 sway(vec3 at, vec3 foot, vec4 place, float height, float phase) {
 // Height over which the foot of a plant follows the ground, in meters.
 const float SETTLED = 2.5;
 
-// Draws the downhill side of the foot of a standing plant out to the ground; its uphill
-// side is in the ground already.
+// Lays the foot and the roots of a standing plant along the slope of the ground.
 vec3 settle(vec3 at, mat4 model) {
 	vec3 foot = model[3].xyz;
 	float above = max(at.y - foot.y, 0.0) / SETTLED, aside = distance(at.xz, foot.xz);
-	if (above < 1.0 && aside < 4.0 && model[1].y > 0.999 * length(model[1].xyz)) {
-		float drop = min(land_height(at.xz) - land_height(foot.xz), 0.0);
-		at.y += drop * (1.0 - above) * (1.0 - above) * (1.0 - smoothstep(2.0, 4.0, aside));
+	if (above < 1.0 && aside < 9.0 && model[1].y > 0.999 * length(model[1].xyz)) {
+		float rise = land_height(at.xz) - land_height(foot.xz);
+		at.y += rise * (1.0 - above) * (1.0 - above) * (1.0 - smoothstep(7.0, 9.0, aside));
 	}
 	return at;
 }

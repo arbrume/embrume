@@ -99,6 +99,11 @@ static func _things(game: Node, from: Vector3, way: Vector3, reach: float) -> Ar
 		var pair := Geometry3D.get_closest_points_between_segments(from, from + way * reach, t.a, t.b)
 		if pair[0].distance_to(pair[1]) < t.diameter * 0.5 + 0.2:
 			out.append({what = "felled trunk", species = game.world.species(t.species).key, distance = snappedf(from.distance_to(pair[0]), 0.1)})
+	for t: Dictionary in game.landscape.forest.things(from + way * minf(reach, 40.0) * 0.5, minf(reach, 40.0) * 0.5 + 5.0):
+		var end: Vector3 = t.along * t.size * 0.5
+		var pair := Geometry3D.get_closest_points_between_segments(from, from + way * reach, t.place - end, t.place + end)
+		if pair[0].distance_to(pair[1]) < (t.height if end else t.size) * 0.6 + 0.1:
+			out.append({what = t.what, model = t.model, size = snappedf(t.size, 0.01), place = _numbers(t.place), distance = snappedf(from.distance_to(pair[0]), 0.1)})
 	if game.player.third:
 		look.call("the castaway", game.player.position + Vector3.UP, 0.9)
 	return out

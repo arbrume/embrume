@@ -8,7 +8,7 @@ extends Node3D
 ## Set by a restart: the scene loads again, and begins a new game.
 static var restarted := false
 
-var data := "C:/embrume/data"
+var data := "C:/embrume/data-2"
 var folder := "C:/embrume/worlds/w21"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
@@ -47,7 +47,7 @@ func _ready() -> void:
 			"--live": _live = true
 			"--resume": _resume = parts[1]
 			"--script": _check = parts[1]
-	if _resume != "":
+	if _resume != "" and not restarted:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 	_bind_keys()
 	if not world.open(folder):

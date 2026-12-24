@@ -20,6 +20,8 @@ var _key := Crypto.new().generate_random_bytes(16).hex_encode()
 var _peers: Array[Dictionary] = []
 var _ears := Ears.new()
 var _leaving := false
+## Process of the new build while it loads, until it has the game.
+var _successor := 0
 ## Errors heard since the last reload began.
 var _recent: Array[Dictionary] = []
 
@@ -71,6 +73,8 @@ func setup(main: Node) -> void:
 
 func _exit_tree() -> void:
 	OS.remove_logger(_ears)
+	if _successor > 0 and OS.is_process_running(_successor):
+		OS.kill(_successor)
 	var door: Variant = JSON.parse_string(FileAccess.get_file_as_string(DOOR))
 	if door is Dictionary and door.get("key") == _key:
 		DirAccess.remove_absolute(DOOR)
@@ -158,6 +162,9 @@ func _run(code: String) -> Dictionary:
 ## Reads scripts and shaders again from their files. Objects keep their values; when one file
 ## fails, all go back to what they were.
 func _reload(files: Array) -> Dictionary:
+	# Godot crashes when a script is replaced while one of its functions runs.
+	if (get_script() as GDScript).resource_path in files:
+		return {failed = "live.gd cannot be replaced while it runs: hand over to a new build instead"}
 	var before := {}
 	for file: String in files:
 		if ResourceLoader.has_cached(file):
@@ -235,6 +242,7 @@ func _hand_over(folder: String) -> Dictionary:
 		if kept.begins_with("--world=") or kept.begins_with("--data="):
 			arguments.append(kept)
 	var pid := OS.create_process(OS.get_executable_path(), arguments)
+	_successor = pid
 	game.hud.say("A new build is loading.")
 	var patience := Time.get_ticks_msec() + 120000
 	while not FileAccess.file_exists(READY):
@@ -242,12 +250,14 @@ func _hand_over(folder: String) -> Dictionary:
 		if pid < 0 or not OS.is_process_running(pid) or Time.get_ticks_msec() > patience:
 			if pid > 0 and OS.is_process_running(pid):
 				OS.kill(pid)
+			_successor = 0
 			_leaving = false
 			game.hud.say("The new build does not start: this one goes on.")
 			return {failed = "the new build does not start"}
 	while not game.playing or annotate.visible:
 		await get_tree().process_frame
 	_pack()
+	_successor = 0
 	# The reply leaves before the game does.
 	get_tree().create_timer(0.3).timeout.connect(get_tree().quit)
 	return {pid = pid}
@@ -255,15 +265,12 @@ func _hand_over(folder: String) -> Dictionary:
 
 ## Writes the game and what a save leaves out: speeds, waves, the window.
 func _pack() -> void:
-	var path := Saving.path
-	Saving.path = PARCEL
-	Saving.write(game)
-	Saving.path = path
+	Saving.write(game, PARCEL)
 	var player: Player = game.player
 	var state := {
 		time = game.time, pitch = player.pitch, yaw = player.yaw, velocity = player.velocity, stamina = player.stamina, soaked = player.soaked,
 		speed = game.sky.speed, paused = game.menu.visible, mode = DisplayServer.window_get_mode(),
-		size = DisplayServer.window_get_size(), place = DisplayServer.window_get_position(), save = path,
+		size = DisplayServer.window_get_size(), place = DisplayServer.window_get_position(), save = Saving.path,
 		boats = game.crafting.boats.map(func(b: Boat) -> Array:
 			return [b.global_transform, b.linear_velocity, b.angular_velocity, b.sail, b.rudder, b.bilge]),
 	}
@@ -292,9 +299,8 @@ static func take_over(main: Node, eye: Vector3) -> Dictionary:
 
 ## In the new game: goes on where the old one stopped.
 static func restore(main: Node, state: Dictionary) -> void:
-	Saving.path = PARCEL
-	Saving.read(main)
 	Saving.path = state.save
+	Saving.read(main, PARCEL)
 	var player: Player = main.player
 	main.time = state.time
 	main.sky.speed = state.speed

@@ -121,10 +121,7 @@ func _send() -> void:
 	_image.save_png(folder + "/picture.png")
 	marked.save_png(folder + "/marked.png")
 	if game.player.body:
-		var path := Saving.path
-		Saving.path = folder + "/save.json"
-		Saving.write(game)
-		Saving.path = path
+		Saving.write(game, folder + "/save.json")
 	var note := {
 		number = number, text = _text.text, at = Time.get_datetime_string_from_system(), folder = ProjectSettings.globalize_path(folder),
 		marks = _marks(), state = Sight.state(game),

@@ -8,6 +8,10 @@ func run(main: Node) -> void:
 	game = main
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var live: Live = game.get_children().filter(func(n: Node) -> bool: return n is Live)[0]
+	Saving.path = "user://check-%d.json" % OS.get_process_id()
+	var older := FileAccess.open(Saving.path, FileAccess.WRITE)
+	older.store_string("an older game")
+	older.close()
 	var kept := {}
 	live.annotate.noted.connect(func(note: Dictionary) -> void: kept.merge(note))
 	await wait(2.0)
@@ -34,9 +38,16 @@ func run(main: Node) -> void:
 		check(FileAccess.file_exists(kept.folder + "/" + file), "the note has its %s" % file)
 		DirAccess.remove_absolute(kept.folder + "/" + file)
 	DirAccess.remove_absolute(kept.folder)
+	live._pack()
+	check(FileAccess.get_file_as_string(Saving.path) == "an older game", "a note and a handover leave the saved game alone")
+	check(Saving.write(game) and FileAccess.get_file_as_string(Saving.path + ".old") == "an older game", "the next save keeps the older one")
+	for file: String in [Live.HANDOVER, Live.PARCEL, Saving.path, Saving.path + ".old"]:
+		DirAccess.remove_absolute(file)
 	game.player.gain("stone", 7)
 	var reply := await live._reload(["res://scripts/player.gd", "res://shaders/sea.gdshader"])
 	check(reply.get("reloaded", []).size() == 2 and game.player.has("stone", 7), "a reload keeps the values")
+	reply = await live._reload(["res://scripts/player.gd", "res://scripts/live.gd"])
+	check("hand over" in reply.get("failed", ""), "live.gd is not replaced while it runs")
 	print("live: %s" % ("all good" if failures == 0 else "%d failures" % failures))
 	get_tree().quit(mini(failures, 1))
 

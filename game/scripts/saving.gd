@@ -10,8 +10,9 @@ static func file_of(game: Node) -> String:
 	return path if path != "" else "user://save-%s.json" % game.world.mark()
 
 
-## Writes the game and tells whether it could. The save found by this run is kept as `.old`.
-static func write(game: Node) -> bool:
+## Writes the game and tells whether it could. The save found by this run is kept as `.old`;
+## a copy written to the file `copy` leaves the saved game alone.
+static func write(game: Node, copy := "") -> bool:
 	var player: Player = game.player
 	var crafting: Crafting = game.crafting
 	var state := {
@@ -26,15 +27,16 @@ static func write(game: Node) -> bool:
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw}),
 	}
-	var to := file_of(game)
+	var to := copy if copy != "" else file_of(game)
 	var file := FileAccess.open(to + ".new", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(state)):
 		push_error("cannot write %s" % to)
 		return false
 	file.close()
-	if not _kept and FileAccess.file_exists(to):
-		DirAccess.rename_absolute(to, to + ".old")
-	_kept = true
+	if copy == "":
+		if not _kept and FileAccess.file_exists(to):
+			DirAccess.rename_absolute(to, to + ".old")
+		_kept = true
 	return DirAccess.rename_absolute(to + ".new", to) == OK
 
 
@@ -43,9 +45,9 @@ static func set_aside(game: Node) -> bool:
 	return write(game) and DirAccess.rename_absolute(file_of(game), file_of(game) + ".before") == OK
 
 
-## Restores the saved game; false when there is none for this world.
-static func read(game: Node) -> bool:
-	var from := file_of(game)
+## Restores the saved game, or the `copy` of one; false when there is none for this world.
+static func read(game: Node, copy := "") -> bool:
+	var from := copy if copy != "" else file_of(game)
 	if not FileAccess.file_exists(from):
 		return false
 	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(from))
