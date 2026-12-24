@@ -19,6 +19,7 @@ uniform vec3 hull_sizes[HULLS];
 uniform int hull_count = 0;
 
 varying vec2 rest;
+varying float lift;
 varying vec3 world;
 
 float floor_depth(vec2 xz) {
@@ -45,6 +46,15 @@ bool in_hull(vec3 at) {
 	return false;
 }
 
+// Height of the breaker that comes in over the shallows before it runs up the sand.
+float breaker(vec2 now, float depth) {
+	float front = mix(2.2 * run_up + 0.5, 0.0, clamp(now.x / 0.45, 0.0, 1.0));
+	float d = depth - front;
+	// Steep towards the shore, long behind.
+	float shape = exp(-pow(d / (d < 0.0 ? 0.10 : 0.30), 2.0));
+	return shape * smoothstep(0.0, 0.2, now.x) * smoothstep(0.52, 0.42, now.x) * now.y;
+}
+
 void vertex() {
 	rest = clipmap(VERTEX, MODEL_MATRIX[3].xyz);
 	float depth = max(floor_depth(rest), 0.0);
@@ -61,7 +71,13 @@ void vertex() {
 			d += vec3(-w.x / k * drawn * s, drawn * cos(angle), -w.y / k * drawn * s);
 		}
 	}
-	world = vec3(rest.x + d.x, d.y, rest.y + d.z);
+	lift = 0.0;
+	float raw_depth = floor_depth(rest);
+	if (raw_depth < 4.0 && away < 600.0) {
+		vec2 now = surge(rest);
+		lift = swash(now) * smoothstep(3.0 * run_up + 0.6, 0.0, raw_depth) + 0.75 * run_up * breaker(now, raw_depth);
+	}
+	world = vec3(rest.x + d.x, d.y + lift, rest.y + d.z);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
@@ -134,10 +150,19 @@ void fragment() {
 	// Foam where crests fold over and where the waves run up the shore.
 	float lace = fractal(rest / 1.7 + r3 * 0.5) * 0.6 + fractal(rest / 0.42 - wind_drift.zw * 0.1) * 0.4;
 	float break_line = smoothstep(0.88, 0.55, fold) * smoothstep(6.0, 17.0, wind.z);
-	float swash = 0.5 + 0.5 * sin(depth * 2.4 + clock * 0.75 + fractal(rest / 9.0) * 5.0);
-	float shore = smoothstep(1.7 + significant, 0.0, depth) * mix(0.35, 1.0, swash) * clamp(0.35 + significant, 0.0, 1.0);
+	float shore = 0.0;
+	if (depth < 4.0) {
+		vec2 now = surge(rest);
+		float film = lift + depth;
+		float rush = smoothstep(0.40, 0.46, now.x) * smoothstep(0.78, 0.60, now.x);
+		// The breaker, the lip of the water that runs up, and the lace it leaves on its way back.
+		shore = 1.05 * smoothstep(0.25, 0.8, breaker(now, depth));
+		shore = max(shore, 1.25 * rush * smoothstep(0.04 + 0.16 * run_up, 0.0, film));
+		shore = max(shore, 0.62 * smoothstep(0.42, 0.55, now.x) * smoothstep(1.0, 0.65, now.x) * smoothstep(1.2 * run_up + 0.2, 0.0, depth));
+		shore = max(shore, 0.36 * smoothstep(1.2 + significant, 0.0, depth));
+	}
 	float foam = smoothstep(0.72, 0.92, lace + max(break_line, shore) * 0.45) * smoothstep(0.0, 0.35, break_line + shore);
-	foam = clamp(foam + smoothstep(0.12, 0.0, behind) * 0.4, 0.0, 1.0);
+	foam = clamp(foam + smoothstep(0.05, 0.0, behind) * 0.3, 0.0, 1.0);
 	foam *= exp(-away / 2500.0);
 
 	float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(view, below ? -n : n), 0.0, 1.0), 5.0);

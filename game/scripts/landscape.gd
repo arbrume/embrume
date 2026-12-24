@@ -311,3 +311,5 @@ func follow(camera: Camera3D, time: float) -> void:
 	forest.follow(eye, -camera.global_basis.z)
 	water_material.set_shader_parameter("waves", sea.waves(time))
 	water_material.set_shader_parameter("significant", sea.significant_height())
+	# Close to the run-up of Stockdon and others (2006) on a beach of 1 in 12, with a little swell.
+	RenderingServer.global_shader_parameter_set("run_up", minf(0.16 + 0.38 * sea.significant_height(), 1.0))

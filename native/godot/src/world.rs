@@ -8,6 +8,8 @@ use embrume_world::climate::{Biome, latitude, seasonality};
 use embrume_world::grid::{Grid, SIZE};
 use embrume_world::pack::{MAPS, Meta, TEMPERATURE, TILE, TILES, Tree, read_trees};
 
+use crate::edges;
+
 /// What the threads share of a world.
 pub struct Land {
     pub meta: Meta,
@@ -39,13 +41,15 @@ impl Land {
         if heights.v.len() != heights.n * heights.n || [ground.len(), canopy.len()] != [4 * cells; 2] || biome.len() != cells {
             return Err("a map of the world has the wrong size".into());
         }
-        let (first, trees) = read_trees(&folder.join("trees.bin"))?;
+        let (first, mut trees) = read_trees(&folder.join("trees.bin"))?;
         let mark = mark(bytemuck::cast_slice(&trees), mark(bytemuck::cast_slice(&heights.v), 0xcbf2_9ce4_8422_2325));
+        let ground: Vec<[u8; 4]> = bytemuck::pod_collect_to_vec(&ground);
+        edges::soften(&mut trees, &first, &heights, &ground);
         Ok(Self {
             mark,
             meta,
             heights,
-            ground: bytemuck::pod_collect_to_vec(&ground),
+            ground,
             biome,
             canopy: bytemuck::pod_collect_to_vec(&canopy),
             first,
