@@ -26,6 +26,21 @@ vec3 sway(vec3 at, vec3 foot, vec4 place, float height, float phase) {
 	return out_at;
 }
 
+// Height over which the foot of a plant follows the ground, in meters.
+const float SETTLED = 2.5;
+
+// Draws the downhill side of the foot of a standing plant out to the ground; its uphill
+// side is in the ground already.
+vec3 settle(vec3 at, mat4 model) {
+	vec3 foot = model[3].xyz;
+	float above = max(at.y - foot.y, 0.0) / SETTLED, aside = distance(at.xz, foot.xz);
+	if (above < 1.0 && aside < 4.0 && model[1].y > 0.999 * length(model[1].xyz)) {
+		float drop = min(land_height(at.xz) - land_height(foot.xz), 0.0);
+		at.y += drop * (1.0 - above) * (1.0 - above) * (1.0 - smoothstep(2.0, 4.0, aside));
+	}
+	return at;
+}
+
 // Share of a level drawn at a distance: it fades in after `range.x` and out before `range.y`.
 float level_share(float away, vec2 range) {
 	float fade_in = range.x > 0.0 ? smoothstep(range.x, range.x / 0.9, away) : 1.0;
