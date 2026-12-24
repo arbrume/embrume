@@ -107,6 +107,18 @@ func seen(shown: bool) -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
+## Puts the pack on, or takes it off.
+func carry(pack: bool) -> void:
+	for mesh in _meshes:
+		for k in mesh.mesh.get_surface_count():
+			var from: BaseMaterial3D = mesh.mesh.surface_get_material(k)
+			if from.resource_name == "pack":
+				var none := StandardMaterial3D.new()
+				none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				none.albedo_color.a = 0.0
+				mesh.set_surface_override_material(k, _material(from) if pack else none)
+
+
 ## Does something once, unless the legs are busy.
 func act(deed: String) -> void:
 	var part: Array = DEEDS[deed]

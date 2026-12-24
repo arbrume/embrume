@@ -49,6 +49,8 @@ var felt := 15.0
 ## Seen from behind, or through the eyes.
 var third := true
 var body: Character
+## Where the castaway lies, or null while up.
+var lying: Variant = null
 
 var _swing := 0.0
 var _hand := Node3D.new()
@@ -292,6 +294,10 @@ func _room(from: Vector3, to: Vector3) -> float:
 
 ## Moves the body like the castaway: it turns to where it goes, or to what it works at.
 func _pose(delta: float) -> void:
+	if lying != null:
+		body.global_transform = lying
+		body.advance(delta, "idle")
+		return
 	var pace := Vector2(velocity.x, velocity.z).length()
 	if boat:
 		var seated := boat.kind != "raft"
