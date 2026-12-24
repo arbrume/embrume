@@ -12,7 +12,7 @@ use embrume_world::flora::Packer;
 use embrume_world::floor::{self, THINGS};
 use embrume_world::grid::{SIZE, draw};
 use embrume_world::pack::{TILE, TILES, read_trees};
-use embrume_world::species::{PLANTS, SPECIES, UNDERGROWTH, ecosystem, write_species};
+use embrume_world::species::{PLANTS, UNDERGROWTH, ecosystem, write_species};
 
 const USAGE: &str = "usage: flora WORLD_DIR OUT_DIR";
 
@@ -46,7 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (k, plant) in UNDERGROWTH.iter().enumerate() {
         let spec = VariantSpec {
             name: plant.key.to_owned(),
-            species: arbrume_species(plant.model, Path::new(SPECIES))?,
+            species: arbrume_species(plant.model, Path::new("."))?,
             age: plant.age,
             count: 2,
             seed: 40 + k as u64,
@@ -60,7 +60,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let species = |key: &str| {
         let plant = PLANTS.iter().find(|p| p.key == key).ok_or(format!("no tree {key}"))?;
-        Ok(arbrume_species(plant.model, Path::new(SPECIES))?)
+        Ok(arbrume_species(plant.model, Path::new("."))?)
     };
     for thing in floor::make(&species)? {
         let kind = THINGS.iter().position(|k| *k == thing.key).ok_or("a thing without a kind")?;

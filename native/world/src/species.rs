@@ -19,7 +19,7 @@ pub struct Plant {
     /// Common name.
     pub name: &'static str,
     pub latin: &'static str,
-    /// Arbrume preset, or a species file of `native/world/species`.
+    /// Arbrume preset.
     pub model: &'static str,
     /// Largest height, in meters.
     pub height: f32,
@@ -43,9 +43,6 @@ pub struct Plant {
     pub dry: f32,
 }
 
-/// Folder of the species files of the game.
-pub const SPECIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/species");
-
 macro_rules! plants {
     ($($key:ident $name:literal $latin:literal $model:literal h $h:literal a $a:literal d $d:literal light $l:tt moist $m:tt warm $t:tt clear $c:literal crown $r:literal wood $green:literal $dry:literal;)*) => {
         &[$(Plant { key: stringify!($key), name: $name, latin: $latin, model: $model, height: $h, age: $a, dbh: $d,
@@ -56,7 +53,7 @@ macro_rules! plants {
 /// Every species, north to south.
 pub const PLANTS: &[Plant] = plants! {
     downy_birch "Downy birch" "Betula pubescens" "birch_like" h 14.0 a 110.0 d 0.35 light [14.5, 7.0] moist [0.55, 0.45] warm [7.0, 6.5] clear 0.60 crown 0.20 wood 930.0 620.0;
-    norway_spruce "Norway spruce" "Picea abies" "norway_spruce.toml" h 38.0 a 350.0 d 0.90 light [9.0, 10.0] moist [0.65, 0.38] warm [8.0, 5.2] clear 0.22 crown 0.12 wood 800.0 450.0;
+    norway_spruce "Norway spruce" "Picea abies" "spruce_like" h 38.0 a 350.0 d 0.90 light [9.0, 10.0] moist [0.65, 0.38] warm [8.0, 5.2] clear 0.22 crown 0.12 wood 800.0 450.0;
     scots_pine "Scots pine" "Pinus sylvestris" "pine_like" h 28.0 a 350.0 d 0.80 light [14.5, 6.5] moist [0.36, 0.36] warm [10.0, 7.0] clear 0.50 crown 0.16 wood 850.0 520.0;
     larch "European larch" "Larix decidua" "larch_like" h 32.0 a 350.0 d 0.90 light [15.0, 6.0] moist [0.52, 0.40] warm [6.5, 5.5] clear 0.60 crown 0.14 wood 900.0 590.0;
     grey_willow "Grey-leaved willow" "Salix glauca" "thicket_shrub" h 3.6 a 60.0 d 0.08 light [15.0, 6.0] moist [0.60, 0.45] warm [5.0, 5.5] clear 0.50 crown 0.60 wood 850.0 450.0;
@@ -166,7 +163,7 @@ fn guests(key: &str) -> &'static str {
 
 /// Writes the species file each tree is grown from in `folder`, and returns its name there.
 pub fn write_species(plant: &Plant, folder: &Path) -> Result<String, Box<dyn Error>> {
-    let mut file: toml::Table = arbrume_species(plant.model, Path::new(SPECIES))?.to_toml_string()?.parse()?;
+    let mut file: toml::Table = arbrume_species(plant.model, Path::new("."))?.to_toml_string()?.parse()?;
     file.extend(guests(plant.key).parse::<toml::Table>()?);
     if let Some([roots, trunk]) = roots(plant.key) {
         file.insert("roots".to_owned(), roots.into());
