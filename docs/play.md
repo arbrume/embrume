@@ -31,6 +31,10 @@ Keys are named by their place on a US keyboard, and work at the same place on an
 beside the saved one, in the `user://` folder of Godot, as `save-….json.before`, until the next
 restart; take `.before` off its name to play it again.
 
+What you hear tells of the place: steps sound of the ground they fall on, streams and surf get louder
+as you come closer, crowns rustle in the wind. Birds sing where the climate suits them, most around
+dawn, crickets on warm nights and cicadas in the heat.
+
 ## Staying alive
 
 - **Warmth** follows the air, the height, the wind and wet clothes. Fire dries and warms;
