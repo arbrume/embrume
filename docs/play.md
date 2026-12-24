@@ -58,8 +58,20 @@ dawn, crickets on warm nights and cicadas in the heat.
 
 ## First day
 
-Pluck fibre for a rope, then make an axe of a stick, a flint and the rope. Fell trees near the
-shore: boats are built from trunks lying within 45 m.
+Pluck fibre for a rope, then make an axe of a stick, a flint and the rope. Any tuft of tall grass, sedge
+or reed gives fibre, from the top of the beach on: look at it and press E. Fell trees near the shore:
+boats are built from trunks lying within 45 m.
+
+## The bag
+
+Tab shows what you carry on the left and what can be made of it on the right. Recipes you can make now
+are bright, with how many times; the others are dim, and a small picture in the corner of some is the
+workshop they need. Click one to see what it takes: what you have against what is needed, in red where it
+falls short. Choose how many and press **Make**, or double click the recipe to make one. The tabs above
+the recipes keep one sort of them.
+
+Click a thing in the bag to read about it. A double click or a right click eats a food or takes a tool in
+the hand. Beside an open store, a click moves all of a kind over and a right click one.
 
 ## Building
 

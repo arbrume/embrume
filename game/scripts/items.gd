@@ -49,26 +49,55 @@ const ALL := {
 	"coat": {name = "Leather coat", mass = 2.6},
 }
 
+## Sorts of recipes, in the order of their tabs.
+const GROUPS: Array[String] = ["Tools", "Materials", "Food", "Boats"]
+
+## What a thing is good for or where it is found.
+const ABOUT := {
+	"stone": "Lies on beaches and slopes. For fires and hearths.",
+	"flint": "Dark, sharp stones of the beach. For edges and points.",
+	"stick": "Washed up on the beach, or under the trees.",
+	"fibre": "Stalks of any tall grass, sedge or reed.",
+	"rope": "Twisted stalks. Holds tools, frames and boats together.",
+	"cloth": "For sails. A loom makes it of less fibre.",
+	"axe": "Fells trees. Their trunks are what one builds with.",
+	"torch": "Lights the way at night, for as long as it is carried.",
+	"rod": "Look at the water and click to cast.",
+	"spear": "Click to throw it at deer.",
+	"coat": "Keeps the cold out as long as it is dry.",
+	"hide": "Of deer. A tanning frame turns it into leather.",
+	"leather": "Two make a coat, at a workbench.",
+	"mussel": "Sit at the edge of the sea. Far better cooked.",
+	"cooked_mussel": "Quick food for the first days.",
+	"cooked_fish": "A big fish gives several portions.",
+	"cooked_venison": "A spit over the fire gives one more portion.",
+	"smoked_fish": "Fills more than grilled fish.",
+	"smoked_venison": "The most filling food there is.",
+	"raft": "Slow and steady. Its trunks must be of wood that floats green.",
+	"dugout": "One thick trunk, hollowed out. Paddled, and narrow.",
+	"karve": "The fastest under sail, and closest to the wind.",
+}
+
 const RECIPES := [
-	{key = "rope", name = "Rope", needs = {"fibre": 4}, makes = 1},
-	{key = "cloth", name = "Woven cloth", needs = {"fibre": 10}, makes = 1},
-	{key = "axe", name = "Flint axe", needs = {"stick": 1, "flint": 1, "rope": 1}, makes = 1},
-	{key = "torch", name = "Torch", needs = {"stick": 1, "fibre": 3}, makes = 1},
-	{key = "cooked_mussel", name = "Cooked mussels", needs = {"mussel": 1}, makes = 1, fire = true},
-	{key = "rod", name = "Fishing rod", needs = {"stick": 2, "rope": 1}, makes = 1},
-	{key = "spear", name = "Spear", needs = {"stick": 2, "flint": 1, "rope": 1}, makes = 1},
-	{key = "cooked_fish", name = "Grilled fish", needs = {}, any = "fish", makes = 1, fire = true},
-	{key = "cooked_venison", name = "Roast venison", needs = {"venison": 1}, makes = 1, fire = true},
-	{key = "smoked_fish", name = "Smoked fish", needs = {"stick": 1}, any = "fish", makes = 1, by = "smoking_rack"},
-	{key = "smoked_venison", name = "Smoked venison", needs = {"venison": 1, "stick": 1}, makes = 1, by = "smoking_rack"},
-	{key = "cloth", name = "Woven cloth, on a loom", needs = {"fibre": 6}, makes = 1, by = "loom"},
-	{key = "leather", name = "Leather", needs = {"hide": 1}, makes = 1, by = "tanning_frame"},
-	{key = "coat", name = "Leather coat", needs = {"leather": 2, "rope": 1}, makes = 1, by = "workbench"},
+	{key = "rope", name = "Rope", group = "Materials", needs = {"fibre": 4}, makes = 1},
+	{key = "cloth", name = "Woven cloth", group = "Materials", needs = {"fibre": 10}, makes = 1},
+	{key = "axe", name = "Flint axe", group = "Tools", needs = {"stick": 1, "flint": 1, "rope": 1}, makes = 1},
+	{key = "torch", name = "Torch", group = "Tools", needs = {"stick": 1, "fibre": 3}, makes = 1},
+	{key = "cooked_mussel", name = "Cooked mussels", group = "Food", needs = {"mussel": 1}, makes = 1, fire = true},
+	{key = "rod", name = "Fishing rod", group = "Tools", needs = {"stick": 2, "rope": 1}, makes = 1},
+	{key = "spear", name = "Spear", group = "Tools", needs = {"stick": 2, "flint": 1, "rope": 1}, makes = 1},
+	{key = "cooked_fish", name = "Grilled fish", group = "Food", needs = {}, any = "fish", makes = 1, fire = true},
+	{key = "cooked_venison", name = "Roast venison", group = "Food", needs = {"venison": 1}, makes = 1, fire = true},
+	{key = "smoked_fish", name = "Smoked fish", group = "Food", needs = {"stick": 1}, any = "fish", makes = 1, by = "smoking_rack"},
+	{key = "smoked_venison", name = "Smoked venison", group = "Food", needs = {"venison": 1, "stick": 1}, makes = 1, by = "smoking_rack"},
+	{key = "cloth", name = "Woven cloth, on a loom", group = "Materials", needs = {"fibre": 6}, makes = 1, by = "loom"},
+	{key = "leather", name = "Leather", group = "Materials", needs = {"hide": 1}, makes = 1, by = "tanning_frame"},
+	{key = "coat", name = "Leather coat", group = "Tools", needs = {"leather": 2, "rope": 1}, makes = 1, by = "workbench"},
 	{key = "campfire", name = "Campfire", needs = {"stick": 8, "stone": 6}, place = "land"},
 	{key = "shelter", name = "Lean-to shelter", needs = {"stick": 14, "rope": 3, "fibre": 10}, place = "land"},
-	{key = "raft", name = "Raft", needs = {"rope": 8, "cloth": 3}, timber = 2.2, floats = 940.0, place = "water"},
-	{key = "dugout", name = "Dugout canoe", needs = {"stone": 4}, timber = 1.2, trunk = 0.55, place = "water"},
-	{key = "karve", name = "Sailing boat", needs = {"rope": 14, "cloth": 12}, timber = 5.0, place = "water"},
+	{key = "raft", name = "Raft", group = "Boats", needs = {"rope": 8, "cloth": 3}, timber = 2.2, floats = 940.0, place = "water"},
+	{key = "dugout", name = "Dugout canoe", group = "Boats", needs = {"stone": 4}, timber = 1.2, trunk = 0.55, place = "water"},
+	{key = "karve", name = "Sailing boat", group = "Boats", needs = {"rope": 14, "cloth": 12}, timber = 5.0, place = "water"},
 ]
 
 

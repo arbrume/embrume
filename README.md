@@ -55,6 +55,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/plant
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
 godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, and the screen of the bag, clicked; --parts=fibre,screen,keys plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build.gd  # builds, furnishes, saves and takes down a hut
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutorial.gd  # the tutorial, step by step
@@ -87,6 +88,8 @@ colours, the cut of the boots and the badges of the jacket, from:
 | Backpacks | made by the script | GPL-3.0-or-later |
 
 The deer in `game/animals` are made by `tools/deer.py` alone: `python tools/deer.py game/animals/deer.glb`.
+
+The icons in `game/icons` are cut out of painted sheets by `tools/icons.py`.
 
 The sounds in `game/sounds` are made by `tools/sounds.py`, which cuts, filters and mixes these recordings;
 wind, leaves, rain and surf are made by the script alone. RECORDINGS is the folder it reads, with the

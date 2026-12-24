@@ -21,9 +21,9 @@ func setup(game: Node) -> void:
 	_steps = [
 		{title = "Look around and walk", text = func() -> String: return "Turn with the mouse, walk with W A S D, run with Shift, jump with Space. V changes between the view from behind and that of the eyes.",
 			done = func() -> bool: return player.position.distance_to(_place) > 12.0},
-		{title = "Gather", text = func() -> String: return "Look at something on the ground and press E. Flint and sticks wash up on the beach; fibre grows as yellow tufts in the clearings.\n%s,  %s,  %s" % [count.call("stick", 1), count.call("flint", 1), count.call("fibre", 4)],
+		{title = "Gather", text = func() -> String: return "Look at something on the ground and press E. Flint and sticks wash up on the beach; any tuft of tall grass gives fibre, from the top of the beach on.\n%s,  %s,  %s" % [count.call("stick", 1), count.call("flint", 1), count.call("fibre", 4)],
 			done = func() -> bool: return player.has("axe") or (player.has("stick") and player.has("flint") and (player.has("fibre", 4) or player.has("rope")))},
-		{title = "Make an axe", text = func() -> String: return "Open the bag with Tab. Make a rope of the fibre, then an axe of the rope, the stick and the flint.",
+		{title = "Make an axe", text = func() -> String: return "Open the bag with Tab. Click the rope on the right, then Make; then the axe, of the rope, the stick and the flint.",
 			done = func() -> bool: return player.has("axe")},
 		{title = "Fell a tree", text = func() -> String: return "Walk up to a tree and strike it with the left button until it falls. Thin trees take few blows. Stay out from under it: the trunk is what you build with.",
 			done = func() -> bool: return game.woods.felled.size() > _was.felled},

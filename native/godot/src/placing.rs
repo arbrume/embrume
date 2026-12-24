@@ -1,6 +1,7 @@
 //! Which model stands where: pure computations, run on a worker thread.
 use std::f32::consts::TAU;
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, RwLock};
 
 use godot::builtin::Vector3;
 use rayon::prelude::*;
@@ -22,6 +23,11 @@ pub const LEVELS: [f32; 3] = [9.5, 27.0, 75.0];
 const SMALL_LEVELS: [f32; 3] = [5.0, 16.0, 60.0];
 /// Side of the cells that hold one small plant at most.
 const SMALL_CELL: f32 = 0.95;
+/// Grasses, reeds and sedges, whose stalks give fibre.
+const FIBROUS: &[&str] = &[
+    "beach_grass", "reed", "clump_grass", "hair_grass", "feather_grass", "savanna_grass", "wild_barley", "meadow_grass", "fescue",
+    "wood_sedge", "cotton_grass",
+];
 /// Distance at which the largest rocks and trunks are no longer drawn.
 const THING_REACH: f32 = 130.0;
 /// Trees closer than this are drawn behind the camera too, for their shadows.
@@ -53,6 +59,16 @@ pub struct Placer {
     slots: Vec<(usize, usize, bool)>,
     /// Models by species, from the shortest.
     of_species: Vec<Vec<usize>>,
+    /// Cells whose small plant was plucked.
+    plucked: RwLock<HashSet<[i32; 2]>>,
+}
+
+/// A tuft of grass at hand: its cell, its foot, its kind and its height.
+pub struct Tuft {
+    pub cell: [i32; 2],
+    pub at: Vector3,
+    pub key: &'static str,
+    pub height: f32,
 }
 
 type Lists = Vec<Vec<f32>>;
@@ -95,7 +111,7 @@ impl Placer {
         let first = PLANTS.len() + UNDERGROWTH.len();
         let form = |k: &usize| Form { height: shapes[*k].height, radius: shapes[*k].trunk_radius, half: shapes[*k].half };
         let forms = of_species[first..].iter().map(|list| list.iter().map(form).collect()).collect();
-        Self { scenery: Scenery::new(land.clone(), forms), land, shapes, slots, of_species }
+        Self { scenery: Scenery::new(land.clone(), forms), land, shapes, slots, of_species, plucked: RwLock::default() }
     }
 
     /// Model, scale and turn of a tree: of its species, one of the two closest in height.
@@ -221,18 +237,21 @@ impl Placer {
 
     fn undergrowth(&self, view: &View, lists: &mut Lists) {
         let reach = SMALL_LEVELS[2] * view.quality;
+        let Ok(plucked) = self.plucked.read() else { return };
         let n = (reach / SMALL_CELL) as i32;
         let (ci, cj) = ((view.eye.x / SMALL_CELL).floor() as i32, (view.eye.z / SMALL_CELL).floor() as i32);
         for j in cj - n..=cj + n {
             for i in ci - n..=ci + n {
-                let x = (i as f32 + draw(i, j, 901)) * SMALL_CELL;
-                let z = (j as f32 + draw(i, j, 902)) * SMALL_CELL;
+                let (x, z) = Self::foot([i, j]);
                 let away = (x - view.eye.x).hypot(z - view.eye.z);
                 if away > reach {
                     continue;
                 }
                 let y = self.land.height(x, z);
                 if away > 6.0 && !view.sees(Vector3::new(x, y, z) - view.eye, 3.0) {
+                    continue;
+                }
+                if plucked.contains(&[i, j]) {
                     continue;
                 }
                 let Some((kind, height)) = self.small(x, z, y, [i, j]) else { continue };
@@ -247,6 +266,35 @@ impl Placer {
                 let row = instance([x, y - 0.02, z], scale, draw(i, j, 904) * TAU, [draw(i, j, 905), draw(i, j, 906), 0.0, 0.0]);
                 self.put(lists, model, &row, away, &SMALL_LEVELS.map(|l| l * view.quality));
             }
+        }
+    }
+
+    /// Foot of the small plant of a cell, on the map.
+    fn foot([i, j]: [i32; 2]) -> (f32, f32) {
+        ((i as f32 + draw(i, j, 901)) * SMALL_CELL, (j as f32 + draw(i, j, 902)) * SMALL_CELL)
+    }
+
+    /// The tufts of fibrous grass on land within `reach` of a place.
+    pub fn tufts(&self, at: Vector3, reach: f32) -> Vec<Tuft> {
+        let n = (reach / SMALL_CELL).ceil() as i32;
+        let (ci, cj) = ((at.x / SMALL_CELL).floor() as i32, (at.z / SMALL_CELL).floor() as i32);
+        let tuft = |cell: [i32; 2]| {
+            let (x, z) = Self::foot(cell);
+            let y = self.land.height(x, z);
+            let foot = Vector3::new(x, y, z);
+            if y < 0.0 || foot.distance_to(at) > reach || self.plucked.read().is_ok_and(|p| p.contains(&cell)) {
+                return None;
+            }
+            let (kind, height) = self.small(x, z, y, cell)?;
+            let key = UNDERGROWTH[kind].key;
+            FIBROUS.contains(&key).then_some(Tuft { cell, at: foot, key, height })
+        };
+        (cj - n..=cj + n).flat_map(|j| (ci - n..=ci + n).map(move |i| [i, j])).filter_map(tuft).collect()
+    }
+
+    pub fn pluck(&self, cell: [i32; 2]) {
+        if let Ok(mut p) = self.plucked.write() {
+            p.insert(cell);
         }
     }
 

@@ -145,6 +145,67 @@ pub fn trunk(key: &str, foot: f32) -> f32 {
     if roots(key).is_some() { foot * std::f32::consts::FRAC_1_SQRT_2 } else { foot }
 }
 
+/// What sets a species apart from the preset it is grown from, laid over its file. Hazel is a
+/// stool of many straight stems with broad toothed leaves, that keeps its shaded branches: the
+/// preset sheds them all with age. Every number is chosen by eye.
+fn own(key: &str) -> &'static str {
+    match key {
+        "hazel" => {
+            r#"
+            [bark]
+            color = [0.2, 0.15, 0.105]
+            young_color = [0.19, 0.15, 0.085]
+            [foliage]
+            color = [0.115, 0.225, 0.05]
+            density = 1.0
+            inclination_deg = 65.0
+            length = 0.06
+            per_node = 1
+            width_ratio = 0.8
+            [foliage.margin]
+            depth = 0.09
+            kind = "serrate"
+            teeth = 22
+            [foliage.twig]
+            divergence_deg = 180.0
+            leaves = 7
+            length = 0.18
+            [geometry]
+            tip_radius = 0.0025
+            [growth]
+            stem_angle = 17.0
+            stem_spread = 0.4
+            stems = 15
+            [growth.gravitropic_setpoint]
+            by_order = [12.0, 50.0, 70.0]
+            [growth.internode_length]
+            by_order = [0.13, 0.085, 0.07, 0.06]
+            [growth.self_organization]
+            shedding_threshold = 0.002
+            [growth.shoot_length]
+            by_order = [0.62, 0.36, 0.26, 0.2]
+            [variation]
+            scale = [1.2, 1.6]
+            [variation.jitter]
+            "growth.stems" = 0.2
+            "#
+        }
+        _ => "",
+    }
+}
+
+/// Lays the values of `over` on those of `file`, table by table.
+fn lay(file: &mut toml::Table, over: toml::Table) {
+    for (key, value) in over {
+        match (file.get_mut(&key), value) {
+            (Some(toml::Value::Table(below)), toml::Value::Table(above)) => lay(below, above),
+            (_, value) => {
+                file.insert(key, value);
+            }
+        }
+    }
+}
+
 /// What lives on the branches of a species: the witches' brooms that the rust
 /// *Melampsorella caryophyllacearum* makes silver fir grow, and mistletoe.
 fn guests(key: &str) -> &'static str {
@@ -164,6 +225,7 @@ fn guests(key: &str) -> &'static str {
 /// Writes the species file each tree is grown from in `folder`, and returns its name there.
 pub fn write_species(plant: &Plant, folder: &Path) -> Result<String, Box<dyn Error>> {
     let mut file: toml::Table = arbrume_species(plant.model, Path::new("."))?.to_toml_string()?.parse()?;
+    lay(&mut file, own(plant.key).parse()?);
     file.extend(guests(plant.key).parse::<toml::Table>()?);
     if let Some([roots, trunk]) = roots(plant.key) {
         file.insert("roots".to_owned(), roots.into());

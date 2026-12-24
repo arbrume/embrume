@@ -19,16 +19,12 @@ var _message := Label.new()
 var _message_time := 0.0
 var _air := Label.new()
 var _boat := Label.new()
-var _panel := PanelContainer.new()
-var _bag_list := VBoxContainer.new()
-var _made_list := VBoxContainer.new()
+var bag := Bag.new()
 var _map := TextureRect.new()
 var _marker := Polygon2D.new()
 var _explored_texture: ImageTexture
 var _dial := Control.new()
 var builder: Builder
-## The store that is open beside the bag, if any.
-var _store := {}
 var _bar := PanelContainer.new()
 var _bar_lines: Array[Label] = []
 var _tools := Label.new()
@@ -49,13 +45,18 @@ func setup(who: Player, air: Sky3D, land: Landscape, craft: Crafting) -> void:
 	add_child(root)
 	_build_gauges(root)
 	_build_texts(root)
-	_build_bag(root)
+	bag.setup(who, craft)
+	# Right of the lesson and the gauges, under the line that tells what was made.
+	bag.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	bag.position += Vector2(200, 65)
+	root.add_child(bag)
 	_build_map(root)
 	_build_bar(root)
 	_build_lesson(root)
 	player.said.connect(say)
 	crafting.said.connect(say)
 	crafting.opened.connect(open_store)
+	crafting.launched.connect(open_bag.bind(false))
 
 
 func _style(color: Color, round_by := 4) -> StyleBoxFlat:
@@ -154,30 +155,6 @@ func _draw_dial() -> void:
 	_dial.draw_colored_polygon(PackedVector2Array([to * (long + 6), to * long + side * 5, to * long - side * 5]), color)
 
 
-func _build_bag(root: Control) -> void:
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_panel.custom_minimum_size = Vector2(980, 560)
-	_panel.position += Vector2(-490, -280)
-	_panel.add_theme_stylebox_override("panel", _style(Color(0.06, 0.08, 0.09, 0.90), 8))
-	_panel.visible = false
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 26)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 40)
-	for list: VBoxContainer in [_bag_list, _made_list]:
-		var scroll := ScrollContainer.new()
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.custom_minimum_size = Vector2(340 if list == _bag_list else 540, 540)
-		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_theme_constant_override("separation", 6)
-		scroll.add_child(list)
-		columns.add_child(scroll)
-	margin.add_child(columns)
-	_panel.add_child(margin)
-	root.add_child(_panel)
-
-
 func _panel_at(root: Control, panel: PanelContainer, inside: Control) -> void:
 	panel.add_theme_stylebox_override("panel", _style(Color(0.06, 0.08, 0.09, 0.72), 8))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -264,18 +241,16 @@ func say(text: String) -> void:
 
 ## Opens a store beside the bag; with an empty one, the bag alone.
 func open_store(place: Dictionary) -> void:
-	open_bag(true)
-	_store = place
-	_fill_bag()
+	open_bag(true, place)
 
 
-func open_bag(open: bool) -> void:
-	_store = {}
+func open_bag(open: bool, store := {}) -> void:
 	bag_open = open
-	_panel.visible = open
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	if open:
-		_fill_bag()
+		bag.open(store)
+	else:
+		bag.visible = false
 
 
 func open_map(open: bool) -> void:
@@ -283,88 +258,6 @@ func open_map(open: bool) -> void:
 	_map.visible = open
 	if open:
 		_explored_texture.update(explored)
-
-
-func _fill_bag() -> void:
-	for list in [_bag_list, _made_list]:
-		for child in list.get_children():
-			child.queue_free()
-	var title := _label(22)
-	title.text = "Bag — %.1f kg" % player.weight()
-	_bag_list.add_child(title)
-	if not _store.is_empty():
-		_fill_store()
-		return
-	for key: String in player.bag:
-		var item: Dictionary = Items.ALL[key]
-		var text := "%d × %s" % [player.bag[key], item.name]
-		if item.has("food"):
-			var button := Button.new()
-			button.text = text + "  — eat"
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.pressed.connect(func() -> void:
-				player.eat(key)
-				_fill_bag())
-			_bag_list.add_child(button)
-		else:
-			var label := _label(17)
-			label.text = text
-			_bag_list.add_child(label)
-	var head := _label(22)
-	head.text = "Make"
-	_made_list.add_child(head)
-	var tip := _label(15)
-	tip.text = "Shelters, fires, storage and workshops: close the bag and press B."
-	_made_list.add_child(tip)
-	for recipe: Dictionary in Items.RECIPES:
-		if recipe.get("place", "") == "land":
-			continue
-		var problem := crafting.can_make(recipe)
-		var button := Button.new()
-		button.text = "%s   —   %s%s" % [recipe.name, Items.describe(recipe), "" if problem == "" else "\n" + problem]
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.disabled = problem != ""
-		button.pressed.connect(func() -> void:
-			crafting.make(recipe)
-			if recipe.has("place"):
-				open_bag(false)
-			else:
-				_fill_bag())
-		_made_list.add_child(button)
-
-
-## The bag on the left, the store on the right; a click moves a kind of thing over.
-func _fill_store() -> void:
-	var what: Dictionary = Furniture.ALL[_store.kind]
-	var store: Dictionary = _store.store
-	var inside := 0.0
-	for key: String in store:
-		inside += Items.ALL[key].mass * store[key]
-	var head := _label(22)
-	head.text = "%s — %.1f of %.0f kg" % [what.name, inside, what.holds]
-	_made_list.add_child(head)
-	for key: String in player.bag:
-		var fits := floori((what.holds - inside + 0.001) / Items.ALL[key].mass)
-		var allowed: bool = key in what.get("only", [key])
-		_move_button(_bag_list, "%d × %s   →" % [player.bag[key], Items.ALL[key].name], not allowed or fits < 1, func() -> void:
-			var count := mini(player.bag[key], fits)
-			store[key] = store.get(key, 0) + count
-			player.gain(key, -count))
-	for key: String in store:
-		_move_button(_made_list, "←   %d × %s" % [store[key], Items.ALL[key].name], false, func() -> void:
-			player.gain(key, store[key])
-			store.erase(key))
-
-
-func _move_button(list: VBoxContainer, text: String, off: bool, act: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.disabled = off
-	button.pressed.connect(func() -> void:
-		act.call()
-		_fill_bag())
-	list.add_child(button)
 
 
 func _explore() -> void:

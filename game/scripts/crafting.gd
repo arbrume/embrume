@@ -5,6 +5,8 @@ extends Node3D
 signal said(text: String)
 ## A store is to be opened, or the bag at a workshop when it is empty.
 signal opened(place: Dictionary)
+## A boat was made from the bag.
+signal launched
 
 var player: Player
 var landscape: Landscape
@@ -53,11 +55,73 @@ func can_make(recipe: Dictionary) -> String:
 	return ""
 
 
-func make(recipe: Dictionary) -> void:
+## What a recipe takes, one line each: `icon`, `name`, `have` against what is needed, `met`.
+func needs_of(recipe: Dictionary, times := 1) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for key: String in recipe.needs:
+		var need: int = recipe.needs[key] * times
+		out.append(_counted(key, Items.ALL[key].name, player.bag.get(key, 0), need))
+	if recipe.has("any"):
+		var first := _any(recipe.any)
+		out.append(_counted(first if first != "" else "trout", "Any " + recipe.any, _sum(recipe.any), times))
+	if recipe.has("trunk"):
+		var fits := _timber(recipe).any(func(t: Dictionary) -> bool: return _hull(t, recipe))
+		out.append({icon = "timber", name = "Trunk %d cm thick, nearby" % int(recipe.trunk * 100), have = "yes" if fits else "no", met = fits})
+	elif recipe.has("timber"):
+		var sum := 0.0
+		for t in _timber(recipe):
+			sum += t.volume
+		out.append({icon = "timber", name = "Felled trunks nearby", have = "%.1f / %.1f m³" % [sum, recipe.timber], met = sum >= recipe.timber})
+	if recipe.has("by"):
+		var near := workshop(recipe.by)
+		out.append({icon = recipe.by, name = Furniture.ALL[recipe.by].name + " nearby", have = "yes" if near else "no", met = near})
+	if recipe.has("fire"):
+		var warm := fire_heat(player.position) > 0.05
+		out.append({icon = "campfire", name = "Burning fire nearby", have = "yes" if warm else "no", met = warm})
+	if recipe.get("place", "") == "water":
+		var water := _launch_place() != Vector3.INF
+		out.append({icon = recipe.key, name = "Shallow water nearby", have = "yes" if water else "no", met = water})
+	return out
+
+
+static func _counted(key: String, name: String, have: int, need: int) -> Dictionary:
+	return {icon = key, name = name, have = "%d / %d" % [have, need], met = have >= need}
+
+
+## How many times a recipe can be made with what is at hand.
+func most(recipe: Dictionary) -> int:
+	if can_make(recipe) != "":
+		return 0
+	if recipe.has("place"):
+		return 1
+	var count := _sum(recipe.any) if recipe.has("any") else 999
+	for key: String in recipe.needs:
+		count = mini(count, player.bag.get(key, 0) / recipe.needs[key])
+	return count
+
+
+func _sum(sort: String) -> int:
+	var sum := 0
+	for key: String in player.bag:
+		if Items.ALL[key].get("sort", "") == sort:
+			sum += player.bag[key]
+	return sum
+
+
+func make(recipe: Dictionary, times := 1) -> void:
 	var problem := can_make(recipe)
 	if problem != "":
 		said.emit(recipe.name + ": " + problem)
 		return
+	var made := 0
+	for k in mini(times, most(recipe)):
+		made += _make_one(recipe)
+	landscape.sounds.chop()
+	said.emit("Made: " + ("%d × " % made if made > 1 else "") + recipe.name.to_lower())
+
+
+## Makes a thing once and tells how many came of it.
+func _make_one(recipe: Dictionary) -> int:
 	var count: int = recipe.get("makes", 1)
 	if recipe.has("any"):
 		var used := _any(recipe.any)
@@ -81,8 +145,7 @@ func make(recipe: Dictionary) -> void:
 				near = near.filter(func(t: Dictionary) -> bool: return _hull(t, recipe))
 			var species := woods.consume(near, recipe.timber)
 			launch(recipe.key, species, _launch_place(), player.yaw)
-	landscape.sounds.chop()
-	said.emit("Made: " + recipe.name.to_lower())
+	return count
 
 
 ## The first thing in the bag of a sort, such as "fish"; empty when there is none.

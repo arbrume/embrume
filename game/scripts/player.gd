@@ -554,6 +554,12 @@ func offer() -> Dictionary:
 		var water := angling.offer()
 		if not water.is_empty():
 			return water
+	var tuft := gathering.tuft(_head, eye_forward()) if not swimming else {}
+	if not tuft.is_empty():
+		return {text = "Pluck: %s, for fibre" % tuft.key.replace("_", " "), act = func() -> void:
+			gain("fibre", gathering.pluck(tuft))
+			body.act("take")
+			landscape.sounds.pick()}
 	var tree: Variant = woods.aimed(_head, eye_forward()) if not swimming else null
 	if tree != null:
 		var s := landscape.world.species(landscape.world.tree_species(int(tree.w)))

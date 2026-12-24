@@ -182,6 +182,30 @@ impl EmbrumeForest {
         }
     }
 
+    /// The tufts of grass that give fibre around a place: cell, foot, kind and height.
+    #[func]
+    fn tufts(&self, at: Vector3, reach: f32) -> Array<VarDictionary> {
+        let mut out = Array::new();
+        for t in self.placer.iter().flat_map(|p| p.tufts(at, reach)) {
+            let mut d = VarDictionary::new();
+            d.set("cell", Vector2i::new(t.cell[0], t.cell[1]));
+            d.set("at", t.at);
+            d.set("key", t.key);
+            d.set("height", t.height);
+            out.push(&d);
+        }
+        out
+    }
+
+    /// Plucks the small plant of a cell: it is no longer drawn.
+    #[func]
+    fn pluck(&mut self, cell: Vector2i) {
+        if let Some(p) = &self.placer {
+            p.pluck([cell.x, cell.y]);
+        }
+        self.last = None;
+    }
+
     /// Mesh, scale and turn a standing tree is drawn with, and its model in `flora.json`.
     #[func]
     fn look(&self, id: i64) -> VarDictionary {
