@@ -10,9 +10,9 @@ signal lessons_asked
 
 const PATH := "user://settings.cfg"
 
-## Reach of the forests, scale of the picture, loudness, speed of the mouse, full screen,
-## and the castaway seen from behind.
-var values := {quality = 1.0, scale = 1.0, volume = 0.8, mouse = 1.0, fullscreen = false, third = true}
+## Reach of the forests, scale of the picture, loudness of all and of the music, speed of the
+## mouse, full screen, and the castaway seen from behind.
+var values := {quality = 1.0, scale = 1.0, volume = 0.8, music = 0.8, mouse = 1.0, fullscreen = false, third = true}
 
 var _landscape: Landscape
 var _third := CheckButton.new()
@@ -72,6 +72,7 @@ func _build() -> void:
 	_slider(column, "quality", "Reach of the forests", 0.4, 1.6)
 	_slider(column, "scale", "Resolution", 0.5, 1.0)
 	_slider(column, "volume", "Volume", 0.0, 1.0)
+	_slider(column, "music", "Music", 0.0, 1.0)
 	_slider(column, "mouse", "Mouse speed", 0.3, 2.5)
 	var full := CheckButton.new()
 	full.text = "Full screen"
@@ -141,6 +142,7 @@ func _apply() -> void:
 	view.use_taa = values.scale >= 0.99
 	view.scaling_3d_scale = values.scale
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(values.volume, 0.0001)))
+	Music.loudness(values.music)
 	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if values.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if values.fullscreen != (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
 		DisplayServer.window_set_mode(mode)

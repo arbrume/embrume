@@ -1,6 +1,8 @@
 # Playing
 
-You wake on a beach of the temperate zone. Cold lies north, the tropics lie south, and only a
+You wake on a beach of the temperate zone, with no memory of how you came there; any key or click gets
+you on your feet at once. What the castaway says to themselves is worth hearing. Look out for the hill
+of the first island at night. Cold lies north, the tropics lie south, and only a
 boat takes you between islands.
 
 A new game asks who washes ashore, a man or a woman; the saved game keeps the answer, and
@@ -31,6 +33,9 @@ the eyes where less than about a meter is left. What is in the middle of the pic
 takes, the axe strikes, the line and the spear fly to.
 
 Keys are named by their place on a US keyboard, and work at the same place on any other.
+
+The pause menu has a volume for everything and one for the music alone. The music follows the weather
+and the sea, and leaves long silences ashore.
 
 **Restart** in the pause menu begins a new game after a second click. The game you leave is kept
 beside the saved one, in the `user://` folder of Godot, as `save-….json.before`, until the next
