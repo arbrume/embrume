@@ -1,5 +1,6 @@
 game/.godot/
 *.dll
+*.so
 *.pdb
 native/target/
 native/.cargo/

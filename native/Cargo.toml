@@ -8,13 +8,13 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
-arbrume-core = { git = "https://github.com/arbrume/arbrume", rev = "7dfc06c6b40caf60631244051ff43c6c875dcf45" }
-arbrume-ecosystem = { git = "https://github.com/arbrume/arbrume", rev = "7dfc06c6b40caf60631244051ff43c6c875dcf45" }
-arbrume-floor = { git = "https://github.com/arbrume/arbrume", rev = "7dfc06c6b40caf60631244051ff43c6c875dcf45" }
-arbrume-forest = { git = "https://github.com/arbrume/arbrume", rev = "7dfc06c6b40caf60631244051ff43c6c875dcf45" }
-arbrume-gen = { git = "https://github.com/arbrume/arbrume", rev = "7dfc06c6b40caf60631244051ff43c6c875dcf45" }
-arbrume-lod = { git = "https://github.com/arbrume/arbrume", rev = "7dfc06c6b40caf60631244051ff43c6c875dcf45" }
-arbrume-texture = { git = "https://github.com/arbrume/arbrume", rev = "7dfc06c6b40caf60631244051ff43c6c875dcf45" }
+arbrume-core = { git = "https://github.com/arbrume/arbrume", rev = "6c16ebfc771945c2322010fd23f4e2dc86d80d61" }
+arbrume-ecosystem = { git = "https://github.com/arbrume/arbrume", rev = "6c16ebfc771945c2322010fd23f4e2dc86d80d61" }
+arbrume-floor = { git = "https://github.com/arbrume/arbrume", rev = "6c16ebfc771945c2322010fd23f4e2dc86d80d61" }
+arbrume-forest = { git = "https://github.com/arbrume/arbrume", rev = "6c16ebfc771945c2322010fd23f4e2dc86d80d61" }
+arbrume-gen = { git = "https://github.com/arbrume/arbrume", rev = "6c16ebfc771945c2322010fd23f4e2dc86d80d61" }
+arbrume-lod = { git = "https://github.com/arbrume/arbrume", rev = "6c16ebfc771945c2322010fd23f4e2dc86d80d61" }
+arbrume-texture = { git = "https://github.com/arbrume/arbrume", rev = "6c16ebfc771945c2322010fd23f4e2dc86d80d61" }
 
 [profile.release]
 debug = "line-tables-only"
