@@ -34,6 +34,7 @@ var thoughts := Thoughts.new()
 var crossing := Crossing.new()
 var fallen := Fallen.new()
 var storm := Storm.new()
+var stations := Stations.new()
 var time := 0.0
 var playing := false
 var ready_to_run := false
@@ -148,6 +149,11 @@ func _start_game() -> void:
 	storm.setup(landscape, sky, crafting, player)
 	player.storm = storm
 	crafting.storm = storm
+	add_child(stations)
+	stations.setup(landscape, sky, _sites())
+	stations.said.connect(hud.say)
+	for one: Object in [player, crafting, hud]:
+		one.stations = stations
 	add_child(shoals)
 	shoals.setup(landscape)
 	add_child(angling)
@@ -230,6 +236,12 @@ func _start_game() -> void:
 		var script: Node = source.new()
 		add_child(script)
 		script.run(self)
+
+
+## The special places that the generator wrote for this world, if any.
+func _sites() -> Array:
+	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/world.json"))
+	return state.get("sites", []) if state is Dictionary else []
 
 
 ## Lets the castaway come to on the beach.
@@ -471,6 +483,7 @@ func _process(delta: float) -> void:
 		crafting.advance()
 		fallen.advance(sky.hours, time, delta)
 		storm.advance(delta)
+		stations.advance(player.position, delta)
 		builder.follow()
 		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
 		herds.follow(player.position, delta)

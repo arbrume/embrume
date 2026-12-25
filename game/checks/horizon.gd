@@ -116,8 +116,8 @@ func boats() -> void:
 		var boat: Boat = game.crafting.launch("karve", Pieces.OAK, sea[0] + ahead * far[k] + aside * (k - 2) * far[k] * 0.07 + Vector3(0, -0.4, 0), atan2(-aside.x, -aside.z))
 		boat.process_mode = Node.PROCESS_MODE_DISABLED
 		boat.sail = 1.0
-		boat._cloth.set_shader_parameter("furled", 0.0)
-		boat._cloth.set_shader_parameter("fill", 0.6)
+		boat.cloth.set_shader_parameter("furled", 0.0)
+		boat.cloth.set_shader_parameter("fill", 0.6)
 	var eye: Vector3 = sea[0] + Vector3(0, 2.5, 0)
 	await see("boats", eye, eye + ahead * 100.0, hour, 14.0)
 	await see("boats-wide", eye, eye + ahead * 100.0, hour)

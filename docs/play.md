@@ -21,7 +21,7 @@ starts a tutorial of twelve short steps, from the first walk to the first night 
 | Right button, held | raise the axe, the spear or bare arms against a blow |
 | Q | leap aside, where W A S D point, or back |
 | 1, 2, 3 | take the axe, the fishing rod, the spear |
-| 4 | tie on a bandage |
+| 4 | tie on a bandage, or put on salve |
 | G | mend: a piece of a building, the lean-to, a hull or a sail |
 | C | aboard, cast the anchor, and weigh it |
 | B | build, and back |
@@ -69,6 +69,8 @@ dawn, crickets on warm nights and cicadas in the heat.
 - **Warmth** follows the air, the height, the wind and wet clothes. Fire dries and warms;
   a roof stops the rain and walls the wind. A leather coat is worth 5 °C, less when wet.
   Swimming in cold water is quick to kill.
+- **Heat** builds up in the sun of the dry country and the tropics, faster while you work: it tires, and once
+  full it hurts. Shade, a roof, wind, wet clothes and above all a swim take it away, and light clothes keep most of it off.
 - **Wind** chills, most of all in wet clothes. Hills and woods keep it off.
 - **Food** runs out in half an hour of play. Fish and venison feed best, once cooked. Mussels at the water's edge, berries in clearings,
   mushrooms under trees, coconuts on warm beaches. Only the single brown mushrooms can be
@@ -178,6 +180,33 @@ what it can reach.
 - **A spear** wounds it: one brings down no bear. E takes the meat and two hides. Another bear comes to live
   there eight days later.
 
+## Other islands
+
+The first island has what one needs to live. What one needs to go farther is spread over the others, and each has
+something without which the next is out of reach or of no use. A recipe shows in the bag once you have held the thing that gives the idea.
+
+| Where | To be found |
+|---|---|
+| wet banks of streams, in temperate and boreal country | clay |
+| boreal woods | pine roots, with an axe |
+| dry slopes | copper and tin ore, with a pick |
+| dry grassland | cotton |
+| rainforest of the tropics | abaca, with a bronze axe; bitter bark; dyewood, with an axe |
+| the woods and beaches of the south | resin on trunks, with an axe; amber |
+| shores beside the ice | whale bone |
+
+**Old stations** stand on these islands, one on each, half in ruins: a kiln, a furnace, a great loom, resin works, a
+workshop in the ice. They cannot be built or carried, and the map shows one once you have seen it from close by. E
+mends it, lays in the fuel, and opens the bag to choose a load; the station then works for some hours, whether you
+stay or not, and E takes out what it made.
+
+- **Clothes** are worn by themselves, whenever the weather asks for them. A bear coat is worth 12 °C and
+  still helps when wet. Ice claws, tied under the boots, hold on ice, where one goes at half the pace without them.
+- **A storm lamp** lights the way in any weather and warms whoever carries it.
+- **Bronze** axe and spear take the place of those of flint, under the same keys: they strike half as hard again, and the axe fells a tree in half the blows.
+- **Salve** closes nearly every wound. **Bitter draught** cools at once, and helps against cold and fatigue for four
+  minutes. A **copper pot** in the bag makes stew over any fire.
+
 ## Boats
 
 | Boat | Needs | How it goes |
@@ -203,3 +232,9 @@ cloth for half a sail, three sticks and a rope for a quarter of a hull.
 
 An **anchor stone**, of six stones and three ropes, holds a boat in up to 25 m of water: C casts it and weighs it. A boat left
 adrift is blown away in a storm; at anchor she rides it out nearly unharmed. A boat with nobody aboard is never wrecked altogether.
+
+A boat can be improved for good. Stand beside her, or aboard, and make it in the bag:
+
+- **Tarred hull**, for the sailing boat: steep seas do a third of the harm, and less than half of the water leaks in.
+- **Storm sail**, for the sailing boat: it stands 1.75 times the wind of a plain one, and points 7° closer to it.
+- **Red pennant**, for any boat: the map shows where she lies.

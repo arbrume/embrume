@@ -249,13 +249,16 @@ func _steer(one: Dictionary, heading: float) -> float:
 
 ## Throws the spear in the hand.
 func throw(from: Vector3, forward: Vector3) -> bool:
-	if not player.has("spear"):
+	if not player.owns("spear"):
 		return false
-	player.gain("spear", -1)
+	var bronze := player.bronze("spear")
+	player.gain("bronze_spear" if bronze else "spear", -1)
 	var node := MeshInstance3D.new()
 	node.mesh = _spear_mesh
+	if bronze:
+		node.set_surface_override_material(node.mesh.get_surface_count() - 1, Player.bronze_metal())
 	add_child(node)
-	_spears.append({node = node, at = from + forward * 0.6, way = forward * 19.0 + Vector3.UP * 1.2, stuck = false})
+	_spears.append({node = node, at = from + forward * 0.6, way = forward * 19.0 + Vector3.UP * 1.2, stuck = false, bronze = bronze})
 	return true
 
 
@@ -271,7 +274,7 @@ func _fly(delta: float) -> void:
 			var chest: Vector3 = prey.middle()
 			landscape.sounds.hit(-3.0)
 			Fighting.mark(self, chest)
-			prey.struck(Blows.THROWN, was)
+			prey.struck(Blows.THROWN * (Blows.BRONZE if s.bronze else 1.0), was)
 			s.stuck = true
 			s.at = Vector3(chest.x, landscape.world.height(chest.x + 1.0, chest.z) + 0.25, chest.z) + Vector3(1.0, 0, 0)
 		var ground := landscape.world.height(s.at.x, s.at.z)
@@ -312,7 +315,7 @@ func offer(eye: Vector3, forward: Vector3) -> Dictionary:
 		var to: Vector3 = s.at - eye
 		if s.stuck and to.length() < 3.2 and to.normalized().dot(forward) > 0.88:
 			return {text = "Take: spear", act = func() -> void:
-				player.gain("spear")
+				player.gain("bronze_spear" if s.bronze else "spear")
 				s.node.queue_free()
 				_spears.erase(s)}
 	for one in deer:

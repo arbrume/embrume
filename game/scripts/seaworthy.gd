@@ -15,8 +15,8 @@ const ALONE := 0.7
 
 
 ## Harm in some seconds to a hull in waves of a height, at a share of her full speed.
-static func pounding(kind: String, waves: float, pace: float, held: bool) -> float:
-	return POUNDS[kind] * smoothstep(1.8, 4.8, waves) * (0.25 + 0.9 * clampf(pace, 0.0, 1.0)) * (0.25 if held else 1.0)
+static func pounding(kind: String, waves: float, pace: float, held: bool, tarred := false) -> float:
+	return (Fitting.TARRED if tarred else 1.0) * POUNDS[kind] * smoothstep(1.8, 4.8, waves) * (0.25 + 0.9 * clampf(pace, 0.0, 1.0)) * (0.25 if held else 1.0)
 
 
 ## Harm of striking the ground: hardness is 1 for rock, near 0 for sand.
@@ -24,13 +24,13 @@ static func grounding(speed: float, hardness: float) -> float:
 	return minf(pow(maxf(speed - 0.9, 0.0), 2.0) * 0.07 * hardness, 0.5)
 
 
-static func tearing(kind: String, sail: float, wind: float) -> float:
-	return maxf(sail * pow(wind / STANDS[kind], 2.0) - 1.0, 0.0) * TEARS
+static func tearing(kind: String, sail: float, wind: float, strong := false) -> float:
+	return maxf(sail * pow(wind / (STANDS[kind] * (Fitting.STRONG if strong else 1.0)), 2.0) - 1.0, 0.0) * TEARS
 
 
 ## Water that comes in, in kilograms per second; the crew bails nine.
-static func leak(kind: String, hull: float) -> float:
-	return 0.0 if kind == "raft" or hull < 0.12 else 42.0 * pow(hull, 1.6)
+static func leak(kind: String, hull: float, tarred := false) -> float:
+	return 0.0 if kind == "raft" or hull < 0.12 else (Fitting.TIGHT if tarred else 1.0) * 42.0 * pow(hull, 1.6)
 
 
 ## Hardness of the ground under water: rock where it is steep, pebbles on open coasts, else sand.
@@ -52,7 +52,7 @@ static func work(boat: Boat, wet: float, delta: float) -> void:
 	var depth := land.depth(at.x, at.z)
 	var speed := Vector2(boat.linear_velocity.x, boat.linear_velocity.z).length()
 	if k.sail > 0.0 and boat.sail > 0.0:
-		var more := tearing(boat.kind, boat.sail, boat.apparent_wind().length() * gust(boat.sky.wind.length(), boat.time)) * delta
+		var more := tearing(boat.kind, boat.sail, boat.apparent_wind().length() * gust(boat.sky.wind.length(), boat.time), boat.fits.has("storm_sail")) * delta
 		if more > 0.0 and boat.tear < 1.0:
 			if boat.tear <= 0.0:
 				boat.said.emit("The sail begins to tear: lower it with F.")
@@ -61,7 +61,7 @@ static func work(boat: Boat, wet: float, delta: float) -> void:
 			boat.tear = minf(boat.tear + more, 1.0)
 	var most := 1.0 if boat.crewed() else maxf(ALONE, boat.hull)
 	var waves := minf(land.sea.significant_height(), maxf(depth, 0.0) * 0.6)
-	var harm := pounding(boat.kind, waves, speed / (0.4 * sqrt(Boat.GRAVITY * k.length)), boat.anchor != null) * delta if wet > 0.05 else 0.0
+	var harm := pounding(boat.kind, waves, speed / (0.4 * sqrt(Boat.GRAVITY * k.length)), boat.anchor != null, boat.fits.has("tar_hull")) * delta if wet > 0.05 else 0.0
 	var ground := _keel(boat, k)
 	if ground != Vector3.INF and not boat.aground:
 		var blow := grounding(speed, hardness(land, ground))
@@ -74,7 +74,7 @@ static func work(boat: Boat, wet: float, delta: float) -> void:
 	if boat.hull < 0.3 and boat.hull + harm >= 0.3 and boat.crewed():
 		boat.said.emit("The hull gives way to the sea: make for the shore, and mend it with G.")
 	boat.hull = maxf(boat.hull, minf(boat.hull + harm, most))
-	boat.bilge += leak(boat.kind, boat.hull) * delta
+	boat.bilge += leak(boat.kind, boat.hull, boat.fits.has("tar_hull")) * delta
 	_blow(boat, k)
 	if boat.anchor != null:
 		_hold(boat, k)

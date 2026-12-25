@@ -151,7 +151,7 @@ func _land() -> void:
 		return
 	player.landscape.sounds.hit(-4.0)
 	mark(player.get_parent(), to.middle() + (player.head() - to.middle()).normalized() * to.girth() * 0.8)
-	to.struck(Blows.AXE if _weapon == "axe" else Blows.SPEAR, player.position)
+	to.struck((Blows.AXE if _weapon == "axe" else Blows.SPEAR) * (Blows.BRONZE if player.bronze(_weapon) else 1.0), player.position)
 
 
 ## A puff where a blow went in.
@@ -207,19 +207,20 @@ func shake(seconds: float, down := false) -> void:
 	_act("fall" if down else "stagger")
 
 
-## Ties a bandage about the wounds.
+## Ties a bandage about the wounds, or puts salve on them.
 func bandage() -> bool:
 	if helpless():
 		return false
-	if not player.has("bandage"):
+	var with := "bandage" if player.has("bandage") else "salve"
+	if not player.has(with):
 		player.said.emit("No bandage: one is made of cloth.")
 		return false
 	if wounds < 1.0:
 		player.said.emit("No wound to bind.")
 		return false
-	player.gain("bandage", -1)
-	wounds = maxf(wounds - 35.0, 0.0)
-	player.health = minf(player.health + 12.0, most())
+	player.gain(with, -1)
+	wounds = maxf(wounds - (35.0 if with == "bandage" else 80.0), 0.0)
+	player.health = minf(player.health + (12.0 if with == "bandage" else 30.0), most())
 	_act("pluck", "take")
 	player.landscape.sounds.pick()
 	return true
