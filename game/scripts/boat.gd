@@ -5,6 +5,8 @@
 class_name Boat
 extends RigidBody3D
 
+signal said(text: String)
+
 const WATER := 1025.0
 const AIR := 1.22
 const GRAVITY := 9.81
@@ -31,6 +33,14 @@ var load_mass := 0.0
 var time := 0.0
 ## Water shipped over the rail, in kilograms.
 var bilge := 0.0
+## Harm to the hull and to the sail, from 0 to 1 (`Seaworthy`).
+var hull := 0.0
+var tear := 0.0
+## Whether an anchor is aboard, and where it lies on the ground, or null.
+var stone := false
+var anchor: Variant = null
+## The keel touches the ground.
+var aground := false
 
 var _columns: Array[Dictionary] = []
 var _sail_node: Node3D
@@ -38,6 +48,7 @@ var _cloth: ShaderMaterial
 var _dry_mass := 0.0
 ## The current that carries the hull.
 var _stream := Vector3.ZERO
+var _rode: MeshInstance3D
 
 
 func setup(which: String, wood: int, land: Landscape, air: Sky3D) -> void:
@@ -155,6 +166,34 @@ func _rig(k: Dictionary, wood: Material) -> void:
 	_sail_node.add_child(cloth)
 
 
+## Somebody is aboard.
+func crewed() -> bool:
+	return load_mass > 0.0
+
+
+## Lets the anchor down at a place, or takes it up with null.
+func drop(at: Variant) -> void:
+	anchor = at
+	if at == null:
+		if _rode:
+			_rode.queue_free()
+			_rode = null
+	elif _rode == null:
+		_rode = MeshInstance3D.new()
+		_rode.mesh = Shapes.rod(1.0, 0.018)
+		_rode.material_override = Landscape.plain(Color(0.45, 0.36, 0.22))
+		_rode.top_level = true
+		add_child(_rode)
+
+
+func _process(_delta: float) -> void:
+	if _rode:
+		var k: Dictionary = KINDS[kind]
+		var bow := global_transform * Vector3(0, k.depth * (1.0 if kind == "raft" else 1.6), -k.length * 0.47)
+		var way: Vector3 = anchor - bow
+		_rode.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())).scaled_local(Vector3(1, way.length(), 1)), bow + way * 0.5)
+
+
 ## Apparent wind in the plane of the sea: that of the air less that of the boat.
 func apparent_wind() -> Vector2:
 	return sky.wind - Vector2(linear_velocity.x, linear_velocity.z)
@@ -190,6 +229,7 @@ func _physics_process(delta: float) -> void:
 		if not touch.is_empty():
 			apply_force(touch.force, touch.arm)
 	_sail(delta)
+	Seaworthy.work(self, wet, delta)
 
 
 ## Pushes each column up; returns the share of the hull in the water.
@@ -207,7 +247,8 @@ func _float(delta: float) -> float:
 		var under := clampf(level - bottom.y, 0.0, height)
 		if under > 0.0:
 			wet += under / height / _columns.size()
-			var lift: float = WATER * GRAVITY * c.area * under
+			# Logs that came loose from a raft bear her no more.
+			var lift: float = WATER * GRAVITY * c.area * under * (1.0 - 0.15 * hull if kind == "raft" else 1.0)
 			var slam: float = -speed.y * absf(speed.y) * WATER * 0.5 * c.area - speed.y * 900.0 * c.area
 			apply_force(Vector3.UP * (lift + slam), arm)
 			if kind != "raft" and level > bottom.y + height + 0.05:
@@ -257,7 +298,7 @@ func _sail(_delta: float) -> void:
 	if k.sail <= 0.0:
 		return
 	var air := apparent_wind()
-	var speed := air.length()
+	var speed := air.length() * Seaworthy.gust(sky.wind.length(), time)
 	var bow := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
 	var angle := wind_angle()
 	var side := signf(bow.angle_to(-air))
@@ -266,10 +307,11 @@ func _sail(_delta: float) -> void:
 	_sail_node.rotation.y = deg_to_rad(brace) * side
 	var drawing: float = smoothstep(k.close - 12.0, k.close + 14.0, angle)
 	_cloth.set_shader_parameter("furled", 1.0 - sail)
+	_cloth.set_shader_parameter("torn", tear)
 	_cloth.set_shader_parameter("fill", drawing * clampf(speed / 9.0, 0.0, 1.0))
 	if sail <= 0.0 or speed < 0.1:
 		return
-	var press: float = 0.5 * AIR * k.sail * sail * speed * speed
+	var press: float = 0.5 * AIR * k.sail * sail * speed * speed * (1.0 - 0.9 * tear)
 	# Drive and side coefficients of a square sail by the angle of the apparent wind.
 	var drive := drawing * lerpf(0.55, 1.25, smoothstep(60.0, 130.0, angle))
 	var across := drawing * 1.05 * sin(deg_to_rad(angle)) * (1.0 - 0.45 * smoothstep(90.0, 160.0, angle))

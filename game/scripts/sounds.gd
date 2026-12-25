@@ -13,6 +13,8 @@ const SONGS := {
 var aims := {}
 ## Takes of every sheet.
 var takes := {}
+## Birds and crickets fall silent before a storm.
+var hushed := false
 
 var _loops := {}
 var _left := {}
@@ -114,6 +116,20 @@ func chop() -> void:
 	_play("chop", -4.0)
 
 
+## A blow on a body.
+func hit(volume := -4.0) -> void:
+	_play("hit", volume, 0.1)
+
+
+## Wood that gives way, and cloth that tears.
+func crack(volume := -6.0) -> void:
+	_play("crack", volume, 0.15)
+
+
+func tear(volume := -5.0) -> void:
+	_play("tear", volume, 0.1)
+
+
 func pick() -> void:
 	_play("step_grass", -12.0)
 
@@ -141,7 +157,7 @@ func ambience(here: Dictionary) -> void:
 	aims.surf = db.call(here.surf) - 6.0
 	aims.rain = db.call(here.rain / 8.0) - 9.0
 	aims.stream = db.call(here.stream) - 10.0
-	var dry: float = smoothstep(1.0, 0.0, here.rain) * smoothstep(11.0, 5.0, here.wind) * here.land
+	var dry: float = 0.0 if hushed else smoothstep(1.0, 0.0, here.rain) * smoothstep(11.0, 5.0, here.wind) * here.land
 	aims.crickets = db.call(0.10 * dry * (1.0 - here.day) * smoothstep(11.0, 17.0, here.air))
 	aims.cicadas = db.call(0.05 * dry * smoothstep(0.6, 1.0, here.day) * smoothstep(19.0, 23.0, here.air) * here.trees)
 
@@ -152,7 +168,7 @@ func birds(delta: float, eye: Vector3, here: Dictionary) -> void:
 	if _next_bird > 0.0:
 		return
 	_next_bird = randf_range(3.0, 11.0) / maxf(0.35, here.dawn)
-	if here.day < 0.15 or here.trees < 0.12 or here.rain > 1.5 or here.wind > 12.0 or here.muffled:
+	if here.day < 0.15 or here.trees < 0.12 or here.rain > 1.5 or here.wind > 12.0 or here.muffled or hushed:
 		return
 	var singers := SONGS.keys().filter(func(s: String) -> bool: return here.air > SONGS[s][0] and here.air < SONGS[s][1])
 	for bird in _birds:

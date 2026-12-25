@@ -121,8 +121,11 @@ func add(kind: String, at: Vector3, male: bool, cell := Vector2i(1 << 20, 0)) ->
 	at.y = landscape.world.height(at.x, at.z)
 	var one := {
 		node = node, cell = cell, at = at, yaw = randf() * TAU, speed = 0.0, mood = "graze", aim = at, wait = randf() * 6.0,
-		home = at, fear = 0.0, health = 1.0, look = 0.0, tilt = 0.0,
+		home = at, fear = 0.0, health = 40.0 * Deer.ALL[kind].size, look = 0.0, tilt = 0.0,
 	}
+	node.global_position = at
+	node.answer = _struck.bind(one)
+	node.add_to_group(Blows.GROUP)
 	deer.append(one)
 	return one
 
@@ -260,16 +263,14 @@ func _fly(delta: float) -> void:
 		var was: Vector3 = s.at
 		s.way.y -= 9.81 * delta
 		s.at += s.way * delta
-		for one in deer:
-			if one.mood == "dead":
-				continue
-			var size: float = one.node.scale.y
-			var chest: Vector3 = one.at + Vector3(0, 0.95 * size, 0)
-			if Geometry3D.get_closest_point_to_segment(chest, was, s.at).distance_to(chest) < 0.42 * size + 0.1:
-				_strike(one)
-				s.stuck = true
-				s.at = Vector3(chest.x, landscape.world.height(chest.x + 1.0, chest.z) + 0.25, chest.z) + Vector3(1.0, 0, 0)
-				break
+		var prey := Blows.between(get_tree().get_nodes_in_group(Blows.GROUP), was, s.at)
+		if prey:
+			var chest: Vector3 = prey.middle()
+			landscape.sounds.hit(-3.0)
+			Fighting.mark(self, chest)
+			prey.struck(Blows.THROWN, was)
+			s.stuck = true
+			s.at = Vector3(chest.x, landscape.world.height(chest.x + 1.0, chest.z) + 0.25, chest.z) + Vector3(1.0, 0, 0)
 		var ground := landscape.world.height(s.at.x, s.at.z)
 		if not s.stuck and s.at.y < ground + 0.35:
 			s.at.y = ground + 0.35
@@ -283,9 +284,15 @@ func _lay(s: Dictionary) -> void:
 	s.node.global_transform = Transform3D(Basis(side, up, side.cross(up)), s.at)
 
 
-func _strike(one: Dictionary) -> void:
+## A blow on a deer: it falls, or runs with the wound.
+func _struck(amount: float, _from: Vector3, one: Dictionary) -> void:
+	one.health -= amount
+	if one.health > 0.0:
+		one.fear = 1.0
+		_scatter(one)
+		return
 	one.mood = "dead"
-	landscape.sounds.chop()
+	one.node.remove_from_group(Blows.GROUP)
 	said.emit("%s down." % Deer.ALL[one.node.kind].name)
 	var name := "%d,%d" % [one.cell.x, one.cell.y]
 	killed[name] = {count = int(killed.get(name, {}).get("count", 0)) + 1, hour = sky.hours}

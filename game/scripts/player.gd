@@ -25,6 +25,8 @@ var crafting: Crafting
 var angling: Angling
 var herds: Herds
 var beacon: Beacon
+var fallen: Fallen
+var storm: Storm
 
 var bag := {}
 ## The tool picked; `held` tells the one in the hand.
@@ -36,6 +38,8 @@ var stamina := 100.0
 var food := 80.0
 ## Comfort of the body, 0 frozen to 100 warm; and how soaked the clothes are.
 var warmth := 90.0
+## Seconds left of the help for the way home (`Fallen`).
+var heart := 0.0
 var soaked := 0.0
 var boat: Boat
 var yaw := 0.0
@@ -51,6 +55,7 @@ var third := true
 var body: Character
 ## Where the castaway lies, or null while up.
 var lying: Variant = null
+var fighting := Fighting.new()
 
 var _swing := 0.0
 var _hand := Node3D.new()
@@ -78,6 +83,8 @@ func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
 	_torch.shadow_enabled = true
 	camera.add_child(_torch)
 	_torch.position = Vector3(0.35, -0.1, -0.5)
+	add_child(fighting)
+	fighting.setup(self)
 
 
 ## Takes the shape of the man or the woman.
@@ -157,6 +164,10 @@ func take_tool(which: int) -> void:
 func rod_tip() -> Vector3:
 	var rod: Node3D = body.tool("rod") if _away > 0.0 else _hand.get_child(0).get_node("rod")
 	return rod.global_transform * Vector3(0, 2.1, -0.12)
+
+
+func on_ground() -> bool:
+	return not _airborne
 
 
 func head() -> Vector3:
@@ -239,7 +250,7 @@ func advance(delta: float) -> void:
 	body.armed(now if _away > 0.0 else "")
 	for part in _hand.get_child(0).get_children():
 		part.visible = part.name == now
-	_hand.rotation_degrees = Vector3(-18 - 75 * sin(_swing * PI), 12, -14 + 20 * sin(_swing * PI))
+	_hand.rotation_degrees = Vector3(-18 - 75 * sin(_swing * PI), 12, -14 + 20 * sin(_swing * PI) + 62.0 * float(fighting.guard))
 	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0)) if has("torch") and sky.day_light() < 0.35 and not swimming else 0.0, delta * 6.0)
 
 
@@ -313,7 +324,7 @@ func _pose(delta: float) -> void:
 		_facing = boat.global_rotation.y
 		body.advance(delta, "sit" if seated else "idle")
 		return
-	if body.acting() or _swing > 0.0:
+	if body.acting() or _swing > 0.0 or fighting.guard:
 		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-14.0 * delta))
 	elif pace > 0.25:
 		_facing = lerp_angle(_facing, atan2(-velocity.x, -velocity.z), 1.0 - exp(-9.0 * delta))
@@ -344,10 +355,12 @@ func _walk(delta: float) -> void:
 	var ground := maxf(landscape.world.height(position.x, position.z), floe)
 	var sea := landscape.sea_height(position.x, position.z, time) if ground < 3.0 else -100.0
 	swimming = sea - maxf(ground, position.y) > 1.25 and sea - ground > 1.35
-	var input := Vector2.ZERO if busy else Input.get_vector("left", "right", "forward", "back")
+	var input := Vector2.ZERO if busy or fighting.helpless() else Input.get_vector("left", "right", "forward", "back")
 	var way := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var running := Input.is_action_pressed("run") and stamina > 2.0 and input != Vector2.ZERO
-	_working = running or (swimming and input != Vector2.ZERO)
+	# Walking into a storm wears one out.
+	var against := storm.against(way)
+	_working = running or against > 0.25 or (swimming and input != Vector2.ZERO)
 	var slope := Vector3.UP if floe > -INF or crafting.building.under(position) else landscape.world.normal(position.x, position.z)
 	if swimming:
 		var pace := 1.5 if running else 0.9
@@ -360,7 +373,9 @@ func _walk(delta: float) -> void:
 		soaked = 1.0
 	else:
 		var burden := clampf((weight() - 25.0) / REACH_CARRY, 0.0, 0.7)
-		var pace := (5.4 if running else 2.1) * (1.0 - burden)
+		var pace := (5.4 if running else 2.1) * (1.0 - burden) * fighting.pace()
+		pace *= (1.0 - 0.55 * against) * (0.6 if against > 0.25 and stamina < 5.0 else 1.0)
+		stamina -= delta * 5.0 * against
 		# Climbing costs speed, and nobody walks up a face of rock.
 		var climb := -(slope.x * way.x + slope.z * way.z) / maxf(slope.y, 0.2)
 		pace *= clampf(1.0 - maxf(climb, 0.0) * 0.75, 0.0, 1.0)
@@ -379,6 +394,7 @@ func _walk(delta: float) -> void:
 			stamina -= delta * 7.0
 		soaked = maxf(soaked, wade * 0.6)
 	var blow := 0.0
+	velocity = fighting.carried(velocity)
 	position += velocity * delta
 	# Low rocks and trunks are stepped on, the others stop the walker.
 	var rest: Vector3 = landscape.ice.stand(landscape.forest.stand(position), position.y, delta)
@@ -391,8 +407,7 @@ func _walk(delta: float) -> void:
 		position.y = maxf(ceiling - 1.8, ground)
 	if not swimming:
 		if position.y <= ground or (not _airborne and position.y < ground + 0.45):
-			if velocity.y < -9.0:
-				blow = pow(-velocity.y - 8.0, 2.0) * 2.0
+			blow = Blows.fall(-velocity.y)
 			var landed := _airborne and velocity.y < -2.0
 			position.y = ground
 			velocity.y = 0.0
@@ -402,12 +417,12 @@ func _walk(delta: float) -> void:
 		else:
 			_airborne = true
 	if blow > 0.0:
-		hurt(blow, "a fall")
+		hurt(blow, null, "a fall")
 	_push_out_of_trunks()
 	position = beacon.push_out(crafting.push_out(position))
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
 	_head = position + Vector3(0, EYES + (0.0 if third else 0.035 * sin(_bob * 4.2)), 0)
-	_gaze = Basis.from_euler(Vector3(pitch, yaw, 0))
+	_gaze = Basis.from_euler(Vector3(pitch + fighting.tilt.x, yaw, fighting.tilt.y))
 
 
 func _push_out_of_trunks() -> void:
@@ -469,52 +484,69 @@ func _live(delta: float) -> void:
 	var pace := delta * maxf(sky.speed, 1.0)
 	food = maxf(food - pace * 0.045, 0.0)
 	if not _working and (velocity.length() < 2.6 or boat != null):
-		stamina += delta * (9.0 if food > 15.0 else 4.0) * (0.5 if warmth < 30.0 else 1.0)
+		stamina += delta * (9.0 if food > 15.0 else 4.0) * (0.5 if warmth < 30.0 or fighting.guard else 1.0)
+	if heart > 0.0:
+		heart -= delta
+		stamina += delta * 4.0
 	stamina = clampf(stamina, 0.0, 100.0)
 	var cover := crafting.cover(position)
 	var fire := crafting.fire_heat(position)
 	var lapse := EmbrumeWorld.lapse() * maxf(position.y, 0.0)
 	var rain: float = 0.0 if cover.roof else sky.here.rain
 	soaked = clampf(soaked + pace * (rain * 0.004 - 0.004 - 0.03 * fire), 0.0, 1.0)
-	var gale: float = sky.wind.length() * (1.0 - 0.85 * cover.walls)
+	var gale: float = sky.wind.length() * (1.0 - 0.85 * cover.walls) * (1.0 - storm.lee)
 	# What the skin feels: the wind counts more in wet clothes.
 	felt = sky.here.temperature - lapse - gale * (0.35 + 0.65 * soaked) - 6.0 * soaked + 22.0 * fire
 	if has("coat"):
 		felt += 5.0 * (1.0 - 0.7 * soaked)
+	if heart > 0.0:
+		felt += 9.0
 	if swimming:
 		felt = landscape.world.ground(position.x, position.z).x - 7.0
 	var moving := clampf(velocity.length() / 5.0, 0.0, 1.0) * float(boat == null)
 	var aim := clampf(100.0 * smoothstep(-6.0, 15.0, felt + 7.0 * moving), 0.0, 100.0)
-	warmth = move_toward(warmth, aim, pace * (0.9 if swimming else 0.35) * (1.0 + 3.0 * fire))
+	warmth = move_toward(warmth, aim, pace * (0.9 if swimming else 0.35) * (1.0 + 3.0 * fire) * (1.0 + storm.force * (1.0 - cover.walls) if aim < warmth else 1.0))
 	if warmth < 12.0:
-		hurt(pace * 0.5, "cold")
+		ail(pace * 0.5, "cold")
 	if food <= 0.0:
-		hurt(pace * 0.25, "hunger")
+		ail(pace * 0.25, "hunger")
 	if swimming and stamina <= 0.0:
-		hurt(delta * 6.0, "drowning")
+		ail(delta * 6.0, "drowning")
+	fighting.advance(delta, pace, fire)
 	if food > 30.0 and warmth > 40.0:
-		health = minf(health + pace * 0.22, 100.0)
+		health += pace * 0.22 * (1.6 if food > 65.0 else 1.0)
+	health = minf(health, fighting.most())
 
 
-func hurt(amount: float, by: String) -> void:
+## A blow from a place, null for a fall. It can be dodged and held off, and leaves a wound.
+func hurt(amount: float, from: Variant, by := "wounds") -> void:
+	ail(fighting.suffer(amount, from), by)
+
+
+## Loses health to a blow, or slowly to cold, hunger and water.
+func ail(amount: float, by: String) -> void:
 	health -= amount
 	if health <= 0.0:
 		health = 0.0
-		said.emit("You died of %s." % by if by != "drowning" else "You drowned.")
-		_wake()
+		_wake("You died of %s." % by if by != "drowning" else "You drowned.")
 
 
-## Death costs the bag: the castaway comes to on the last safe beach.
-func _wake() -> void:
+## What was carried stays where the castaway fell; they come to at the last bed, or on the first beach.
+func _wake(how: String) -> void:
 	if boat:
 		leave()
+	var left := fallen.leave(position, bag, sky.hours)
 	bag.clear()
+	var passing := Passing.new()
+	get_parent().add_child(passing)
+	passing.setup(how, "" if left.is_empty() else "What you carried drifts where you fell. The map shows it." if left.afloat else "What you carried lies where you fell. The map shows it.")
+	fighting.rest(1.0)
 	health = 60.0
 	food = 45.0
 	warmth = 60.0
 	stamina = 60.0
 	soaked = 0.0
-	position = crafting.home
+	position = crafting.waking_place()
 	velocity = Vector3.ZERO
 
 
@@ -524,6 +556,9 @@ func swing() -> void:
 		return
 	if held() == "rod":
 		angling.use()
+		return
+	if fighting.strike():
+		_swing = 1.0
 		return
 	if held() == "spear":
 		if herds.throw(sight(), ahead()):
@@ -544,6 +579,9 @@ func swing() -> void:
 
 ## What the action key would do here: a text, and an action when there is one.
 func offer() -> Dictionary:
+	var lost := fallen.offer(self)
+	if not lost.is_empty():
+		return lost
 	if boat:
 		return {text = "Leave the boat", act = leave}
 	var cell: Variant = gathering.aimed(_head, eye_forward())
@@ -590,6 +628,7 @@ func eat(key: String) -> void:
 	if value > 0.0 and has(key):
 		gain(key, -1)
 		food = minf(food + value, 100.0)
+		health = minf(health + value * 0.2, fighting.most())
 		meals += 1
 		if boat == null:
 			body.act("eat")

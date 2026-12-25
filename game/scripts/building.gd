@@ -17,6 +17,8 @@ var woods: Woodcutting
 ## Frame, its inverse, and the pieces by their first slot; `slots` maps every slot to that name,
 ## `joined` every point of the lattice to the names of the pieces that touch it.
 var houses: Array[Dictionary] = []
+## Counts what was added and taken away.
+var changes := 0
 
 var _meshes := {}
 var _near: Array[Dictionary] = []
@@ -230,6 +232,7 @@ func _add(house: Dictionary, kind: String, cell: Vector3i, turn: int) -> Diction
 	var piece := {
 		kind = kind, cell = cell, turn = turn, at = at, inverse = at.affine_inverse(), node = node, open = false,
 		joints = Pieces.joints(kind, cell, turn), strength = _strength(house, kind, cell, turn), house = house, name = slots[0],
+		wear = 0.0, bearing = {},
 		boxes = Pieces.boxes(kind).map(func(b: Array) -> Array: return [(at * b[0]).affine_inverse(), b[1]]),
 	}
 	if kind == "doorway":
@@ -245,6 +248,7 @@ func _add(house: Dictionary, kind: String, cell: Vector3i, turn: int) -> Diction
 	for j: Vector3i in piece.joints:
 		house.joined.get_or_add(j, []).append(slots[0])
 	_near_at = Vector3.INF
+	changes += 1
 	return piece
 
 
@@ -264,6 +268,7 @@ func _legs(node: Node3D, at: Transform3D) -> void:
 ## Works out again what holds what; returns the pieces that nothing holds up any more.
 func _settle(house: Dictionary) -> Array[Dictionary]:
 	for piece: Dictionary in house.pieces.values():
+		piece.bearing = {}
 		piece.strength = 1.0 if _grounded(house, piece.kind, piece.cell, piece.turn) else 0.0
 	for pass_of in 24:
 		var changed := false
@@ -279,15 +284,67 @@ func _settle(house: Dictionary) -> Array[Dictionary]:
 	return loose
 
 
-## Takes a piece down, with all that only it held up; returns the kinds that came down.
-func remove(piece: Dictionary) -> Array[String]:
+## How a piece bears the wind: the load it can `hold` (`Wear`), whether it lies `low` on the ground,
+## and whether the wind gets under it (`open`), as under a roof on bare frames.
+func bearing(piece: Dictionary) -> Dictionary:
+	if piece.bearing.is_empty():
+		var shared := {}
+		for j: Vector3i in piece.joints:
+			for name: String in piece.house.joined.get(j, []):
+				shared[name] = shared.get(name, 0) + 1
+		shared.erase(piece.name)
+		var others := shared.keys().filter(func(n: String) -> bool: return shared[n] >= 2)
+		var open: bool = piece.kind == "roof" and others.any(func(n: String) -> bool: return piece.house.pieces[n].kind == "frame")
+		piece.bearing = {hold = Wear.hold(piece.kind, piece.strength, others.size()), low = piece.strength >= 1.0, open = open}
+	return piece.bearing
+
+
+## Marks a piece as worn by storms, from 0 to 1, and shows it: it sags and splinters, and thatch
+## loses its straw.
+func set_wear(piece: Dictionary, worn: float) -> void:
+	piece.wear = clampf(worn, 0.0, 1.0)
+	var node: MeshInstance3D = piece.node
+	var lot := hash(piece.name)
+	var way := Vector3(sin(lot), 0.0, cos(lot)) if piece.kind == "roof" or piece.kind == "floor" else Vector3(0.6 * sin(lot), 0.15, 1.0)
+	node.transform = piece.at * Transform3D(Basis(way.normalized(), 0.13 * piece.wear * (1.0 if lot % 2 == 0 else -1.0)), Vector3(0, -0.07 * piece.wear, 0))
+	node.set_instance_shader_parameter("wear", piece.wear)
+	if piece.wear < 0.3:
+		if node.has_node("broken"):
+			node.get_node("broken").free()
+	elif not node.has_node("broken"):
+		var broken := MeshInstance3D.new()
+		broken.name = "broken"
+		broken.mesh = mesh("broken")
+		node.add_child(broken)
+		var up := Vector3(0, Pieces.STEP * 0.5 + 0.1, 0) if piece.kind == "roof" else Vector3(0, 0.02, 0) if piece.kind == "floor" else Pieces.middle(piece.kind)
+		broken.transform = Transform3D(Basis(Vector3.RIGHT, atan2(Pieces.STEP, Pieces.CELL) - PI * 0.5 if piece.kind == "roof" else -PI * 0.5 if piece.kind == "floor" else 0.0), up)
+
+
+## Lets the node of a piece fall to the ground, where it lies for a while.
+func _tumble(piece: Dictionary) -> void:
+	var node: MeshInstance3D = piece.node
+	var to := node.global_position + Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.6, 1.6))
+	to.y = landscape.world.height(to.x, to.z) + 0.12
+	var turn := Basis.from_euler(Vector3(PI * 0.5 + randf_range(-0.15, 0.15), node.global_rotation.y + randf_range(-0.5, 0.5), 0))
+	var tween := create_tween()
+	tween.tween_property(node, "global_transform", Transform3D(turn, to), 0.4 + 0.25 * sqrt(maxf(node.global_position.y - to.y, 0.0))).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_interval(40.0)
+	tween.tween_callback(node.queue_free)
+
+
+## Takes a piece down, with all that only it held up; returns the kinds that came down. Those that a
+## storm takes are seen `falling`.
+func remove(piece: Dictionary, falling := false) -> Array[String]:
 	var house: Dictionary = piece.house
 	var gone: Array[String] = []
 	var next: Array[Dictionary] = [piece]
 	while not next.is_empty():
 		for p in next:
 			gone.append(p.kind)
-			p.node.queue_free()
+			if falling:
+				_tumble(p)
+			else:
+				p.node.queue_free()
 			house.pieces.erase(p.name)
 			for s: String in house.slots.keys():
 				if house.slots[s] == p.name:
@@ -296,6 +353,7 @@ func remove(piece: Dictionary) -> Array[String]:
 				house.joined[j].erase(p.name)
 		next = _settle(house)
 	_near_at = Vector3.INF
+	changes += 1
 	if house.pieces.is_empty():
 		houses.erase(house)
 	return gone
@@ -422,7 +480,7 @@ func written() -> Array:
 	return houses.map(func(h: Dictionary) -> Dictionary:
 		var f: Transform3D = h.frame
 		return {at = [f.origin.x, f.origin.y, f.origin.z], yaw = f.basis.get_euler().y, pieces = h.pieces.values().map(
-			func(p: Dictionary) -> Array: return [p.kind, p.cell.x, p.cell.y, p.cell.z, p.turn, int(p.open)])})
+			func(p: Dictionary) -> Array: return [p.kind, p.cell.x, p.cell.y, p.cell.z, p.turn, int(p.open), snappedf(p.wear, 0.01)])})
 
 
 func restore(saved: Array) -> void:
@@ -435,4 +493,6 @@ func restore(saved: Array) -> void:
 				var piece := _add(house, p[0], Vector3i(int(p[1]), int(p[2]), int(p[3])), int(p[4]))
 				if int(p[5]) == 1:
 					turn_door(piece)
+				if p.size() > 6 and p[6] > 0.0:
+					set_wear(piece, p[6])
 		_settle(house)

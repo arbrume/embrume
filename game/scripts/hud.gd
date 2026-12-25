@@ -31,6 +31,14 @@ var _marker := Polygon2D.new()
 var _explored_texture: ImageTexture
 var _dial := Control.new()
 var builder: Builder
+var fallen: Fallen
+## Marks on the map: where bundles lie.
+var _marks := Control.new()
+var _wounds := ColorRect.new()
+## The last place that the castaway could tell on the map.
+var _known := Vector3.INF
+## What helps or ails the castaway.
+var _state := Label.new()
 var _bar := PanelContainer.new()
 var _bar_lines: Array[Label] = []
 var _tools := Label.new()
@@ -93,6 +101,11 @@ func _build_gauges(root: Control) -> void:
 		row.add_child(label)
 		row.add_child(bar)
 		column.add_child(row)
+		if g[0] == "health":
+			# What wounds take away is struck out from the right.
+			_wounds.color = Color(0.20, 0.03, 0.03, 0.85)
+			_wounds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.add_child(_wounds)
 		_gauges[g[0]] = bar
 
 
@@ -216,9 +229,14 @@ func _build_bar(root: Control) -> void:
 	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_bar.offset_bottom = -26
+	_state = _label(15)
+	_state.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_state.position = Vector2(28, -304)
+	_state.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(_state)
 	_tools = _label(15)
 	_tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_tools.position = Vector2(28, -262)
+	_tools.position = Vector2(28, -276)
 	_tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_tools)
 
@@ -260,8 +278,40 @@ func _build_map(root: Control) -> void:
 	_map.visible = false
 	_marker.polygon = PackedVector2Array([Vector2(0, -11), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)])
 	_marker.color = Color(0.85, 0.2, 0.12)
+	_marks.draw.connect(_draw_marks)
+	_map.add_child(_marks)
 	_map.add_child(_marker)
 	root.add_child(_map)
+
+
+## What helps or ails the castaway now, in some words each.
+func _states() -> Array[String]:
+	var out: Array[String] = []
+	if player.fighting.wounds > 5.0:
+		out.append("Wounded" + ("   [4] bandage" if player.has("bandage") else ""))
+	if player.heart > 0.0:
+		out.append("Heartened, %d min" % ceili(player.heart / 60.0))
+	return out
+
+
+## Where a place of the world is on the map.
+func on_map(at: Vector3) -> Vector2:
+	return _share(at) * _map.size
+
+
+## A small cairn with its day for every bundle.
+func _draw_marks() -> void:
+	var font := ThemeDB.fallback_font
+	for m in fallen.markers:
+		var at := on_map(m.at)
+		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:
+			_marks.draw_circle(at + stone[0], stone[1] + 1.5, Color(0.95, 0.92, 0.84))
+		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:
+			_marks.draw_circle(at + stone[0], stone[1], Color(0.24, 0.20, 0.18))
+		_marks.draw_line(at + Vector2(0, -5), at + Vector2(0, -19), Color(0.24, 0.20, 0.18), 1.5, true)
+		_marks.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -19), at + Vector2(10, -16), at + Vector2(0, -12)]), Color(0.72, 0.16, 0.10))
+		_marks.draw_string_outline(font, at + Vector2(13, 6), "Day %d" % m.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.95, 0.92, 0.84))
+		_marks.draw_string(font, at + Vector2(13, 6), "Day %d" % m.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.24, 0.12, 0.10))
 
 
 func say(text: String) -> void:
@@ -309,12 +359,12 @@ func open_map(open: bool) -> void:
 
 
 ## Where the player is on the chart, from its north-west corner to `(1, 1)`.
-func _on_map() -> Vector2:
-	return Vector2(EmbrumeWorld.wrap(player.position.x), player.position.z) / EmbrumeWorld.size() + Vector2(0.5, 0.5)
+func _share(at: Vector3) -> Vector2:
+	return Vector2(EmbrumeWorld.wrap(at.x), at.z) / EmbrumeWorld.size() + Vector2(0.5, 0.5)
 
 
 func _explore() -> void:
-	var at := _on_map() * Vector2(256, 128)
+	var at := _share(player.position) * Vector2(256, 128)
 	# From a height one sees farther.
 	var reach := 5.0 + clampf(player.position.y / 60.0, 0.0, 9.0)
 	for j in range(maxi(int(at.y - reach), 0), mini(int(at.y + reach) + 1, 128)):
@@ -345,7 +395,13 @@ func advance(delta: float) -> void:
 	_tools.visible = not builder.active
 	var offer := {} if builder.active else player.offer()
 	var action := "[E]  " if offer.has("act") else ""
-	_hint.text = "" if bag_open or map_open or offer.is_empty() else action + offer.text
+	var mend := Mending.offer(player)
+	var hints: Array[String] = []
+	if not offer.is_empty():
+		hints.append(action + offer.text)
+	if not mend.is_empty():
+		hints.append(("[G]  " if mend.has("act") else "") + mend.text)
+	_hint.text = "" if bag_open or map_open else "\n".join(hints)
 	var here: Dictionary = sky.here
 	var clock := fposmod(sky.hours, 24.0)
 	var words := "Fair" if here.cover < 0.3 else "Scattered clouds" if here.cover < 0.6 else "Overcast"
@@ -353,6 +409,8 @@ func advance(delta: float) -> void:
 		words = "Heavy rain" if here.rain > 6.0 else "Rain"
 	if here.fog > 0.4:
 		words = "Fog"
+	if sky.wind.length() > Storm.RISING:
+		words = "Storm" if sky.wind.length() > 18.0 else "Gale"
 	_air.text = "Day %d, %02d:%02d\n%s\n%.0f °C, feels like %.0f °C\nWind %.0f m/s from %s\n%.0f hPa" % [
 		int(sky.hours / 24.0) + 1, int(clock), int(fposmod(clock * 60.0, 60.0)), words,
 		here.temperature - EmbrumeWorld.lapse() * maxf(player.position.y, 0.0), player.felt, sky.wind.length(), _compass(here.bearing), here.pressure]
@@ -367,12 +425,29 @@ func advance(delta: float) -> void:
 			_boat.text += "\nCurrent %.1f knots to the %s" % [absf(stream) * 1.944, "east" if stream > 0.0 else "west"]
 		if boat.bilge > 5.0:
 			_boat.text += "\nWater in the hull: %d kg" % roundi(boat.bilge)
+		if boat.hull > 0.05:
+			_boat.text += "\nHull %d %% damaged" % roundi(boat.hull * 100.0)
+		if boat.tear > 0.05:
+			_boat.text += "\nSail %d %% torn" % roundi(boat.tear * 100.0)
+		if boat.anchor != null:
+			_boat.text += "\nAt anchor  [C weigh]"
+		elif boat.stone or player.has("anchor"):
+			_boat.text += "\n[C cast the anchor]"
 	else:
 		_boat.text = ""
+	var room: Vector2 = _gauges.health.size
+	_wounds.size = Vector2(room.x * player.fighting.wounds / 100.0, room.y)
+	_wounds.position = Vector2(room.x - _wounds.size.x, 0)
+	_state.text = "   ".join(_states())
 	_dial.queue_redraw()
-	_explore()
+	if here.fog < 0.55 or _known == Vector3.INF:
+		_explore()
+		_known = player.position
 	if map_open:
-		_marker.position = _on_map() * _map.size
+		# In a thick fog one knows only where one was before it.
+		_marker.modulate.a = 1.0 if here.fog < 0.55 else 0.45
+		_marker.position = on_map(_known)
+		_marks.queue_redraw()
 		_marker.rotation = -player.camera.global_rotation.y
 
 
