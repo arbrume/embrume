@@ -109,6 +109,14 @@ static func top(kind: String, at: Vector3) -> float:
 	return -INF
 
 
+## The same for a foot, which rests on the single treads of the stairs.
+static func tread(kind: String, at: Vector3) -> float:
+	var y := top(kind, at)
+	if kind != "stairs" or y == -INF:
+		return y
+	return (clampf(floorf(y / (STEP * 0.2)), 0.0, 9.0) + 0.5) * STEP * 0.2 + 0.105
+
+
 static func mesh(kind: String, land: Landscape) -> ArrayMesh:
 	var kit := Kit.new()
 	var cut := land.wood_material("cut")

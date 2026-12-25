@@ -39,6 +39,13 @@ From behind, the camera comes closer where ground, trunks or a roof leave no roo
 the eyes where less than about a meter is left. What is in the middle of the picture is what E
 takes, the axe strikes, the line and the spear fly to.
 
+The body turns to where it goes, and to what is in the middle of the picture while it works. A
+flight of stairs slows the walk. Berries are plucked and the axe swung on the way too; to take
+something from the ground, one bends down only when standing.
+
+Aboard one sees the paddle, the steering oar of the raft and of the karve, which turns with the rudder,
+and the rope while the sail goes up.
+
 Keys are named by their place on a US keyboard, and work at the same place on any other.
 
 The pause menu has a volume for everything and one for the music alone. The music follows the weather

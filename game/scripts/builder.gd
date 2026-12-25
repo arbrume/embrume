@@ -185,7 +185,7 @@ func place() -> bool:
 		crafting.building.place(which, _plan)
 	else:
 		crafting.put(which, _plan.at.origin, _plan.at.basis.get_euler().y)
-	player.body.act("take")
+	player.body.act("build")
 	landscape.sounds.chop()
 	return true
 

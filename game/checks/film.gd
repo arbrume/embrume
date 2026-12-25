@@ -342,8 +342,8 @@ func pluck() -> void:
 			await get_tree().process_frame
 		hold("forward", false)
 		await wait(0.3)
-		player.body.act("take")
-		await wait(0.35)
+		player.body.act("gather")
+		await wait(0.5)
 		for cell: Variant in game.gathering._shown.keys():
 			if game.gathering._shown[cell].global_position.distance_to(at) < 0.1:
 				game.gathering.take(cell)

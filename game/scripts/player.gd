@@ -61,6 +61,10 @@ var fighting := Fighting.new()
 var _swing := 0.0
 var _hand := Node3D.new()
 var _airborne := false
+## The velocity that the keys ask for, and how deep the water is, 1 at the hips.
+var _wanted := Vector3.ZERO
+var _wade := 0.0
+var _handling: Handling
 ## Running, swimming or paddling: no rest for now.
 var _working := false
 var _torch := OmniLight3D.new()
@@ -97,6 +101,9 @@ func become(who: String) -> void:
 	body.setup(who)
 	body.stepped.connect(_tread)
 	body.hold(_tools())
+	_handling = Handling.new()
+	body.add_child(_handling)
+	_handling.setup(body, landscape.wood_material("cut"), Landscape.plain(Color(0.45, 0.36, 0.22)))
 	_facing = yaw
 
 
@@ -105,6 +112,8 @@ func cross(by: Vector3) -> void:
 	position += by
 	_head += by
 	camera.global_position += by
+	if body:
+		body.placed()
 
 
 ## Nothing in the hand while the camera films something else.
@@ -312,35 +321,48 @@ func _room(from: Vector3, to: Vector3) -> float:
 	return free
 
 
-## Moves the body like the castaway: it turns to where it goes, or to what it works at.
+## Moves the body like the castaway: it turns to where it goes, or to what it works at. Through
+## the eyes it turns with the view, so that its shadow steps sideways and back.
 func _pose(delta: float) -> void:
 	if lying != null:
 		body.global_transform = lying
-		body.advance(delta, "idle")
+		body.stay(delta)
 		return
-	var pace := Vector2(velocity.x, velocity.z).length()
 	if boat:
-		var seated := boat.kind != "raft"
+		var raft := boat.kind == "raft"
+		body.keep("paddle" if raft and boat.paddle != 0.0 else "")
 		body.global_transform = boat.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(0, boat.deck_height() - (0.14 if boat.kind == "dugout" else 0.0), Boat.KINDS[boat.kind].length * 0.30))
 		_facing = boat.global_rotation.y
-		body.advance(delta, "sit" if seated else "idle")
+		var state := "" if raft else "paddle" if boat.paddle != 0.0 else "steer" if boat.kind == "karve" else "sit"
+		body.stay(delta, "hoist" if boat.hauling else state)
+		_handling.follow(boat, _away > 0.0)
 		return
-	if body.acting() or _swing > 0.0 or fighting.guard:
-		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-14.0 * delta))
+	_handling.follow(null, false)
+	var pace := Vector2(velocity.x, velocity.z).length()
+	var aim := _facing
+	if body.down():
+		pass
+	elif body.acting() or _swing > 0.0 or _away <= 0.0 or fighting.guard:
+		aim = yaw
 	elif pace > 0.25:
-		_facing = lerp_angle(_facing, atan2(-velocity.x, -velocity.z), 1.0 - exp(-9.0 * delta))
+		aim = atan2(-velocity.x, -velocity.z)
+	_facing = lerp_angle(_facing, aim, 1.0 - exp(-9.0 * delta))
 	body.global_basis = Basis(Vector3.UP, _facing)
 	# The swimmer lies at the surface, the pack out of the water.
 	var lift := 0.62 if swimming and pace > 0.25 else 0.0
-	body.position = Vector3(0, move_toward(body.position.y, lift, delta * 0.9), 0)
+	body.position = Vector3(0, move_toward(body.position.y, lift, delta * 0.9) if swimming else 0.0, 0)
 	if swimming:
-		body.advance(delta, "swim" if pace > 0.25 else "float")
-	elif _airborne:
-		body.advance(delta, "fall")
-	elif pace < 0.25:
-		body.advance(delta, "idle")
+		body.stay(delta, "swim" if pace > 0.25 else "float")
 	else:
-		body.advance(delta, "run" if pace > 2.8 else "walk", pace)
+		body.walk(delta, velocity, _wanted, aim, _airborne, _wade, Vector2(wrapf(yaw - _facing, -PI, PI), pitch), _ground)
+
+
+## Direction of the ground under a foot near the castaway, and its height as w.
+func _ground(at: Vector3) -> Vector4:
+	var land := landscape.world.height(at.x, at.z)
+	var top := crafting.building.foothold(at, landscape.forest.stand(at).y)
+	var up := Vector3.UP if top > land + 0.02 else landscape.world.normal(at.x, at.z)
+	return Vector4(up.x, up.y, up.z, top)
 
 
 ## The sound of a foot that comes down.
@@ -363,6 +385,8 @@ func _walk(delta: float) -> void:
 	var against := storm.against(way)
 	_working = running or against > 0.25 or (swimming and input != Vector2.ZERO)
 	var slope := Vector3.UP if floe > -INF or crafting.building.under(position) else landscape.world.normal(position.x, position.z)
+	_wanted = Vector3.ZERO
+	_wade = 0.0
 	if swimming:
 		var pace := 1.5 if running else 0.9
 		velocity.x = lerpf(velocity.x, way.x * pace, 1.0 - exp(-3.0 * delta))
@@ -382,6 +406,10 @@ func _walk(delta: float) -> void:
 		pace *= clampf(1.0 - maxf(climb, 0.0) * 0.75, 0.0, 1.0)
 		var wade := clampf((sea - ground) / 1.2, 0.0, 1.0)
 		pace *= 1.0 - 0.6 * wade
+		if crafting.building.on_stairs(position):
+			pace *= 0.55
+		_wanted = way * pace
+		_wade = wade
 		velocity.x = lerpf(velocity.x, way.x * pace, 1.0 - exp(-11.0 * delta))
 		velocity.z = lerpf(velocity.z, way.z * pace, 1.0 - exp(-11.0 * delta))
 		if slope.y < 0.62 and not _airborne:
@@ -440,8 +468,10 @@ func _ride(delta: float) -> void:
 	swimming = false
 	var input := Vector2.ZERO if busy else Input.get_vector("left", "right", "forward", "back")
 	boat.rudder = move_toward(boat.rudder, input.x, delta * 1.8)
+	boat.hauling = false
 	if Boat.KINDS[boat.kind].sail > 0.0:
 		if not busy and Input.is_action_pressed("hoist"):
+			boat.hauling = boat.sail < 1.0
 			boat.sail = minf(boat.sail + delta * 0.45, 1.0)
 		if not busy and Input.is_action_pressed("lower"):
 			boat.sail = maxf(boat.sail - delta * 0.6, 0.0)
@@ -473,6 +503,8 @@ func leave() -> void:
 	yaw = wrapf(yaw + boat.global_basis.get_euler().y, -PI, PI)
 	boat.paddle = 0.0
 	boat.rudder = 0.0
+	boat.hauling = false
+	body.keep("")
 	boat.load_mass = 0.0
 	boat = null
 	position = side
@@ -537,6 +569,7 @@ func _wake(how: String) -> void:
 	if boat:
 		leave()
 	var left := fallen.leave(position, bag, sky.hours)
+	body.keep("")
 	bag.clear()
 	var passing := Passing.new()
 	get_parent().add_child(passing)
@@ -563,7 +596,7 @@ func swing() -> void:
 		return
 	if held() == "spear":
 		if herds.throw(sight(), ahead()):
-			body.act("chop")
+			body.act("throw")
 			_swing = 1.0
 		return
 	if stamina < 6.0:
@@ -591,7 +624,7 @@ func offer() -> Dictionary:
 		var kind := gathering.kind_of(cell)
 		return {text = "Take: %s" % Items.ALL[kind].name.to_lower(), act = func() -> void:
 			gain(gathering.take(cell), 2 if kind == "fibre" else 3 if kind == "berries" else 1)
-			body.act("take")
+			body.act("pluck" if kind == "berries" else "gather")
 			landscape.sounds.pick()}
 	var prey := herds.offer(sight(), ahead())
 	if prey.is_empty() and bears:
@@ -617,7 +650,7 @@ func offer() -> Dictionary:
 	if not tuft.is_empty():
 		return {text = "Pluck: %s, for fibre" % tuft.key.replace("_", " "), act = func() -> void:
 			gain("fibre", gathering.pluck(tuft))
-			body.act("take")
+			body.act("gather")
 			landscape.sounds.pick()}
 	var tree: Variant = woods.aimed(_head, eye_forward()) if not swimming else null
 	if tree != null:

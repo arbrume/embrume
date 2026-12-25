@@ -27,9 +27,13 @@ func run(main: Node) -> void:
 		expect("%s: takes that differ" % sheet, sizes.size() == sounds.takes[sheet].size() and sizes.size() > 1, sizes.size())
 	var order := range(48).map(func(_k: int) -> int: return hash(sounds._draw("step_litter").data))
 	expect("no take twice in a row", range(47).all(func(k: int) -> bool: return order[k] != order[k + 1]))
-	expect("both feet at their own moment", player.body._contacts.walk[0] != player.body._contacts.walk[1], player.body._contacts)
 	var steps := [0]
-	player.body.stepped.connect(func(_pace: float) -> void: steps[0] += 1)
+	var moments := {}
+	var both := [0]
+	player.body.stepped.connect(func(_pace: float) -> void:
+		steps[0] += 1
+		both[0] += int(moments.has(Engine.get_process_frames()))
+		moments[Engine.get_process_frames()] = true)
 	var record := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, record)
 	var found := {}
@@ -68,6 +72,7 @@ func run(main: Node) -> void:
 			expect("%s: a stride of a walker" % ground, stride > 0.45 and stride < 1.2, "%.2f m, %d steps, peak %.2f" % [stride, steps[0], level])
 		if folder:
 			wave.save_to_wav("%s/%s.wav" % [folder, ground])
+	expect("each foot at its own moment", moments.size() > 10 and both[0] == 0, "%d steps, %d together" % [moments.size(), both[0]])
 	_shores(main)
 	await _things(main)
 	print("sounds: %s" % ("all good" if failures == 0 else "%d failures" % failures))

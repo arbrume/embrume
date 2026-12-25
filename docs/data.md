@@ -90,6 +90,24 @@ finds by offset and length. The structures are in `native/world/src/flora.rs`.
 `ground.json` lists the layers in the order the terrain shader indexes them. `NAME_a.png` is
 colour and height; `NAME_b.png` is normal x and y, roughness and occlusion.
 
+## Movements of people
+
+`game/characters/people.motion`, made by `tools/gait.py`: `EMBMOVE1`, the length of a JSON text as
+`u32`, and the text, which names the bones, their parents and places, the open and the closed hand, and
+the clips with their first frame and their number of frames. Then, for all frames of all clips, 30 a
+second:
+
+| Part | Type | Unit |
+|---|---|---|
+| turn of each bone to its parent | 4 × `i16`, a quaternion x, y, z, w | 1/32 767 |
+| place of the pelvis from the root | 3 × `f32` | meters |
+| speed of the root sideways and ahead, and its turning | 3 × `f32` | m/s, m/s, rad/s |
+| feet that bear weight | `u8`, bit 0 the left, bit 1 the right | |
+
+`native/motion` plays them. It looks about seven times a second for the captured moment that best
+goes on with the posture and the way the keys ask for, holds the resting feet where they stand, and
+bends the legs to the slope or the step under them.
+
 ## Music and voices
 
 MP3 files, read when they are first needed.

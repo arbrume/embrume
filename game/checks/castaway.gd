@@ -107,7 +107,7 @@ func movements() -> void:
 	await wait(0.15)
 	snap(who + "_chop")
 	await wait(0.6)
-	player.body.act("take")
+	player.body.act("gather")
 	await wait(0.4)
 	snap(who + "_take")
 	var shore := water()

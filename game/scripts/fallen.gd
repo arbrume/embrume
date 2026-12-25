@@ -143,7 +143,7 @@ func take(m: Dictionary, player: Player) -> void:
 		player.gain(key, int(m.bag[key]))
 	player.heart = HELP
 	if player.boat == null:
-		player.body.act("gather" if player.body.knows("gather") else "take")
+		player.body.act("gather")
 	landscape.sounds.pick()
 	m.node.queue_free()
 	markers.erase(m)

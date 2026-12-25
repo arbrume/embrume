@@ -6,6 +6,7 @@ mod edges;
 mod forest;
 mod ice;
 mod models;
+mod people;
 mod placing;
 mod scenery;
 mod world;

@@ -6,15 +6,20 @@ signal up
 
 ## Seconds it takes; any key or click ends it.
 const LONG := 21.0
+## What the body does meanwhile, and from when on: its shadow is on the sand.
+const MOVES := {0.0: "lie_still", 11.0: "sit_up", 16.8: "stand_up"}
 
 var _camera: Camera3D
 var _foot := Vector3.ZERO
 var _yaw := 0.0
+var _body: Character
+var _done := -1.0
 var _time := 0.0
 var _lids: Array[ColorRect] = []
 
 
-func setup(camera: Camera3D, foot: Vector3, yaw: float) -> void:
+func setup(camera: Camera3D, foot: Vector3, yaw: float, body: Character) -> void:
+	_body = body
 	_camera = camera
 	_foot = foot
 	_yaw = yaw
@@ -36,6 +41,12 @@ static func openness(at: float) -> float:
 
 func _process(delta: float) -> void:
 	_time += delta
+	for from: float in MOVES:
+		if _time >= from and _done < from:
+			_done = from
+			_body.act(MOVES[from])
+	_body.global_transform = Transform3D(Basis(Vector3.UP, _yaw), _foot)
+	_body.stay(delta)
 	_look()
 	if _time >= LONG:
 		_finish()
@@ -66,4 +77,5 @@ func _input(event: InputEvent) -> void:
 func _finish() -> void:
 	set_process(false)
 	set_process_input(false)
+	_body.keep("")
 	up.emit()

@@ -10,7 +10,7 @@ extends Node3D
 static var restarted := false
 
 var data := "C:/embrume/data-4"
-var folder := "C:/embrume/night/world/w21r"
+var folder := "C:/embrume/worlds/w21r"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()
@@ -238,12 +238,14 @@ func _wake() -> void:
 	playing = false
 	hud.gauges(false)
 	hud.visible = true
-	player.visible = false
 	player.put_away()
+	# Only the shadow of the body, as when one looks through its eyes.
+	player.body.seen(false)
+	player.body.armed("")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_waking = Waking.new()
 	add_child(_waking)
-	_waking.setup(camera, player.position, player.yaw)
+	_waking.setup(camera, player.position, player.yaw, player.body)
 	music.begin("waking")
 	for key in Thoughts.WAKING:
 		thoughts.say(key)

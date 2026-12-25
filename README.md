@@ -56,6 +56,8 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/ice.g
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/floor.gd  # rocks, stumps, fallen trunks, mushrooms; --pictures=FOLDER shows each
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/plants.gd --pictures=FOLDER  # the small plants up close
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gait.gd --who=man  # sliding and floating of the feet, delay after the keys, cost; --parts=walk,slope,stairs plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/deeds.gd --who=man  # chopping, fishing, fighting, lying down, paddling, steering, hoisting; --parts=work,fight,bed,aboard plays a part, --pictures=FOLDER keeps moments
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
 godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, and the screen of the bag, clicked; --parts=fibre,screen,keys plays a part
@@ -98,8 +100,16 @@ colours, the cut of the boots and the badges of the jacket, from:
 | Trousers of the man: cargo pants ([pants 01](https://static.makehumancommunity.org/assets/assetpacks/pants01.html)) | Cortu Johnstone | CC0 |
 | Trousers of the woman: male trousers 2 ([pants 02](https://static.makehumancommunity.org/assets/assetpacks/pants02.html)) | Mindfront | CC BY 4.0 |
 | Boots: biker boots, male and female ([shoes 03](https://static.makehumancommunity.org/assets/assetpacks/shoes03.html)) | Mindfront | CC BY 4.0 |
-| Movements: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
 | Backpacks | made by the script | GPL-3.0-or-later |
+
+Their movements are in `game/characters/people.motion`, made by `tools/gait.py`, which brings each to
+the skeleton of the man and keeps the resting feet from sliding, from:
+
+| Part | Author | Licence |
+|---|---|---|
+| Standing, walking, turning, sidesteps: styles Neutral and Rushed of the [100STYLE dataset](https://doi.org/10.5281/zenodo.8127870) | Ian Mason, Sebastian Starke and Taku Komura | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Running fast, jumping, swimming, sitting, the shape of the hands: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
+| Chopping, casting, paddling, falling and the other actions | made from words by `tools/actions.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
 
 The animals in `game/animals` are made by scripts alone, which share `tools/beasts.py`:
 `python tools/deer.py game/animals/deer.glb`, `python tools/bear.py black game/animals/black_bear.glb` and

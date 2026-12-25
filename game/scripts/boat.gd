@@ -29,6 +29,8 @@ var sky: Sky3D
 var sail := 0.0
 var rudder := 0.0
 var paddle := 0.0
+## Whether someone pulls the sail up.
+var hauling := false
 var load_mass := 0.0
 var time := 0.0
 ## Water shipped over the rail, in kilograms.

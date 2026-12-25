@@ -32,7 +32,7 @@ func waking() -> void:
 		await game._wake()
 		ended[0] = true).call()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	check(not player.visible and not game.hud._gauges.health.is_visible_in_tree(), "neither the body nor the gauges show")
+	check(_only_shadow() and not game.hud._gauges.health.is_visible_in_tree(), "neither the body nor the gauges show, only a shadow")
 	for moment: float in [7.8, 11.0, 15.5]:
 		while is_instance_valid(game._waking) and game._waking._time < moment:
 			await get_tree().process_frame
@@ -63,6 +63,10 @@ func waking() -> void:
 	await wait(0.3)
 	check(game._waking == null and player.visible, "a key ends it")
 	game.playing = true
+
+
+func _only_shadow() -> bool:
+	return game.player.body._meshes.all(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
 
 func hour(at: float) -> void:
