@@ -360,7 +360,7 @@ func _pose(delta: float) -> void:
 ## Direction of the ground under a foot near the castaway, and its height as w.
 func _ground(at: Vector3) -> Vector4:
 	var land := landscape.world.height(at.x, at.z)
-	var top := crafting.building.foothold(at, landscape.forest.stand(at).y)
+	var top := maxf(crafting.building.foothold(at, landscape.forest.stand(at).y), landscape.ice.top(at))
 	var up := Vector3.UP if top > land + 0.02 else landscape.world.normal(at.x, at.z)
 	return Vector4(up.x, up.y, up.z, top)
 
