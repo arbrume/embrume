@@ -25,6 +25,7 @@ var crafting: Crafting
 var angling: Angling
 var herds: Herds
 var beacon: Beacon
+var fallen: Fallen
 
 var bag := {}
 ## The tool picked; `held` tells the one in the hand.
@@ -36,6 +37,8 @@ var stamina := 100.0
 var food := 80.0
 ## Comfort of the body, 0 frozen to 100 warm; and how soaked the clothes are.
 var warmth := 90.0
+## Seconds left of the help for the way home (`Fallen`).
+var heart := 0.0
 var soaked := 0.0
 var boat: Boat
 var yaw := 0.0
@@ -460,6 +463,9 @@ func _live(delta: float) -> void:
 	food = maxf(food - pace * 0.045, 0.0)
 	if not _working and (velocity.length() < 2.6 or boat != null):
 		stamina += delta * (9.0 if food > 15.0 else 4.0) * (0.5 if warmth < 30.0 else 1.0)
+	if heart > 0.0:
+		heart -= delta
+		stamina += delta * 4.0
 	stamina = clampf(stamina, 0.0, 100.0)
 	var cover := crafting.cover(position)
 	var fire := crafting.fire_heat(position)
@@ -471,6 +477,8 @@ func _live(delta: float) -> void:
 	felt = sky.here.temperature - lapse - gale * (0.35 + 0.65 * soaked) - 6.0 * soaked + 22.0 * fire
 	if has("coat"):
 		felt += 5.0 * (1.0 - 0.7 * soaked)
+	if heart > 0.0:
+		felt += 9.0
 	if swimming:
 		felt = landscape.world.ground(position.x, position.z).x - 7.0
 	var moving := clampf(velocity.length() / 5.0, 0.0, 1.0) * float(boat == null)
@@ -490,21 +498,24 @@ func hurt(amount: float, by: String) -> void:
 	health -= amount
 	if health <= 0.0:
 		health = 0.0
-		said.emit("You died of %s." % by if by != "drowning" else "You drowned.")
-		_wake()
+		_wake("You died of %s." % by if by != "drowning" else "You drowned.")
 
 
-## Death costs the bag: the castaway comes to on the last safe beach.
-func _wake() -> void:
+## What was carried stays where the castaway fell; they come to at the last bed, or on the first beach.
+func _wake(how: String) -> void:
 	if boat:
 		leave()
+	var left := fallen.leave(position, bag, sky.hours)
 	bag.clear()
+	var passing := Passing.new()
+	get_parent().add_child(passing)
+	passing.setup(how, "" if left.is_empty() else "What you carried drifts where you fell. The map shows it." if left.afloat else "What you carried lies where you fell. The map shows it.")
 	health = 60.0
 	food = 45.0
 	warmth = 60.0
 	stamina = 60.0
 	soaked = 0.0
-	position = crafting.home
+	position = crafting.waking_place()
 	velocity = Vector3.ZERO
 
 
@@ -534,6 +545,9 @@ func swing() -> void:
 
 ## What the action key would do here: a text, and an action when there is one.
 func offer() -> Dictionary:
+	var lost := fallen.offer(self)
+	if not lost.is_empty():
+		return lost
 	if boat:
 		return {text = "Leave the boat", act = leave}
 	var cell: Variant = gathering.aimed(_head, eye_forward())

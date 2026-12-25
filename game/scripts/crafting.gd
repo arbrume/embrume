@@ -18,6 +18,8 @@ var boats: Array[Boat] = []
 var places: Array[Dictionary] = []
 ## Where the castaway wakes after dying.
 var home := Vector3.ZERO
+## Where they wake while no bed and no lean-to stands.
+var beach := Vector3.ZERO
 var building := Building.new()
 
 var _clock := INF
@@ -224,6 +226,18 @@ func put(kind: String, at: Vector3, yaw: float, more := {}) -> Dictionary:
 	places.append(place)
 	_covered.clear()
 	return place
+
+
+## The place by the last bed or lean-to that still stands, or the first beach.
+func waking_place() -> Vector3:
+	var beds := places.filter(func(p: Dictionary) -> bool: return p.kind == "shelter" or p.kind == "bed")
+	if beds.any(func(p: Dictionary) -> bool: return p.node.global_position.distance_to(home) < 2.0):
+		return home
+	home = beach
+	if not beds.is_empty():
+		var last: Node3D = beds[-1].node
+		home = last.global_transform * (Vector3(0, 0, 1.0) if beds[-1].kind == "shelter" else Vector3(0.9, 0, 0))
+	return home
 
 
 ## Burns the fires down with the hours; rain eats those without a roof.

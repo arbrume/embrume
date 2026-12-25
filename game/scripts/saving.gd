@@ -27,6 +27,7 @@ static func write(game: Node, copy := "") -> bool:
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {})}),
 		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, said = game.thoughts.said,
+		fallen = game.fallen.written(), heart = player.heart,
 	}
 	var to := copy if copy != "" else file_of(game)
 	var file := FileAccess.open(to + ".new", FileAccess.WRITE)
@@ -80,6 +81,8 @@ static func read(game: Node, copy := "") -> bool:
 			game.crafting.put(p.kind, _vector(p.at), p.yaw, {fuel = p.fuel, store = p.store} if p.has("fuel") else {})
 	game.crafting.building.restore(state.get("houses", []))
 	player.tool = state.get("tool", "axe")
+	game.fallen.restore(state.get("fallen", []))
+	player.heart = state.get("heart", 0.0)
 	game.tutorial.step = int(state.get("lesson", -1))
 	game.herds.killed = state.get("killed", {})
 	# A game from before the voice has its waking behind it.

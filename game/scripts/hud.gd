@@ -29,6 +29,11 @@ var _marker := Polygon2D.new()
 var _explored_texture: ImageTexture
 var _dial := Control.new()
 var builder: Builder
+var fallen: Fallen
+## Marks on the map: where bundles lie.
+var _marks := Control.new()
+## What helps or ails the castaway.
+var _state := Label.new()
 var _bar := PanelContainer.new()
 var _bar_lines: Array[Label] = []
 var _tools := Label.new()
@@ -197,6 +202,11 @@ func _build_bar(root: Control) -> void:
 	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_bar.offset_bottom = -26
+	_state = _label(15)
+	_state.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_state.position = Vector2(28, -290)
+	_state.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(_state)
 	_tools = _label(15)
 	_tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_tools.position = Vector2(28, -262)
@@ -241,8 +251,30 @@ func _build_map(root: Control) -> void:
 	_map.visible = false
 	_marker.polygon = PackedVector2Array([Vector2(0, -11), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)])
 	_marker.color = Color(0.85, 0.2, 0.12)
+	_marks.draw.connect(_draw_marks)
+	_map.add_child(_marks)
 	_map.add_child(_marker)
 	root.add_child(_map)
+
+
+## Where a place of the world is on the map.
+func on_map(at: Vector3) -> Vector2:
+	return (Vector2(at.x, at.z) / 16384.0 + Vector2(0.5, 0.5)) * _map.size
+
+
+## A small cairn with its day for every bundle.
+func _draw_marks() -> void:
+	var font := ThemeDB.fallback_font
+	for m in fallen.markers:
+		var at := on_map(m.at)
+		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:
+			_marks.draw_circle(at + stone[0], stone[1] + 1.5, Color(0.95, 0.92, 0.84))
+		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:
+			_marks.draw_circle(at + stone[0], stone[1], Color(0.24, 0.20, 0.18))
+		_marks.draw_line(at + Vector2(0, -5), at + Vector2(0, -19), Color(0.24, 0.20, 0.18), 1.5, true)
+		_marks.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -19), at + Vector2(10, -16), at + Vector2(0, -12)]), Color(0.72, 0.16, 0.10))
+		_marks.draw_string_outline(font, at + Vector2(13, 6), "Day %d" % m.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.95, 0.92, 0.84))
+		_marks.draw_string(font, at + Vector2(13, 6), "Day %d" % m.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.24, 0.12, 0.10))
 
 
 func say(text: String) -> void:
@@ -340,10 +372,12 @@ func advance(delta: float) -> void:
 			_boat.text += "\nWater in the hull: %d kg" % roundi(boat.bilge)
 	else:
 		_boat.text = ""
+	_state.text = "" if player.heart <= 0.0 else "Heartened, %d min" % ceili(player.heart / 60.0)
 	_dial.queue_redraw()
 	_explore()
 	if map_open:
-		_marker.position = (Vector2(player.position.x, player.position.z) / 16384.0 + Vector2(0.5, 0.5)) * _map.size
+		_marker.position = on_map(player.position)
+		_marks.queue_redraw()
 		_marker.rotation = -player.camera.global_rotation.y
 
 

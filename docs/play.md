@@ -59,7 +59,13 @@ dawn, crickets on warm nights and cicadas in the heat.
   mushrooms under trees, coconuts on warm beaches. Only the single brown mushrooms can be
   picked: the groups that grow in the woods are there to be looked at.
 - **Stamina** goes in running, swimming, chopping and paddling: a rested swimmer has 130 m in them.
-- Dying empties the bag and brings you back to the last lean-to built or bed slept in, or the first beach.
+- Dying brings you back to the last lean-to built or bed slept in that still stands, or to the first beach, with
+  an empty bag.
+
+What you carried, tools and coat included, stays where you fell: under a cairn with a red strip of cloth, or on two
+logs at sea, which drift to the closest shore. The map shows each with the day of the death, and a new death leaves
+the earlier ones where they are. E takes everything back, and helps you home: for four minutes you
+feel less cold and tire less.
 
 ## First day
 

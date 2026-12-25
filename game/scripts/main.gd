@@ -30,6 +30,7 @@ var tutorial := Tutorial.new()
 var beacon := Beacon.new()
 var music := Music.new()
 var thoughts := Thoughts.new()
+var fallen := Fallen.new()
 var time := 0.0
 var playing := false
 var ready_to_run := false
@@ -132,6 +133,10 @@ func _start_game() -> void:
 	player.angling = angling
 	player.herds = herds
 	player.setup(landscape, sky, camera)
+	add_child(fallen)
+	fallen.setup(landscape, crafting.building)
+	player.fallen = fallen
+	hud.fallen = fallen
 	add_child(shoals)
 	shoals.setup(landscape)
 	add_child(angling)
@@ -143,7 +148,7 @@ func _start_game() -> void:
 	hud.builder = builder
 	add_child(hud)
 	hud.setup(player, sky, landscape, crafting)
-	for source: Node in [angling, herds, builder]:
+	for source: Node in [angling, herds, builder, fallen]:
 		source.said.connect(hud.say)
 	add_child(tutorial)
 	tutorial.setup(self)
@@ -175,6 +180,7 @@ func _start_game() -> void:
 	player.beacon = beacon
 	crafting.resting.connect(_rest)
 	crafting.home = _beach
+	crafting.beach = _beach
 	player.position = crafting.home
 	player.yaw = PI
 	if not taken.is_empty():
@@ -431,6 +437,7 @@ func _process(delta: float) -> void:
 		player.advance(delta)
 		gathering.follow(player.position)
 		crafting.advance()
+		fallen.advance(sky.hours, time, delta)
 		builder.follow()
 		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
 		herds.follow(player.position, delta)
