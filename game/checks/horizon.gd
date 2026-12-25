@@ -63,7 +63,15 @@ func fair(at: Vector3, hour: float) -> float:
 func near() -> void:
 	var home: Vector3 = game.crafting.home
 	await see("near-beach", home + Vector3(0, 1.7, 0), home + Vector3(0, 1.5, -8), fair(home, 10.0))
-	var wood := Vector3(-5026.49, 0, -1212.35)
+	# The densest wood about the beach, with room for the eye.
+	var wood := home
+	var most := 0
+	for k in 600:
+		var p := home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 25.0
+		var trees: int = game.world.trees_near(p.x, p.z, 25.0).size()
+		if trees > most and game.world.height(p.x, p.z) > 3.0 and game.world.trees_near(p.x, p.z, 2.0).is_empty():
+			most = trees
+			wood = p
 	wood.y = game.world.height(wood.x, wood.z) + 1.7
 	await see("near-wood", wood, wood + Vector3(-5, 0.3, 8), fair(wood, 10.5))
 
