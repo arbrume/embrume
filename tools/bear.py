@@ -48,13 +48,13 @@ def parts(great):
     out = [
         ("pelvis", (0, 0.655, 0.53), (0, 0.66, 0.26), 0.215 + 0.01 * g, 0.225, 0.90, 0.07),
         ("pelvis", (0, 0.60, 0.62), (0, 0.66, 0.50), 0.13, 0.17, 1.0, 0.07),
-        ("spine", (0, 0.61, 0.28), (0, 0.60, -0.05), 0.228, 0.245, 0.93, 0.07),
+        ("spine", (0, 0.622, 0.28), (0, 0.615, -0.05), 0.232, 0.245, 0.93, 0.07),
         ("chest", (0, 0.60, -0.02), (0, 0.61, -0.36), 0.245, 0.225 + 0.02 * g, 0.88, 0.07),
         ("chest", (0, 0.76 + 0.04 * g, -0.16), (0, 0.765 + 0.05 * g, -0.42), 0.09 + 0.04 * g, 0.105 + 0.045 * g, 0.95, 0.09),
         ("chest", (0, 0.56, -0.38), (0, 0.63, -0.55), 0.16 + 0.02 * g, 0.13 + 0.02 * g, 0.9, 0.07),
         ("neck1", (0, 0.69, -0.42), (0, 0.745, -0.66), 0.185 + 0.03 * g, 0.150 + 0.025 * g, 0.92, 0.07),
         ("neck2", (0, 0.745, -0.64), (0, 0.80, -0.82), 0.150 + 0.025 * g, 0.115 + 0.012 * g, 0.95, 0.06),
-        ("head", (0, 0.822, -0.84), (0, 0.818, -0.905), 0.100, 0.088, 1.06, 0.045),
+        ("head", (0, 0.822, -0.84), (0, 0.818, -0.905), 0.116, 0.098, 1.04, 0.045),
         ("head", (0, 0.822, -0.905), (0, 0.800, -0.985), 0.076, 0.060, 0.98, 0.04),
         ("head", (0, 0.795, -0.985), (0, 0.783, -1.100), 0.057, 0.046, 0.98, 0.03),
         ("head", (0, 0.790, -1.105), (0, 0.790, -1.122), 0.036, 0.031, 1.08, 0.015),
@@ -63,7 +63,7 @@ def parts(great):
     ]
     for s, x in (("l", -1), ("r", 1)):
         out += [
-            ("head", (0.052 * x, 0.792, -0.865), (0.040 * x, 0.782, -0.935), 0.066, 0.050, 1.0, 0.04),
+            ("head", (0.052 * x, 0.792, -0.865), (0.044 * x, 0.782, -0.935), 0.078, 0.056, 1.0, 0.04),
             ("head", (0.036 * x, 0.853, -0.955), (0.030 * x, 0.838, -0.985), 0.026, 0.022, 1.0, 0.03),
             (f"fore1_{s}", (0.135 * x, 0.74, -0.30), (0.180 * x, 0.50, -0.37), 0.115 + 0.03 * g, 0.110 + 0.02 * g, 0.66, 0.06),
             (f"fore1_{s}", (0.160 * x, 0.60, -0.42), (0.185 * x, 0.41, -0.325), 0.095 + 0.02 * g, 0.082 + 0.012 * g, 0.80, 0.05),
@@ -84,7 +84,7 @@ def parts(great):
 
 def ear(p, x, big):
     """A round, thick cup on the side of the skull."""
-    q = p - np.array([0.083 * x, 0.918, -0.845])
+    q = p - np.array([0.092 * x, 0.934, -0.840])
     turned = np.array([0.55 * x, 0.18, -0.82])
     turned /= np.linalg.norm(turned)
     out = q @ turned
@@ -141,7 +141,7 @@ def bare(great):
     out = [("head", *ball((0, 0.797, -1.137), 0.021, (1.25, 0.85, 0.75)), SKIN), ("jaw", *ball((0, 0.757, -0.99), 0.024, (1.0, 0.35, 3.2)), MOUTH)]
     long = 1.35 if great else 1.0
     for s, x in (("l", -1), ("r", 1)):
-        out.append(("head", *ball((0.047 * x, 0.838, -0.957), 0.0125), EYE))
+        out.append(("head", *ball((0.060 * x, 0.846, -0.957), 0.0125), EYE))
         for k in range(5):
             a, back = (k - 2) * 0.021, 0.006 * abs(k - 2)
             fore = np.array([0.157 * x + a * 1.14, 0.030, -0.512 + back])
@@ -175,6 +175,15 @@ def colors(p, n, great):
     return np.stack([muzzle, long / 1.6, legs, kind], 1)
 
 
+def blunt(p):
+    """Makes the muzzle shorter and deeper than it is laid out above."""
+    out = p.copy()
+    ahead = np.minimum(p[:, 2] + 0.93, 0)
+    out[:, 2] = p[:, 2] - 0.24 * ahead
+    out[:, 1] = 0.775 + (p[:, 1] - 0.775) * (1 + 0.16 * smooth(0.0, -0.08, ahead) * smooth(0.68, 0.70, p[:, 1]))
+    return out
+
+
 def main(which, to):
     great = which == "great"
     names = list(BONES)
@@ -196,7 +205,7 @@ def main(which, to):
     meshes.append(("bare", *(np.concatenate(k) for k in zip(*pieces))))
     for m in meshes:
         print(f"{which} {m[0]}: {len(m[1])} points, {len(m[2])} triangles")
-    out = [(name, p, f, n, {"uv": p[:, [1, 2]], "uv2": np.stack([p[:, 0], 0 * p[:, 0]], 1), "color": color}, four, share) for name, p, f, n, color, four, share in meshes]
+    out = [(name, blunt(p), f, n, {"uv": p[:, [1, 2]], "uv2": np.stack([p[:, 0], 0 * p[:, 0]], 1), "color": color}, four, share) for name, p, f, n, color, four, share in meshes]
     beasts.write(to, "bear.py", BONES, out)
 
 

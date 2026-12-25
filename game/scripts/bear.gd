@@ -5,13 +5,13 @@ extends Node3D
 ## `size` is the height at the shoulder in meters, `mass` in kg, `meat` in portions.
 const ALL := {
 	"black_bear": {name = "Black bear", latin = "Ursus americanus", size = 0.9, mass = 110.0, meat = 22, hides = 2,
-		coat = Color(0.175, 0.158, 0.150), tips = Color(0.300, 0.255, 0.225), muzzle = Color(0.42, 0.335, 0.255), legs = Color(0.150, 0.138, 0.132)},
+		coat = Color(0.175, 0.158, 0.150), tips = Color(0.300, 0.255, 0.225), muzzle = Color(0.40, 0.345, 0.29), legs = Color(0.150, 0.138, 0.132)},
 	"great_bear": {name = "Great bear", latin = "Ursus", size = 1.75, mass = 900.0, meat = 90, hides = 6, slow = 1.4,
 		coat = Color(0.285, 0.220, 0.170), tips = Color(0.50, 0.405, 0.31), muzzle = Color(0.62, 0.56, 0.48), legs = Color(0.190, 0.150, 0.125), grey = 0.8,
 		scars = [
-			[Vector3(0.05, 0.875, -0.90), Vector3(0.085, 0.79, -0.985), 0.010], [Vector3(-0.21, 0.80, -0.44), Vector3(-0.27, 0.56, -0.30), 0.017],
-			[Vector3(-0.21, 0.80, -0.37), Vector3(-0.27, 0.58, -0.22), 0.014], [Vector3(-0.21, 0.79, -0.30), Vector3(-0.27, 0.62, -0.15), 0.011],
-			[Vector3(0.24, 0.62, 0.32), Vector3(0.20, 0.78, 0.52), 0.016]]},
+			[Vector3(0.05, 0.875, -0.90), Vector3(0.085, 0.79, -0.985), 0.016], [Vector3(-0.21, 0.80, -0.44), Vector3(-0.27, 0.56, -0.30), 0.034],
+			[Vector3(-0.21, 0.80, -0.37), Vector3(-0.27, 0.58, -0.22), 0.029], [Vector3(-0.21, 0.79, -0.30), Vector3(-0.27, 0.62, -0.15), 0.024],
+			[Vector3(0.24, 0.62, 0.32), Vector3(0.20, 0.78, 0.52), 0.034]]},
 }
 ## Height at the shoulder of the model.
 const TALL := 0.9
@@ -31,7 +31,7 @@ const BUILD := {
 	toe_hind = Vector3(0, -0.105, -0.15), toe_fore = Vector3(0, -0.095, -0.09),
 	sweep = 0.84, lead_hind = 0.40, lead_fore = 0.50, fold_hind = 0.0, spring_hind = 0.0, fold_fore = 0.0, stoop = 0.09, lie = 0.40, girth = 0.26, nod = 1.2, tail = 0.3,
 	neck = {rest = [-0.30, -0.14, 0.16], alert = [0.62, 0.22, -0.28], run = [0.20, 0.08, -0.12]},
-	crop = 0.20, face = -0.55, mouth = Vector3(0, -0.06, -0.31), bite = 0.07, straddle = 0.6, upright = 1.22, tiptoe = 0.06,
+	crop = 0.20, face = -0.55, mouth = Vector3(0, -0.06, -0.26), bite = 0.16, straddle = 0.6, upright = 1.22, tiptoe = 0.06,
 }
 ## Actions: for each value of the body its keys of [second, value], smooth in between. The clock waits at
 ## `hold` until `release` is called, or goes round between the two of `loop`. `hits` is when a blow lands.

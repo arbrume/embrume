@@ -77,8 +77,8 @@ void fragment() {
 	color = mix(color, mix(tips, tips * 1.3, patch_of), smoothstep(0.35, 1.0, shell) * (0.35 + 0.5 * patch_of) * (1.0 - 0.7 * COLOR.b));
 	color = mix(color, vec3(0.30, 0.28, 0.26), grey * smoothstep(0.35, 0.75, patch_of) * smoothstep(0.4, 1.0, shell) * smoothstep(0.55, 0.8, rest.y));
 	color = mix(color, muzzle * (0.75 + 0.5 * strand), COLOR.r);
-	color *= mix(0.45, 1.0, shell > 0.0 || COLOR.g < 0.2 ? max(shell, 1.0 - smoothstep(0.0, 0.2, COLOR.g)) : 0.0) * (0.8 + 0.4 * strand);
-	color = mix(color, vec3(0.36, 0.20, 0.17) * (0.8 + 0.4 * patch_of), bald * (1.0 - step(0.1, kind)));
+	color *= mix(0.72, 1.0, shell > 0.0 || COLOR.g < 0.2 ? max(shell, 1.0 - smoothstep(0.0, 0.2, COLOR.g)) : 0.0) * (0.8 + 0.4 * strand);
+	color = mix(color, vec3(0.52, 0.36, 0.31) * (0.8 + 0.4 * patch_of), bald * (1.0 - step(0.1, kind)));
 	float gloss = 0.55;
 	if (kind > 0.9) {
 		color = vec3(0.26, 0.07, 0.07);
