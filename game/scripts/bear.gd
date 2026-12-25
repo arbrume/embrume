@@ -1,4 +1,5 @@
-## A bear: its look, its paces and its actions. What it wants is decided elsewhere (`Bears`).
+## A bear, or another furry beast (`Beasts`): its look, its paces and its actions. What it wants is
+## decided elsewhere (`Bears`, `GreatBear`, `Hunters`).
 class_name Bear
 extends Node3D
 
@@ -76,7 +77,7 @@ const ACTS := {
 		head_yaw = [[0, 0], [0.2, 0.5], [0.7, -0.3], [1.5, 0.3], [2.0, -0.35], [2.3, 0.3], [2.8, 0]], jaw = [[0, 0], [0.15, 0.6], [0.6, 0.2], [2.4, 0.15], [2.8, 0]]}},
 }
 ## Layers of the coat: how many, up to which distance.
-const LAYERS := [[18, 16.0], [9, 38.0], [0, INF]]
+const LAYERS := [[12, 11.0], [6, 30.0], [0, INF]]
 
 static var _scenes := {}
 static var _coats := {}
@@ -109,9 +110,18 @@ func setup(which: String, land: Object) -> void:
 			mesh.visibility_range_end = 60.0
 		else:
 			_fur.append(mesh)
-	scale = Vector3.ONE * ALL[kind].size / TALL
-	mover.setup(model.find_children("*", "Skeleton3D")[0], BUILD, scale.y, land)
+	scale = Vector3.ONE * look().size / look().get("tall", TALL)
+	mover.setup(model.find_children("*", "Skeleton3D")[0], Beasts.BUILDS.get(kind, BUILD), scale.y, land)
 	comb(0.0)
+
+
+## Its entry in the tables.
+func look() -> Dictionary:
+	return ALL[kind] if ALL.has(kind) else Beasts.ALL[kind]
+
+
+func acts() -> Dictionary:
+	return ACTS if ACTS.has(act) or not Beasts.ACTS.has(act) else Beasts.ACTS
 
 
 ## The coat with a number of layers, each a pass over the one below.
@@ -119,7 +129,7 @@ static func _coat(which: String, layers: int) -> ShaderMaterial:
 	var name := "%s %d" % [which, layers]
 	if _coats.has(name):
 		return _coats[name]
-	var look: Dictionary = ALL[which]
+	var look: Dictionary = ALL[which] if ALL.has(which) else Beasts.ALL[which]
 	var above: ShaderMaterial = null
 	for k in range(layers, -1, -1):
 		var material := ShaderMaterial.new()
@@ -127,6 +137,8 @@ static func _coat(which: String, layers: int) -> ShaderMaterial:
 		for part: String in ["coat", "tips", "muzzle", "legs"]:
 			material.set_shader_parameter(part, look[part])
 		material.set_shader_parameter("grey", look.get("grey", 0.0))
+		material.set_shader_parameter("spots", look.get("spots", 0.0))
+		material.set_shader_parameter("hair", look.get("hair", 0.042))
 		material.set_shader_parameter("shell", float(k) / maxi(layers, 1))
 		var from: Array[Vector4] = []
 		var to: Array[Vector4] = []
@@ -161,17 +173,17 @@ func struck(amount: float, from: Vector3) -> void:
 
 ## The middle of the chest, and its radius.
 func middle() -> Vector3:
-	return global_position + Vector3(0, 0.62 * scale.y, 0) - global_basis.z.normalized() * 0.15 * scale.y
+	return global_position + Vector3(0, look().get("chest", 0.62) * scale.y, 0) - global_basis.z.normalized() * 0.15 * scale.y
 
 
 func girth() -> float:
-	return 0.42 * scale.y
+	return look().get("girth", 0.42) * scale.y
 
 
 func perform(name: String) -> void:
 	act = name
 	moment = 0.0
-	_held = ACTS[name].has("hold") or ACTS[name].has("loop")
+	_held = acts()[name].has("hold") or acts()[name].has("loop")
 
 
 ## Lets an action that waits or goes round come to its end.
@@ -185,7 +197,7 @@ func busy() -> bool:
 
 ## Whether the blow of the action lands now.
 func hits() -> bool:
-	return act != "" and ACTS[act].has("hits") and moment >= ACTS[act].hits[0] and moment <= ACTS[act].hits[1]
+	return act != "" and acts()[act].has("hits") and moment >= acts()[act].hits[0] and moment <= acts()[act].hits[1]
 
 
 static func _value(keys: Array, t: float) -> Variant:
@@ -204,8 +216,8 @@ static func _value(keys: Array, t: float) -> Variant:
 func pose(delta: float, at: Vector3, yaw: float, mood: String) -> void:
 	mover.act.clear()
 	if act != "" and mood != "dead":
-		var what: Dictionary = ACTS[act]
-		moment += delta / ALL[kind].get("slow", 1.0)
+		var what: Dictionary = acts()[act]
+		moment += delta / look().get("slow", 1.0)
 		if _held and what.has("hold"):
 			moment = minf(moment, what.hold)
 		elif _held and moment > what.loop[1]:
@@ -215,9 +227,9 @@ func pose(delta: float, at: Vector3, yaw: float, mood: String) -> void:
 		if moment >= what.time:
 			act = ""
 	mover.graze = float(mood == "eat" or mood == "sniff")
-	mover.alert = float(mood == "alert" or mood == "bluff")
+	mover.alert = float(mood == "alert" or mood == "bluff" or mood == "stalk")
 	mover.anger = float(mood == "attack" or mood == "flee")
-	mover.low = float(mood == "rest")
+	mover.low = 1.0 if mood == "rest" else 0.42 if mood == "stalk" else 0.0
 	if mood == "dead":
 		mover.fallen = move_toward(mover.fallen, 1.0, delta * 1.1 / sqrt(scale.y))
 		mover.look = null
