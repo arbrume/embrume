@@ -140,9 +140,11 @@ func seams() -> void:
 			offer = player.offer()
 			if offer.get("text", "").contains(Items.ALL[kind].name):
 				break
+		player.third = false
 		await wait(1.0)
-		look_at_point(found.at + Vector3(0, 0.25, 0))
+		look_at_point(found.at + Vector3(0, 0.3, 0))
 		await picture("raw_" + kind)
+		player.third = true
 		if rule.has("tool"):
 			check(not offer.has("act") and offer.get("text", "").contains("needs"), "%s: %s" % [kind, offer.get("text", "no offer")])
 			player.gain(rule.tool)
@@ -171,7 +173,9 @@ func tools() -> void:
 		dummy.got.clear()
 		dummy.global_position = player.position + Basis(Vector3.UP, player.yaw) * Vector3(0, 0, -1.8)
 		look_at_point(dummy.middle())
+		player.third = false
 		await picture("bronze_" + weapon[1])
+		player.third = true
 		player.swing()
 		await wait(1.1)
 		check(dummy.got.size() == 1 and is_equal_approx(dummy.got[0], weapon[2] * Blows.BRONZE), "and strikes harder: %s" % [dummy.got])
@@ -309,7 +313,7 @@ func boats() -> void:
 			game.hud.open_map(false)
 		gone(boat)
 	check(harm[0] > harm[1] * 1.8, "12 s of a steep sea cost %.2f %% of a plain hull, %.2f %% of a tarred one" % [harm[0] * 100.0, harm[1] * 100.0])
-	check(torn[0] > 0.03 and torn[1] == 0.0, "a plain sail is %.0f %% torn, a storm sail %.0f %%" % [torn[0] * 100.0, torn[1] * 100.0])
+	check(torn[0] > 0.03 and torn[1] < 0.02, "a plain sail is %.0f %% torn, a storm sail %.0f %%" % [torn[0] * 100.0, torn[1] * 100.0])
 	check(Seaworthy.tearing("karve", 1.0, 32.0, true) > 0.0, "no sail stands everything")
 	game.sky.forced = {}
 

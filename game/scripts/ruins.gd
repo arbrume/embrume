@@ -15,7 +15,7 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 	var fallen := Kit.new()
 	var mended := Kit.new()
 	var loaded := Kit.new()
-	_floor(stands, 3.4 if kind != "ice_workshop" else 3.0, grey, moss)
+	_floor(stands, 3.4 if kind != "ice_workshop" else 3.0, grey, moss, node.global_transform, land.world)
 	match kind:
 		"kiln":
 			var clay := Landscape.plain(Color(0.46, 0.31, 0.22))
@@ -140,13 +140,20 @@ static func _fire(node: Node3D, land: Landscape, at: Vector3, size: float) -> vo
 	node.get_node("burning").visible = false
 
 
-## Old paving, with moss between.
-static func _floor(kit: Kit, radius: float, grey: Material, moss: Material) -> void:
+## Old paving on the ground as it lies, with moss between, and stones under what stands over a dip.
+static func _floor(kit: Kit, radius: float, grey: Material, moss: Material, frame: Transform3D, world: EmbrumeWorld) -> void:
 	for k in 58:
 		var r := radius * sqrt((k + 0.5) / 58.0)
 		var a := k * 2.4
 		var size := 0.30 + 0.09 * sin(k * 1.7)
-		kit.add(Shapes.stone(size, k % 9, 10), Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.0, 0.45, 1.0)), Vector3(cos(a) * r, -0.05, sin(a) * r)), [moss if k % 5 == 0 else grey])
+		var at := Vector3(cos(a) * r, 0, sin(a) * r)
+		var place := frame * at
+		at.y = clampf(world.height(place.x, place.z) - frame.origin.y, -1.5, 0.6)
+		while true:
+			kit.add(Shapes.stone(size, k % 9, 10), Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.0, 0.45, 1.0)), at - Vector3(0, 0.05, 0)), [moss if k % 5 == 0 else grey])
+			at.y += 0.2
+			if r > 2.2 or at.y > 0.05:
+				break
 
 
 static func _stone(kit: Kit, at: Vector3, radius: float, which: int, material: Material) -> void:
@@ -155,7 +162,7 @@ static func _stone(kit: Kit, at: Vector3, radius: float, which: int, material: M
 
 static func _rubble(kit: Kit, at: Vector3, count: int, material: Material) -> void:
 	for k in count:
-		var r := 0.55 * sqrt(fposmod(k * 0.618, 1.0)) * 1.5
+		var r := 0.55 * sqrt(fposmod(k * 0.755, 1.0)) * 1.5
 		_stone(kit, at + Vector3(cos(k * 2.4) * r, 0.08 + 0.22 * maxf(0.5 - r, 0.0), sin(k * 2.4) * r), 0.14 + 0.05 * sin(k * 2.0), k + 3, material)
 
 

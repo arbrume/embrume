@@ -47,7 +47,7 @@ func _spot(kind: String, sites: Array) -> Dictionary:
 		at.y = landscape.world.height(at.x, at.z)
 		if at.y < 4.0 or at.y > 60.0:
 			continue
-		var worth := _rough(at) * 100.0 + sqrt(k) * 0.4
+		var worth := _rough(at) * 200.0 + sqrt(k) * 0.4
 		if worth < score and landscape.world.trees_near(at.x, at.z, 5.0).is_empty() and landscape.world.ground(at.x, at.z).w < 9.0:
 			score = worth
 			best = at

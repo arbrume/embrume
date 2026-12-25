@@ -92,21 +92,21 @@ static func look(kind: String, land: Landscape) -> ArrayMesh:
 				kit.pole(way * 0.12 + Vector3(0, 0.25, 0), way * 0.26 + Vector3(0, 0.50 + 0.08 * sin(k * 2.0), 0), 0.028, red, red, 0.3)
 		"copper_ore", "tin_ore":
 			var copper := kind == "copper_ore"
-			var rock := Landscape.plain(Color(0.40, 0.35, 0.30) if copper else Color(0.62, 0.59, 0.54))
+			var rock := Landscape.plain(Color(0.25, 0.20, 0.16) if copper else Color(0.42, 0.39, 0.35))
 			var vein := Landscape.plain(Color(0.10, 0.42, 0.33) if copper else Color(0.05, 0.05, 0.06), 0.35 if not copper else 0.7)
 			kit.stone(Vector3(0, 0.12, 0), 0.62, 51 if copper else 52, rock).stone(Vector3(0.45, 0.05, 0.25), 0.36, 53, rock)
-			for k in 26:
+			for k in 44:
 				var a := k * 2.4
-				var up := 0.05 + 0.85 * fposmod(k * 0.618, 1.0)
+				var up := 0.05 + 0.90 * fposmod(k * 0.755, 1.0)
 				var r := sqrt(1.0 - up * up)
-				kit.add(Shapes.stone(0.085 if copper else 0.06, 60 + k, 8), Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.56, 0.12 + up * 0.36, sin(a) * r * 0.56)), [vein])
+				kit.add(Shapes.stone((0.075 if copper else 0.045) * (0.6 + 0.8 * fposmod(k * 0.43, 1.0)), 60 + k, 8), Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.4, 0.6, 1.0)), Vector3(cos(a) * r * 0.56, 0.12 + up * 0.36, sin(a) * r * 0.56)), [vein])
 		"cotton":
 			kit.add(_shrub(11, 0.75, 90, 0.05, Color(0.22, 0.28, 0.09)), Transform3D(), [Landscape.painted(0.8)])
 			var white := Landscape.plain(Color(0.93, 0.92, 0.87))
 			for k in 22:
 				var a := k * 2.4
-				var r := 0.12 + 0.24 * fposmod(k * 0.618, 1.0)
-				kit.add(Shapes.stone(0.042, k, 8), Transform3D(Basis().scaled(Vector3(1, 1.3, 1)), Vector3(cos(a) * r, 0.34 + 0.42 * fposmod(k * 0.377, 1.0), sin(a) * r)), [white])
+				var r := 0.10 + 0.24 * fposmod(k * 0.755, 1.0)
+				kit.add(Shapes.stone(0.042, k, 8), Transform3D(Basis().scaled(Vector3(1, 1.3, 1)), Vector3(cos(a) * r, 0.30 + 0.44 * fposmod(k * 0.570, 1.0), sin(a) * r)), [white])
 		"abaca":
 			var stalk := Landscape.plain(Color(0.36, 0.36, 0.16), 0.5)
 			var tool := SurfaceTool.new()
@@ -162,19 +162,22 @@ static func rib(kit: Kit, foot: Vector3, side: float, tall: float, thick: float,
 static func _leaf(tool: SurfaceTool, from: Vector3, turn: float, long: float, wide: float, lift: float) -> void:
 	var out := Vector3(cos(turn), 0, sin(turn))
 	var across := Vector3(-out.z, 0, out.x)
-	var at := func(t: float) -> Vector3: return from + out * long * t * 0.85 + Vector3.UP * long * (lift * t - 1.15 * t * t)
-	for k in 6:
-		var a: Vector3 = at.call(k / 6.0)
-		var b: Vector3 = at.call((k + 1) / 6.0)
-		var wa := across * wide * sin(PI * clampf(k / 6.0 * 0.92 + 0.08, 0.0, 1.0))
-		var wb := across * wide * sin(PI * clampf((k + 1) / 6.0 * 0.92 + 0.08, 0.0, 1.0))
-		var up := (b - a).cross(across).normalized()
-		up = up if up.y > 0.0 else -up
-		var green := Color(0.17, 0.34, 0.07).lerp(Color(0.30, 0.42, 0.10), k / 6.0)
-		for p: Vector3 in [a - wa, b - wb, b + wb, a - wa, b + wb, a + wa]:
-			tool.set_color(green)
-			tool.set_normal(up)
-			tool.add_vertex(p)
+	var rows := []
+	for k in 13:
+		var t := k / 12.0
+		var way := (out * 0.85 + Vector3.UP * (lift - 2.3 * t)).normalized()
+		var up := across.cross(way)
+		up = up if up.dot(Vector3.UP) + up.dot(out) > 0.0 else -up
+		rows.append({at = from + out * long * t * 0.85 + Vector3.UP * long * (lift * t - 1.15 * t * t), up = up,
+			half = wide * 0.72 * sin(PI * clampf(t * 0.94 + 0.05, 0.0, 1.0)), green = Color(0.10, 0.23, 0.05).lerp(Color(0.19, 0.31, 0.07), t)})
+	for k in 12:
+		for side: float in [-1.0, 1.0]:
+			# Each half rises from the midrib.
+			for corner: Array in [[k, 0.0], [k, side], [k + 1, side], [k, 0.0], [k + 1, side], [k + 1, 0.0]]:
+				var row: Dictionary = rows[corner[0]]
+				tool.set_color(row.green if corner[1] != 0.0 else row.green.lightened(0.16))
+				tool.set_normal((row.up - across * side * 0.35).normalized())
+				tool.add_vertex(row.at + (across * corner[1] + row.up * absf(corner[1]) * 0.3) * row.half)
 
 
 static func _shrub(which: int, tall: float, leaves: int, size: float, color: Color) -> ArrayMesh:

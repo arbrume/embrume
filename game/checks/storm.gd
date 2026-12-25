@@ -398,6 +398,7 @@ func mist() -> void:
 
 ## Wind, rain and the sea are the same on both sides of the seam of the map.
 func seam() -> void:
+	game.sky.forced = {}
 	var half := EmbrumeWorld.size().x * 0.5
 	var most := 0.0
 	var strongest := 0.0
