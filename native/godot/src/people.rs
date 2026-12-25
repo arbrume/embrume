@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use embrume_motion::library::{Build, Library};
 use embrume_motion::matching::Index;
-use embrume_motion::mover::{Hold, Mover, Wish};
+use embrume_motion::mover::{Hold, Mover, Pair, Wish};
 use glam::{Quat, Vec2, Vec3};
 use godot::classes::{FileAccess, Skeleton3D};
 use godot::prelude::*;
@@ -153,6 +153,26 @@ impl PersonMover {
     #[func]
     fn hold(&mut self, side: u32, at: Vector3, share: f32) {
         self.mover.holds[side as usize & 1] = Hold { at: vector(at), turn: None, share };
+    }
+
+    /// For the feet of who sits in a narrow hull: how far apart, as a share, and how high at least.
+    #[func]
+    fn narrow(&mut self, share: f32, floor: f32) {
+        self.mover.narrow = (share, floor);
+    }
+
+    /// Puts the left hand on the handle in the right one: the place on it as seen from the right
+    /// hand, and what closes around it as seen from the left.
+    #[func]
+    fn pair(&mut self, on: Vector3, grasp: Vector3, share: f32) {
+        self.mover.pair = Pair { on: vector(on), grasp: vector(grasp), share };
+    }
+
+    /// Velocity at which what is being done carries the person along: sideways and ahead.
+    #[func]
+    fn carried(&self) -> Vector2 {
+        let v = self.mover.carried();
+        Vector2::new(v.x, v.y)
     }
 
     #[func]

@@ -75,8 +75,18 @@ struct Deed {
     fade: f32,
     /// Whether the legs take part while the person stands.
     whole: bool,
-    /// Goes on until told otherwise.
+    /// Goes on until told otherwise, in its last posture unless it goes round.
     keeps: bool,
+}
+
+/// The left hand on the handle that the right hand holds.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Pair {
+    /// The place on the handle, seen from the right hand.
+    pub on: Vec3,
+    /// What closes around it, seen from the left hand.
+    pub grasp: Vec3,
+    pub share: f32,
 }
 
 /// A hand that holds on to something: place, turn and how much it counts.
@@ -108,6 +118,12 @@ pub struct Mover {
     deed: Option<Deed>,
     weight: f32,
     legs: f32,
+    /// The posture of the deed, and what is left of the one it cut short.
+    done: Pose,
+    rests: Vec<Fading>,
+    drop: Fading,
+    /// Speed at which the deed carries the person along, sideways and ahead.
+    carried: Vec2,
     feet: [Foot; 2],
     height: Following,
     dip: f32,
@@ -119,6 +135,9 @@ pub struct Mover {
     fresh: bool,
     was_airborne: bool,
     pub holds: [Hold; 2],
+    pub pair: Pair,
+    /// For the feet of who sits in a narrow hull: how far apart, as a share, and how high at least.
+    pub narrow: (f32, f32),
     /// Feet that came down in this frame, the left first.
     pub steps: [bool; 2],
     /// The result: turns of the bones to their parents, and the pelvis from the root.
@@ -170,6 +189,10 @@ impl Mover {
             deed: None,
             weight: 0.0,
             legs: 1.0,
+            done: Pose::default(),
+            rests: vec![Fading::default(); n],
+            drop: Fading::default(),
+            carried: Vec2::ZERO,
             feet: Default::default(),
             height: Following::default(),
             dip: 0.0,
@@ -180,6 +203,8 @@ impl Mover {
             fresh: true,
             was_airborne: false,
             holds: Default::default(),
+            pair: Pair::default(),
+            narrow: (1.0, 0.0),
             steps: [false; 2],
             spaces: vec![Quat::IDENTITY; n],
             places: vec![Vec3::ZERO; n],
@@ -210,16 +235,21 @@ impl Mover {
         let long = (end - span[0]).max(0.05) / haste;
         self.deed = Some(Deed { clip, at: span[0], end, haste, fade: (long * 0.3).min(0.16), whole, keeps });
         // A deed that cuts short another one starts from where the body is.
-        if self.weight > 0.2 {
-            self.weight = 0.2;
+        let cuts = self.weight > 0.05 && self.done.turns.len() == self.rests.len();
+        let mut to = Pose::default();
+        self.library.sample(clip, span[0], &mut to);
+        self.build.fit(&mut to);
+        for (k, f) in self.rests.iter_mut().enumerate() {
+            *f = Fading { at: if cuts { log(self.done.turns[k] * to.turns[k].inverse()) } else { Vec3::ZERO }, speed: Vec3::ZERO };
         }
+        self.drop = Fading { at: if cuts { self.done.hips - to.hips } else { Vec3::ZERO }, speed: Vec3::ZERO };
     }
 
     /// Ends what is being done.
     pub fn rest(&mut self) {
         if let Some(d) = &mut self.deed {
             d.keeps = false;
-            d.at = d.at.max(d.end - d.fade * d.haste);
+            d.end = d.end.min(d.at + d.fade * d.haste);
         }
     }
 
@@ -313,21 +343,32 @@ impl Mover {
     fn overlay(&mut self, pose: &mut Pose, moving: bool, dt: f32) -> Option<[bool; 2]> {
         let Some(mut d) = self.deed else {
             self.weight = 0.0;
+            self.carried = Vec2::ZERO;
             return None;
         };
         d.at += dt * d.haste;
-        if d.keeps && d.at >= d.end && self.library.clips[d.clip].round {
-            d.at -= d.end;
+        let clip = &self.library.clips[d.clip];
+        if d.keeps && d.at >= d.end {
+            d.at = if clip.round { d.at - d.end } else { d.end };
         }
+        let travels = clip.travels;
         let left = if d.keeps { f32::MAX } else { (d.end - d.at) / d.haste };
         self.deed = (left > 0.0).then_some(d);
         self.weight = (self.weight + dt / d.fade).min(1.0).min((left / d.fade).max(0.0));
         let w = smooth(self.weight);
-        let legs = f32::from(u8::from(d.whole && !moving));
+        let legs = f32::from(u8::from(d.whole && (travels || !moving)));
         self.legs += (legs - self.legs) * share(0.07, dt);
         let mut done = Pose::default();
         let going = self.library.sample(d.clip, d.at, &mut done);
         self.build.fit(&mut done);
+        for (k, f) in self.rests.iter_mut().enumerate() {
+            f.advance(JOIN, dt);
+            done.turns[k] = exp(f.at) * done.turns[k];
+        }
+        self.drop.advance(JOIN, dt);
+        done.hips += self.drop.at;
+        self.done = done.clone();
+        self.carried = if travels && d.at < d.end { Vec2::new(going.pace.x, going.pace.y) * self.build.ratio * d.haste } else { Vec2::ZERO };
         let p = &self.library.parts;
         let low = |k: usize| k == p.pelvis || p.legs.iter().any(|l| l.contains(&k));
         let pelvis = pose.turns[p.pelvis].slerp(done.turns[p.pelvis], w * self.legs);
@@ -424,7 +465,11 @@ impl Mover {
         for s in 0..2 {
             let [_, _, ankle, ball] = legs[s];
             let mut want = self.places[ball];
-            let lift = (want.y - self.build.sole).max(-0.004) * (1.0 + wish.wade);
+            let mut lift = (want.y - self.build.sole).max(-0.004) * (1.0 + wish.wade);
+            if !firm {
+                want.x *= self.narrow.0;
+                lift = lift.max(self.narrow.1);
+            }
             if firm {
                 let part = flat(want).dot(along);
                 let to = flat(want) + (bent * self.stride - along) * part;
@@ -570,6 +615,22 @@ impl Mover {
             self.turns[hand] = b.inverse() * turn;
         }
         self.unfold();
+        if self.pair.share > 0.0 {
+            let [[arm, fore, hand], [_, _, right]] = self.library.parts.arms;
+            let to = self.places[right] + self.spaces[right] * self.pair.on - self.spaces[hand] * self.pair.grasp;
+            let goal = self.places[hand].lerp(to, self.pair.share);
+            let (upper, lower) = bend(self.places[arm], self.places[fore], self.places[hand], goal, Vec3::new(0.4, -1.0, -0.6));
+            let (a, b) = (upper * self.spaces[arm], lower * self.spaces[fore]);
+            self.turns[arm] = self.spaces[self.library.parents[arm]].inverse() * a;
+            self.turns[fore] = a.inverse() * b;
+            self.turns[hand] = b.inverse() * self.spaces[hand];
+            self.unfold();
+        }
+    }
+
+    /// Velocity at which the deed carries the person along, sideways and ahead.
+    pub fn carried(&self) -> Vec2 {
+        self.carried
     }
 
     /// Place of the ball of a foot in space, whether it is held, and the ground under it.

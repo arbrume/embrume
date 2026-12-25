@@ -11,15 +11,40 @@ signal stepped(pace: float)
 const PEOPLE: Array[String] = ["man", "woman"]
 ## Made by `tools/gait.py`.
 const MOVEMENTS := "res://characters/people.motion"
-## Things done once: the movement, its part in seconds, its speed, whether the legs take part.
+## Things done: the movement, its part in seconds, its speed, whether the legs take part, and
+## whether it goes on until `keep("")`.
 const DEEDS := {
-	take = ["take", 0.0, 0.83, 1.1, true],
-	chop = ["chop", 0.3, 0.97, 1.6, true],
-	eat = ["eat", 0.0, 1.33, 1.1, false],
-	land = ["land", 0.07, 1.0, 1.5, true],
+	chop = ["chop", 0.0, 9.0, 1.75, true, false],
+	cast = ["cast", 0.0, 9.0, 1.3, true, false],
+	angle = ["angle", 0.0, 9.0, 1.0, true, true],
+	reel = ["reel", 0.0, 9.0, 1.0, true, true],
+	throw = ["throw", 0.0, 9.0, 1.3, true, false],
+	paddle = ["paddle", 0.0, 9.0, 1.0, false, true],
+	build = ["build", 0.0, 9.0, 1.3, true, false],
+	gather = ["gather", 0.0, 9.0, 1.5, true, false],
+	pluck = ["pluck", 0.0, 9.0, 1.7, true, false],
+	eat = ["eat", 0.0, 9.0, 1.1, false, false],
+	land = ["land", 0.07, 1.0, 1.5, true, false],
+	lie = ["lie", 0.0, 9.0, 1.1, true, true],
+	get_up = ["rise", 0.9, 9.0, 1.1, true, false],
+	lie_still = ["wake", 0.0, 0.1, 1.0, true, true],
+	sit_up = ["wake", 0.8, 2.8, 0.57, true, true],
+	stand_up = ["wake", 2.8, 9.0, 0.62, true, true],
+	# For a fight.
+	strike = ["strike", 0.0, 9.0, 1.4, true, false],
+	dodge = ["dodge_right", 0.0, 9.0, 1.3, true, false],
+	dodge_right = ["dodge_right", 0.0, 9.0, 1.3, true, false],
+	dodge_left = ["dodge_left", 0.0, 9.0, 1.3, true, false],
+	dodge_back = ["dodge_back", 0.0, 9.0, 1.3, true, false],
+	block = ["block", 0.0, 9.0, 1.2, true, false],
+	stagger = ["stagger", 0.0, 9.0, 1.2, true, false],
+	fall = ["topple", 0.0, 9.0, 1.2, true, true],
+	rise = ["rise", 0.3, 9.0, 1.3, true, false],
 }
 ## Movements of the whole body that go on, and the second at which they begin.
-const STATES := {swim = 0.0, float = 0.0, sit = 0.0, fall = 0.0, jump = 0.13}
+const STATES := {swim = 0.0, float = 0.0, sit = 0.0, fall = 0.0, jump = 0.13, paddle = 0.0, steer = 0.0, hoist = 0.0}
+## What the left hand holds too, and where on the handle: the axe and the rod.
+const PAIRED := {axe = -0.25, rod = 0.21}
 
 static var _movements: Movements
 
@@ -29,8 +54,14 @@ var _model: Node3D
 var _mover: PersonMover
 var _tool: BoneAttachment3D
 var _tools_shown := ""
+var _clenched := [false, false]
 var _meshes: Array[MeshInstance3D] = []
 var _led := false
+## The middle of what each hand closes around, seen from the hand.
+var _grasps := [Vector3.ZERO, Vector3.ZERO]
+var _deed := ""
+var _pace := 0.0
+var _share := 0.0
 
 
 func setup(which: String) -> void:
@@ -47,6 +78,7 @@ func setup(which: String) -> void:
 	_mover = _movements.mover(skeleton())
 	for side in 2:
 		_mover.hand(side, "open")
+		_palm("r" if side else "l")
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D"):
 		_meshes.append(mesh)
 		# The bounds are those of the rest pose: leave room to swim and swing.
@@ -84,18 +116,42 @@ func _material(from: BaseMaterial3D) -> ShaderMaterial:
 
 ## Puts a tool in the right hand, its handle along Y and its edge along -Z.
 func hold(tool: Node3D) -> void:
-	var bones := skeleton()
 	_tool = BoneAttachment3D.new()
-	bones.add_child(_tool)
+	skeleton().add_child(_tool)
 	_tool.bone_name = "hand_r"
 	_tool.add_child(tool)
-	var place := func(bone: String) -> Vector3: return bones.get_bone_global_rest(bones.find_bone(bone)).origin
-	var hand: Vector3 = place.call("hand_r")
-	var fingers: Vector3 = (place.call("middle_01_r") - hand).normalized()
-	var thumb: Vector3 = (place.call("index_01_r") - place.call("pinky_01_r")).normalized()
-	var palm := fingers.cross(thumb).normalized()
-	thumb = palm.cross(fingers)
-	tool.transform = Transform3D(Basis(thumb.cross(-fingers), thumb, -fingers), fingers * 0.085 + palm * 0.03 + thumb * 0.12)
+	var frame := _palm("r")
+	tool.transform = Transform3D(frame, _grasps[1] + frame.y * 0.12)
+
+
+## The way a handle lies in a hand: along Y towards the thumb, its edge along -Z with the fingers.
+func _palm(side: String) -> Basis:
+	var bones := skeleton()
+	var place := func(bone: String) -> Vector3: return bones.get_bone_global_rest(bones.find_bone("%s_%s" % [bone, side])).origin
+	var hand: Vector3 = place.call("hand")
+	var fingers: Vector3 = (place.call("middle_01") - hand).normalized()
+	var thumb: Vector3 = (place.call("index_01") - place.call("pinky_01")).normalized()
+	var palm := fingers.cross(thumb).normalized() * (1.0 if side == "r" else -1.0)
+	thumb = palm.cross(fingers) * (1.0 if side == "r" else -1.0)
+	_grasps[int(side == "r")] = fingers * 0.085 + palm * 0.03
+	return Basis(thumb.cross(-fingers), thumb, -fingers)
+
+
+## Where a hand closes around something, in the world.
+func grasp(side: int) -> Vector3:
+	var bones := skeleton()
+	return bones.global_transform * bones.get_bone_global_pose(bones.find_bone("hand_r" if side else "hand_l")) * (_grasps[side] as Vector3)
+
+
+## The right hand holds on to a place in the world, until `free_hand`.
+func take_hold(at: Vector3) -> void:
+	var bones := skeleton()
+	var turn := bones.get_bone_global_pose(bones.find_bone("hand_r")).basis
+	_mover.hold(1, bones.global_transform.affine_inverse() * at - turn * (_grasps[1] as Vector3), 1.0)
+
+
+func free_hand() -> void:
+	_mover.hold(1, Vector3.ZERO, 0.0)
 
 
 func tool(which: String) -> Node3D:
@@ -108,7 +164,23 @@ func armed(which: String) -> void:
 		part.visible = part.name == which
 	if which != _tools_shown:
 		_tools_shown = which
-		_mover.hand(1, "open" if which == "" else "grip")
+		_close()
+
+
+## Closes the hands around something else than a tool, or opens them.
+func clench(right: bool, left: bool) -> void:
+	_clenched = [left, right]
+	_close()
+
+
+func _close() -> void:
+	_mover.hand(0, "grip" if _clenched[0] or PAIRED.has(_tools_shown) else "open")
+	_mover.hand(1, "grip" if _clenched[1] or _tools_shown != "" else "open")
+
+
+## Brings the feet together over the floor of a narrow hull, whose height is seen from the body.
+func narrow(share := 1.0, floor_at := 0.0) -> void:
+	_mover.narrow(share, floor_at)
 
 
 ## Only the shadow stays when one looks through the eyes of the castaway.
@@ -129,14 +201,38 @@ func carry(pack: bool) -> void:
 				mesh.set_surface_override_material(k, _material(from) if pack else none)
 
 
-## Does something once. The legs take part when the castaway stands.
+## Does one of `DEEDS`. The legs take part when the castaway stands, and always in those that carry
+## him along: see `carried`.
 func act(deed: String) -> void:
+	# Nobody bends to the ground on the way.
+	if deed == "gather" and _pace > 0.5:
+		deed = "pluck"
+	_deed = deed
 	var part: Array = DEEDS[deed]
-	_mover.act(part[0], part[1], part[2], part[3], part[4], false)
+	_mover.act(part[0], part[1], part[2], part[3], part[4], part[5])
 
 
-func acting() -> bool:
-	return _mover.left() > 0.0
+## Goes on with a deed until told another; with none, ends the one that goes on.
+func keep(deed: String) -> void:
+	if deed == "" and DEEDS.get(_deed, [0, 0, 0, 0, 0, false])[5]:
+		_mover.rest()
+	elif deed != "" and not acting(deed):
+		act(deed)
+
+
+func acting(deed := "") -> bool:
+	return _mover.left() > 0.0 and (deed == "" or deed == _deed)
+
+
+## Whether the castaway lies on the ground after a fall, or is on the way there or back.
+func down() -> bool:
+	return acting("fall") or acting("rise")
+
+
+## Velocity at which a leap, a blow or a fall carries the castaway along, in the world.
+func carried() -> Vector3:
+	var v := _mover.carried()
+	return _model.global_basis * Vector3(v.x, 0, v.y)
 
 
 ## Forgets where the feet stood: the castaway is somewhere else now.
@@ -147,6 +243,8 @@ func placed() -> void:
 ## Stands on a level place, or goes on with one of `STATES`.
 func stay(delta: float, state := "") -> void:
 	_led = true
+	_pace = 0.0
+	_both_hands()
 	_mover.turn_to(state, STATES.get(state, 0.0))
 	_stand(delta)
 
@@ -156,11 +254,23 @@ func stay(delta: float, state := "") -> void:
 ## place and its height as w.
 func walk(delta: float, velocity: Vector3, wanted: Vector3, facing: float, airborne: bool, wade: float, gaze: Vector2, ground: Callable) -> void:
 	_led = true
+	_pace = Vector2(velocity.x, velocity.z).length()
+	_both_hands()
 	var state := "jump" if airborne else ""
 	_mover.turn_to(state, STATES.get(state, 0.0))
 	_mover.advance(delta, global_position, global_rotation.y + PI, velocity, wanted, facing + PI, airborne, wade, gaze, ground)
 	var steps := _mover.steps()
-	var pace := Vector2(velocity.x, velocity.z).length()
 	for side in 2:
-		if steps & (1 << side) and pace > 0.25:
-			stepped.emit(pace)
+		if steps & (1 << side) and _pace > 0.25:
+			stepped.emit(_pace)
+
+
+## The left hand comes to the handle while the tool is used.
+func _both_hands() -> void:
+	var used := acting() and PAIRED.has(_tools_shown) and _deed in ["chop", "cast", "reel"]
+	_share = move_toward(_share, float(used), 0.12)
+	if _tool:
+		var held := (_tool.get_child(0) as Node3D).transform
+		if PAIRED.has(_tools_shown):
+			held *= tool(_tools_shown).transform * Transform3D(Basis(), Vector3(0, PAIRED[_tools_shown], 0))
+		_mover.pair(held.origin, _grasps[0], smoothstep(0.0, 1.0, _share))

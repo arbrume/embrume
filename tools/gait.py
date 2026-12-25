@@ -35,7 +35,12 @@ WALKS = {"Neutral": ["ID", "FW", "BW", "SW", "FR", "BR", "SR", "TR1"], "Rushed":
 # Movements of the libraries: name, whether it goes round, meters per second over the ground.
 LOOPS = {"jog": ("Jog_Fwd_Loop", True, 6.0), "sprint": ("Sprint_Loop", True, 7.5), "fall": ("Jump_Loop", True, 0), "jump": ("Jump_Start", False, 0),
          "land": ("Jump_Land", False, 0), "swim": ("Swim_Fwd_Loop", True, 0), "float": ("Swim_Idle_Loop", True, 0), "sit": ("Sitting_Idle_Loop", True, 0),
-         "take": ("PickUp_Table", False, 0), "chop": ("TreeChopping_Loop", False, 0), "eat": ("Consume", False, 0)}
+         "grip": ("TreeChopping_Loop", False, 0)}
+# Joints of the skeleton of Kimodo, SOMA.
+SOMA = {"pelvis": "Hips", "spine_01": "Spine1", "spine_02": "Spine2", "spine_03": "Chest", "neck_01": "Neck1", "head": "Head"}
+for e, side in (("_l", "Left"), ("_r", "Right")):
+    SOMA |= {"clavicle" + e: side + "Shoulder", "upperarm" + e: side + "Arm", "lowerarm" + e: side + "ForeArm", "hand" + e: side + "Hand",
+             "thigh" + e: side + "Leg", "calf" + e: side + "Shin", "foot" + e: side + "Foot", "ball" + e: side + "ToeBase"}
 # A foot rests when its ball is slower than this, in meters per second, and this close to the ground.
 STILL, NEAR = 0.8, 0.06
 
@@ -298,12 +303,66 @@ def loops(book, animations, rest):
             for k, e in enumerate(("_l", "_r")):
                 pace_of = np.linalg.norm(np.gradient(at["ball" + e], axis=0), axis=1) * RATE
                 feet[:, k] = (pace_of < STILL) & (at["ball" + e][:, 1] < rest["ball" + e][1] + 0.04)
-        for hand, clip in (("open", "sit"), ("grip", "chop")):
+        for hand, clip in (("open", "sit"), ("grip", "grip")):
             if clip == name:
                 hands[hand] = {n: [round(float(x), 4) for x in quaternion(turn[NAMES[PARENTS[NAMES.index(n)]]][0].T @ turn[n][0])] for n in NAMES if n not in BODY}
+        if name == "grip":
+            continue
         book.add(name, "run" if pace else "deed", goes_round, turn, hips, motion, feet)
         print(f"{name}: {times[-1]:.2f} s, feet down {feet.mean():.2f}")
     return hands
+
+
+def joined(turn, hips, frames):
+    """A movement that goes round: its last frames pass into those before its start, which are cut."""
+    w = np.linspace(0, 1, frames + 2)[1:-1]
+    w = (w * w * (3 - 2 * w))[:, None]
+    for n in turn:
+        a, b = quaternion(turn[n][-frames:]), quaternion(turn[n][:frames])
+        b = np.where(np.sum(a * b, 1, keepdims=True) < 0, -b, b)
+        q = a * (1 - w) + b * w
+        turn[n] = np.concatenate([turn[n][frames:-frames], matrix(q / np.linalg.norm(q, axis=1, keepdims=True))])
+        turn[n] = np.concatenate([turn[n], turn[n][:1]])
+    hips = np.concatenate([hips[frames:-frames], hips[-frames:] * (1 - w) + hips[:frames] * w])
+    return turn, np.concatenate([hips, hips[:1]])
+
+
+def acts(book, folder, rest):
+    """The chosen takes of actions.py."""
+    from actions import CHOSEN
+
+    skeleton = np.load(folder / "skeleton.npz")
+    names = [str(n) for n in skeleton["names"]]
+    theirs = {n: skeleton["rest"][names.index(j)] for n, j in SOMA.items()}
+    align = fits(theirs, rest)
+    ratio = (rest["thigh_l"][1] - rest["ball_l"][1]) / (theirs["thigh_l"][1] - theirs["ball_l"][1])
+    for name, (source, take, first, last, way) in CHOSEN.items():
+        data = np.load(folder / f"{source}.npz")
+        cut = slice(first, last)
+        turn = {n: data["global_rot_mats"][take, cut, names.index(j)].astype(float) @ align[n] for n, j in SOMA.items()}
+        hips = data["posed_joints"][take, cut, 0].astype(float) * ratio
+        if "mirrored" in way:
+            other = lambda n: n[:-1] + {"l": "r", "r": "l"}[n[-1]] if n[-2:] in ("_l", "_r") else n
+            flip = np.diag([-1.0, 1, 1])
+            turn, hips = {n: flip @ turn[other(n)] @ flip for n in turn}, hips * [-1, 1, 1]
+        if "turned" in way:
+            # The blow goes ahead instead of to the right.
+            aside = np.array([[np.cos(0.6), 0, np.sin(0.6)], [0, 1, 0], [-np.sin(0.6), 0, np.cos(0.6)]])
+            turn, hips = {n: aside @ t for n, t in turn.items()}, hips @ aside.T
+        if way == "round":
+            turn, hips = joined(turn, hips, 8)
+        hips, feet, slid = plant(turn, hips, rest)
+        if "travels" in way:
+            turn, hips, motion = rooted(turn, hips, np.full(len(hips), 0.0))
+        else:
+            # The place in between the feet stays put, where the action begins or, on rising, ends.
+            at = places(turn, hips, rest)
+            k = -1 if way == "ends" else 0
+            middle = (at["ball_l"][k] + at["ball_r"][k] + at["foot_l"][k] + at["foot_r"][k]) / 4 if way != "round" else hips.mean(0)
+            hips, motion = hips - middle * [1, 0, 1], np.zeros((len(hips), 3))
+        book.add(name, "deed", way == "round", turn, hips, motion, feet)
+        book.clips[-1]["travels"] = "travels" in way
+        print(f"{name}: {len(hips) / RATE:.1f} s, feet down {feet.mean():.2f}, slid {1000 * np.mean(slid or [0]):.0f} mm per rest")
 
 
 if __name__ == "__main__":
@@ -312,5 +371,7 @@ if __name__ == "__main__":
     book = Book()
     walks(book, styles, rest)
     hands = loops(book, animations, rest)
+    if len(sys.argv) > 5:
+        acts(book, Path(sys.argv[5]), rest)
     book.write(out, rest, hands)
     print(f"{out}: {sum(len(h) for h in book.hips)} frames, {out.stat().st_size / 1e6:.1f} MB")

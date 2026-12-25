@@ -309,7 +309,7 @@ func offer(eye: Vector3, forward: Vector3) -> Dictionary:
 			return {text = "Take the meat and the hide", act = func() -> void:
 				player.gain("venison", Deer.ALL[one.node.kind].meat)
 				player.gain("hide")
-				player.body.act("take")
+				player.body.act("gather")
 				one.node.queue_free()
 				deer.erase(one)}
 		if one.mood != "dead" and to.length() < 60.0 and (one.at + Vector3(0, 0.9 * one.node.scale.y, 0) - eye).normalized().dot(forward) > 0.998:

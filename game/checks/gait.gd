@@ -200,18 +200,19 @@ func sides() -> void:
 ## A slope of about 20 to 28 degrees without trunks, near the first beach.
 func slope() -> void:
 	var best := Vector3.INF
-	for k in 60000:
+	var bend := 0.2
+	for k in 20000:
 		var p: Vector3 = _flat + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 6.0
 		var up: Vector3 = game.world.normal(p.x, p.z)
 		if up.y < 0.88 or up.y > 0.94 or game.world.height(p.x, p.z) < 4.0:
 			continue
-		var steady: bool = game.world.trees_near(p.x, p.z, 7.0).is_empty()
+		var worst := 0.0
 		for j in 8:
-			var q := p + Vector3(cos(j * TAU / 8), 0, sin(j * TAU / 8)) * 6.0
-			steady = steady and game.world.normal(q.x, q.z).distance_to(up) < 0.09
-		if steady:
+			var q := p + Vector3(cos(j * TAU / 8), 0, sin(j * TAU / 8)) * 4.5
+			worst = maxf(worst, game.world.normal(q.x, q.z).distance_to(up))
+		if worst < bend and game.world.trees_near(p.x, p.z, 5.5).is_empty():
 			best = p
-			break
+			bend = worst
 	if not best.is_finite():
 		check(false, "a slope to walk on")
 		return
@@ -250,16 +251,29 @@ func stairs() -> void:
 		check(false, "stairs to climb")
 		return
 	await set_out(foot + Basis(Vector3.UP, into) * Vector3(0, 0, 1.6), into)
+	# No further than the floor above, whose edges are open.
 	begin()
-	await hold(["forward"], 3.4)
-	await wait(0.6)
+	await _climb(foot.y + 1.0)
 	result("up the stairs")
 	await picture("stairs")
 	game.player.yaw += PI
 	begin()
-	await hold(["forward"], 3.4)
-	await wait(0.6)
+	await _climb(foot.y)
 	result("down the stairs")
+
+
+## Ahead to a height, and a little further.
+func _climb(to: float) -> void:
+	var player: Player = game.player
+	var up := player.position.y < to
+	Input.action_press("forward")
+	for k in 600:
+		await get_tree().process_frame
+		if (player.position.y > to + 0.9) if up else (player.position.y < to + 0.15):
+			break
+	await wait(0.35)
+	Input.action_release("forward")
+	await wait(0.6)
 
 
 func jump() -> void:

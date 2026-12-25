@@ -15,6 +15,9 @@ pub struct Clip {
     pub kind: String,
     /// Whether the end joins the start.
     pub round: bool,
+    /// Whether it carries the person along: a leap aside, a stagger.
+    #[serde(default)]
+    pub travels: bool,
     pub first: usize,
     pub count: usize,
 }

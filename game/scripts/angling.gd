@@ -59,6 +59,8 @@ func reel_in() -> void:
 		shoals.forget(_fish, false)
 		_fish = {}
 	state = ""
+	if player.body:
+		player.body.keep("")
 	_float.visible = false
 	_line.visible = false
 
@@ -102,7 +104,7 @@ func use() -> void:
 			_from = player.rod_tip()
 			_time = 0.0
 			state = "cast"
-			player.body.act("chop")
+			player.body.act("cast")
 		"wait", "cast":
 			reel_in()
 		"bite":
@@ -144,6 +146,9 @@ func _process(delta: float) -> void:
 				_wait_again()
 		"fight":
 			_fight(delta)
+	# The rod is held over the water, and pulled when a fish fights.
+	if state != "cast":
+		player.body.keep("reel" if state == "fight" else "angle" if state != "" else "")
 	_draw_line()
 
 

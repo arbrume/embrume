@@ -58,6 +58,7 @@ var _airborne := false
 ## The velocity that the keys ask for, and how deep the water is, 1 at the hips.
 var _wanted := Vector3.ZERO
 var _wade := 0.0
+var _handling: Handling
 ## Running, swimming or paddling: no rest for now.
 var _working := false
 var _torch := OmniLight3D.new()
@@ -91,6 +92,9 @@ func become(who: String) -> void:
 	body.setup(who)
 	body.stepped.connect(_tread)
 	body.hold(_tools())
+	_handling = Handling.new()
+	body.add_child(_handling)
+	_handling.setup(body, landscape.wood_material("cut"), Landscape.plain(Color(0.45, 0.36, 0.22)))
 	_facing = yaw
 
 
@@ -303,14 +307,20 @@ func _pose(delta: float) -> void:
 		body.stay(delta)
 		return
 	if boat:
-		var seated := boat.kind != "raft"
+		var raft := boat.kind == "raft"
+		body.keep("paddle" if raft and boat.paddle != 0.0 else "")
 		body.global_transform = boat.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(0, boat.deck_height() - (0.14 if boat.kind == "dugout" else 0.0), Boat.KINDS[boat.kind].length * 0.30))
 		_facing = boat.global_rotation.y
-		body.stay(delta, "sit" if seated else "")
+		var state := "" if raft else "paddle" if boat.paddle != 0.0 else "steer" if boat.kind == "karve" else "sit"
+		body.stay(delta, "hoist" if boat.hauling else state)
+		_handling.follow(boat, _away > 0.0)
 		return
+	_handling.follow(null, false)
 	var pace := Vector2(velocity.x, velocity.z).length()
 	var aim := _facing
-	if body.acting() or _swing > 0.0 or _away <= 0.0:
+	if body.down():
+		pass
+	elif body.acting() or _swing > 0.0 or _away <= 0.0:
 		aim = yaw
 	elif pace > 0.25:
 		aim = atan2(-velocity.x, -velocity.z)
@@ -345,7 +355,7 @@ func _walk(delta: float) -> void:
 	var ground := landscape.world.height(position.x, position.z)
 	var sea := landscape.sea_height(position.x, position.z, time) if ground < 3.0 else -100.0
 	swimming = sea - maxf(ground, position.y) > 1.25 and sea - ground > 1.35
-	var input := Vector2.ZERO if busy else Input.get_vector("left", "right", "forward", "back")
+	var input := Vector2.ZERO if busy or body.down() else Input.get_vector("left", "right", "forward", "back")
 	var way := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var running := Input.is_action_pressed("run") and stamina > 2.0 and input != Vector2.ZERO
 	_working = running or (swimming and input != Vector2.ZERO)
@@ -385,6 +395,9 @@ func _walk(delta: float) -> void:
 			stamina -= delta * 7.0
 		soaked = maxf(soaked, wade * 0.6)
 	var blow := 0.0
+	var carried := body.carried()
+	if carried != Vector3.ZERO:
+		velocity = Vector3(carried.x, velocity.y, carried.z)
 	position += velocity * delta
 	# Low rocks and trunks are stepped on, the others stop the walker.
 	var rest: Vector3 = landscape.forest.stand(position)
@@ -430,8 +443,10 @@ func _ride(delta: float) -> void:
 	swimming = false
 	var input := Vector2.ZERO if busy else Input.get_vector("left", "right", "forward", "back")
 	boat.rudder = move_toward(boat.rudder, input.x, delta * 1.8)
+	boat.hauling = false
 	if Boat.KINDS[boat.kind].sail > 0.0:
 		if not busy and Input.is_action_pressed("hoist"):
+			boat.hauling = boat.sail < 1.0
 			boat.sail = minf(boat.sail + delta * 0.45, 1.0)
 		if not busy and Input.is_action_pressed("lower"):
 			boat.sail = maxf(boat.sail - delta * 0.6, 0.0)
@@ -463,6 +478,8 @@ func leave() -> void:
 	yaw = wrapf(yaw + boat.global_basis.get_euler().y, -PI, PI)
 	boat.paddle = 0.0
 	boat.rudder = 0.0
+	boat.hauling = false
+	body.keep("")
 	boat.load_mass = 0.0
 	boat = null
 	position = side
@@ -514,6 +531,7 @@ func hurt(amount: float, by: String) -> void:
 func _wake() -> void:
 	if boat:
 		leave()
+	body.keep("")
 	bag.clear()
 	health = 60.0
 	food = 45.0
@@ -533,7 +551,7 @@ func swing() -> void:
 		return
 	if held() == "spear":
 		if herds.throw(sight(), ahead()):
-			body.act("chop")
+			body.act("throw")
 			_swing = 1.0
 		return
 	if stamina < 6.0:
@@ -557,7 +575,7 @@ func offer() -> Dictionary:
 		var kind := gathering.kind_of(cell)
 		return {text = "Take: %s" % Items.ALL[kind].name.to_lower(), act = func() -> void:
 			gain(gathering.take(cell), 2 if kind == "fibre" else 3 if kind == "berries" else 1)
-			body.act("take")
+			body.act("pluck" if kind == "berries" else "gather")
 			landscape.sounds.pick()}
 	var prey := herds.offer(sight(), ahead())
 	if not prey.is_empty():
@@ -581,7 +599,7 @@ func offer() -> Dictionary:
 	if not tuft.is_empty():
 		return {text = "Pluck: %s, for fibre" % tuft.key.replace("_", " "), act = func() -> void:
 			gain("fibre", gathering.pluck(tuft))
-			body.act("take")
+			body.act("gather")
 			landscape.sounds.pick()}
 	var tree: Variant = woods.aimed(_head, eye_forward()) if not swimming else null
 	if tree != null:
