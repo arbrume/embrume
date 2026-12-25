@@ -174,6 +174,7 @@ func given() -> void:
 		check(dummy.got.is_empty(), "and misses one who steps back")
 		await wait(0.3)
 	dummy.global_position = ahead_of(8.0)
+	dummy.position.y = game.world.height(dummy.position.x, dummy.position.z)
 	look_at_point(dummy.middle())
 	player.swing()
 	check(not player.has("spear"), "from farther, the spear is thrown")

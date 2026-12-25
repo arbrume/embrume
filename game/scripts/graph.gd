@@ -2,15 +2,16 @@
 ## recipes, stations, and where each raw thing comes from. `checks/graph.gd` proves that it holds.
 class_name Graph
 
-## The islands in the order in which one can live on them: `climate`, about where in the world, and
-## the things without which one does not get there or gets nothing out of it.
+## The islands in the order in which one can live on them: the name of its `site` in
+## `world.json`, about where it lies, and the things without which one does not get there or gets
+## nothing out of it.
 const LANDS: Array[Dictionary] = [
-	{key = "home", climate = "temperate", about = Vector2(-1200, -4800), needs = []},
-	{key = "north", climate = "boreal", about = Vector2(6200, -6300), needs = ["karve", "coat"]},
-	{key = "dry", climate = "dry", about = Vector2(-8200, -2850), needs = ["tar_hull", "crucible"]},
-	{key = "tropics", climate = "tropical", about = Vector2(5600, 150), needs = ["bronze_axe", "light_clothes"]},
-	{key = "south", climate = "southern", about = Vector2(8300, 4850), needs = ["sailcloth"]},
-	{key = "ice", climate = "polar", about = Vector2(-5600, 6350), needs = ["storm_sail", "bear_coat"]},
+	{key = "home", site = "first", about = Vector2(-1200, -4800), needs = []},
+	{key = "north", site = "boreal", about = Vector2(6200, -6300), needs = ["karve", "coat"]},
+	{key = "dry", site = "dry", about = Vector2(-8200, -2850), needs = ["tar_hull", "crucible"]},
+	{key = "tropics", site = "tropics", about = Vector2(5600, 150), needs = ["bronze_axe", "light_clothes"]},
+	{key = "south", site = "south", about = Vector2(8300, 4850), needs = ["sailcloth"]},
+	{key = "ice", site = "ice", about = Vector2(-5600, 6350), needs = ["storm_sail", "bear_coat"]},
 ]
 
 ## Name, mass in kilograms, food value, sort. `use` is what a thing does by itself, for whoever has it.

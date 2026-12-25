@@ -8,6 +8,8 @@ signal said(text: String)
 ## From so far a station is built, and one that was seen from so close is on the map.
 const NEAR := 900.0
 const KNOWN := 70.0
+## Meters from the middle of a site, which is level for 20 m around, to the station beside it.
+const ASIDE := 14.0
 
 var landscape: Landscape
 var sky: Sky3D
@@ -35,11 +37,12 @@ static func land_of(kind: String) -> Dictionary:
 func _spot(kind: String, sites: Array) -> Dictionary:
 	var land := land_of(kind)
 	for site: Dictionary in sites:
-		if site.get("climate", "") == land.climate:
-			var at: Array = site.at
-			var place := Vector3(at[0], 0, at[-1])
+		if site.get("id", "") == land.site:
+			# To the right of whoever comes up to the site, and turned to its middle.
+			var aside := Vector3(site.toward[1], 0, -site.toward[0])
+			var place := Vector3(site.place[0], 0, site.place[2]) + aside * ASIDE
 			place.y = landscape.world.height(place.x, place.z)
-			return {at = place, yaw = float(site.get("yaw", 0.0))}
+			return {at = place, yaw = atan2(-aside.x, -aside.z)}
 	var country := []
 	for rule: Dictionary in Graph.FOUND.values():
 		if rule.land == land.key and rule.has("biomes"):
@@ -49,7 +52,7 @@ func _spot(kind: String, sites: Array) -> Dictionary:
 	for k in 9000:
 		var at := Vector3(land.about.x, 0, land.about.y) + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 24.0
 		at.y = landscape.world.height(at.x, at.z)
-		if at.y < 4.0 or at.y > 60.0:
+		if at.y < 4.0 or at.y > 60.0 or absf(at.z) > 7600.0:
 			continue
 		var worth := _rough(at) * 200.0 + sqrt(k) * 0.4 + (0.0 if landscape.world.biome(at.x, at.z) in country else 60.0)
 		if worth < score and landscape.world.trees_near(at.x, at.z, 5.0).is_empty() and landscape.world.ground(at.x, at.z).w < 9.0:

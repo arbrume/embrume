@@ -2,6 +2,9 @@
 ## one mends them, "mended" is what then stands, "loaded" shows while there is something in them.
 class_name Ruins
 
+## Stones of a radius of 1 m, by number and sides: a station has hundreds of them.
+static var _shapes := {}
+
 
 static func build(kind: String, node: Node3D, land: Landscape) -> void:
 	var cut := land.wood_material("cut")
@@ -70,9 +73,9 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 			for k in 14:
 				fallen.pole(Vector3(-1.4 + 0.22 * k, 2.85, 0.02), Vector3(-1.4 + 0.22 * k + 0.1 * sin(k), 1.2 + 0.8 * sin(k * 2.0), 0.08), 0.007, cord, null, 1.0)
 			mended.pole(Vector3(-2.0, 0.55, 0), Vector3(2.0, 0.55, 0), 0.13, bark, cut)
+			var thread := _box(Vector3(0.011, 2.35, 0.011))
 			for k in 60:
-				var x := -1.5 + 3.0 * k / 59.0
-				mended.pole(Vector3(x, 0.55, 0.11), Vector3(x, 2.9, 0.11), 0.006, cord, null, 1.0)
+				mended.add(thread, Transform3D(Basis(), Vector3(-1.5 + 3.0 * k / 59.0, 1.72, 0.11)), [cord])
 			mended.pole(Vector3(-1.8, 1.7, 0.2), Vector3(1.8, 1.7, 0.2), 0.045, cut)
 			loaded.board(Vector3(0, 0.62, 0.125), Vector3(0, 1.62, 0.125), Vector2(3.0, 0.014), Vector3.BACK, Landscape.plain(Color(0.76, 0.70, 0.56)))
 		"resin_works":
@@ -135,6 +138,16 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 		node.add_child(body)
 
 
+static func _rock(radius: float, which: int, sides: int) -> Array:
+	var key := Vector2i(which, sides)
+	if not _shapes.has(key):
+		var flat := SurfaceTool.new()
+		flat.create_from(Shapes.stone(1.0, which, sides), 0)
+		flat.deindex()
+		_shapes[key] = flat.commit()
+	return [_shapes[key], Basis().scaled(Vector3.ONE * radius)]
+
+
 static func _fire(node: Node3D, land: Landscape, at: Vector3, size: float) -> void:
 	Furniture._flames(node, land, at, size, 14.0, true)
 	node.get_node("burning").visible = false
@@ -150,14 +163,16 @@ static func _floor(kit: Kit, radius: float, grey: Material, moss: Material, fram
 		var place := frame * at
 		at.y = clampf(world.height(place.x, place.z) - frame.origin.y, -1.5, 0.6)
 		while true:
-			kit.add(Shapes.stone(size, k % 9, 10), Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.0, 0.45, 1.0)), at - Vector3(0, 0.05, 0)), [moss if k % 5 == 0 else grey])
+			var rock := _rock(size, k % 9, 10)
+			kit.add(rock[0], Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.0, 0.45, 1.0)) * rock[1], at - Vector3(0, 0.05, 0)), [moss if k % 5 == 0 else grey])
 			at.y += 0.2
 			if r > 2.2 or at.y > 0.05:
 				break
 
 
 static func _stone(kit: Kit, at: Vector3, radius: float, which: int, material: Material) -> void:
-	kit.add(Shapes.stone(radius, which % 23, 9), Transform3D(Basis(Vector3.UP, which * 2.4), at), [material])
+	var rock := _rock(radius, which % 23, 9)
+	kit.add(rock[0], Transform3D(Basis(Vector3.UP, which * 2.4) * rock[1], at), [material])
 
 
 static func _rubble(kit: Kit, at: Vector3, count: int, material: Material) -> void:

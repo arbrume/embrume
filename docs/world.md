@@ -104,7 +104,7 @@ Things to pick up lie in cells of 4 m, at most one in each. Clay, roots, ores, c
 the rules of `Graph.FOUND`: biomes, a belt of latitudes, a kind of place (the wet bank of a stream, a slope, a
 wood, a beach, the trunk of a tree) and a share of the cells there. The shares are chosen by eye.
 
-Each station stands on its island at the site that `world.json` gives for its climate (`sites`), or else on the
+Each station stands on its island at the edge of the site that `world.json` gives for it (`sites`), or else on the
 nearest level and open ground to the middle of the island, in the biomes of its raw things. Its state (`Stations.all`) is kept apart from its look
 (`ruins.gd`), and its load is done at an hour of the clock, near or far.
 
