@@ -27,7 +27,7 @@ static func write(game: Node, copy := "") -> bool:
 				hull = b.hull, tear = b.tear, stone = b.stone, anchor = null if b.anchor == null else _three(b.anchor)}),
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {}), wet = p.wet, wear = p.get("wear", 0.0)}),
-		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, said = game.thoughts.said,
+		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, bears = game.bears.killed, said = game.thoughts.said,
 		fallen = game.fallen.written(), heart = player.heart, wounds = player.fighting.wounds,
 	}
 	var to := copy if copy != "" else file_of(game)
@@ -93,6 +93,7 @@ static func read(game: Node, copy := "") -> bool:
 	player.fighting.wounds = state.get("wounds", 0.0)
 	game.tutorial.step = int(state.get("lesson", -1))
 	game.herds.killed = state.get("killed", {})
+	game.bears.killed = state.get("bears", {})
 	# A game from before the voice has its waking behind it.
 	game.thoughts.said.assign(state.get("said", Thoughts.WAKING))
 	game.crafting.home = _vector(state.home)

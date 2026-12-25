@@ -126,7 +126,7 @@ holds comes down. Half of the sticks, fibre and rope of a piece comes back, not 
 | Shelter | the pieces of a house; a straw bed, to sleep in under a roof; the lean-to, quick and small |
 | Fire | campfire; a fire with a spit, which cooks one portion more; stone hearth, which burns longest and warms farthest; standing torch, for light alone; signal fire |
 | Storage | basket 25 kg, wood rack 90 kg of sticks and torches, chest 120 kg |
-| Workshops | workbench, for the chest, the loom and the coat; loom, cloth of less fibre; tanning frame, leather of hides; smoking rack, for fish and venison |
+| Workshops | workbench, for the chest, the loom and the coat; loom, cloth of less fibre; tanning frame, leather of hides; smoking rack, for fish and meat |
 
 Fires burn down hour by hour, faster in the rain without a roof. E adds up to four sticks.
 
@@ -155,6 +155,21 @@ Red at an edge of the picture tells where a blow came from. A hard one staggers 
 the ground. A raised axe or spear holds back three quarters of a blow from the front, bare arms a third, and costs
 stamina; when you are too tired, the guard gives way. During a leap with Q nothing touches you. Falls hurt from
 about three meters.
+
+## Black bears
+
+Two black bears live in the woods of the first island, some way from the beach. They do not hunt you: they
+come for food. They smell raw meat and fish in your bag or in a store, a kill left lying, meals, and anything
+that cooks or smokes, further down the wind. A bear comes slowly, stops to sniff, stands up to look, and eats
+what it can reach.
+
+- **Stores** are safe behind walls and a shut door, or within some steps of a burning fire.
+- **Loud noise** drives a bear off: a falling tree from afar, the axe from close by. So do fire, a torch at
+  night, and a blow.
+- **Near you**, it first charges and stops short. Step back and leave it its food: it strikes who stays, who
+  surprises it from close by, or who corners it, and leaves after a few blows.
+- **A spear** wounds it: one brings down no bear. E takes the meat and two hides. Another bear comes to live
+  there eight days later.
 
 ## Boats
 

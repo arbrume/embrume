@@ -7,6 +7,8 @@ signal said(text: String)
 signal opened(place: Dictionary)
 ## A boat was made from the bag.
 signal launched
+## Food was cooked or smoked at a place.
+signal cooked(at: Vector3)
 ## The castaway lies down on a bed for the night.
 signal resting(bed: Dictionary)
 
@@ -121,6 +123,8 @@ func make(recipe: Dictionary, times := 1) -> void:
 	var made := 0
 	for k in mini(times, most(recipe)):
 		made += _make_one(recipe)
+	if recipe.get("group", "") == "Food":
+		cooked.emit(player.position)
 	landscape.sounds.chop()
 	said.emit("Made: " + ("%d × " % made if made > 1 else "") + recipe.name.to_lower())
 

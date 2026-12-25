@@ -7,11 +7,11 @@ those of a red deer, 1.2 m at the shoulder, read from anatomical plates and set 
 colours and scales it for the other species (`game/scripts/deer.gd`). It looks to -Z.
 """
 
-import json
-import struct
 import sys
 
+import beasts
 import numpy as np
+from beasts import normals, smooth
 
 STEP = 0.0125
 # Bone: parent and place of its head.
@@ -78,17 +78,6 @@ def parts():
     return out
 
 
-def cone(p, a, b, ra, rb, narrow):
-    """Distance to a round cone, narrower along x."""
-    a, b = np.array(a, np.float32), np.array(b, np.float32)
-    q = p - a
-    d = b - a
-    t = np.clip((q @ d) / max(float(d @ d), 1e-9), 0, 1)
-    off = q - t[..., None] * d
-    off[..., 0] /= narrow
-    return np.linalg.norm(off, axis=-1) - (ra + (rb - ra) * t)
-
-
 def ear(p, x):
     """A leaf that stands out to the side, cupped forwards."""
     a, b = np.array([0.055 * x, 1.75, -0.94]), np.array([0.20 * x, 1.86, -0.90])
@@ -104,89 +93,10 @@ def ear(p, x):
     return np.maximum(off, np.maximum(-t, t - 1) * 0.18)
 
 
-def surface(field, low):
-    """Surface nets: vertices, triangles facing out."""
-    inside = field < 0
-    n = np.array(field.shape)
-    corners = np.array([[i, j, k] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
-    cube = np.stack([inside[c[0] : n[0] - 1 + c[0], c[1] : n[1] - 1 + c[1], c[2] : n[2] - 1 + c[2]] for c in corners])
-    mixed = cube.any(0) & ~cube.all(0)
-    cells = np.argwhere(mixed)
-    index = np.full(mixed.shape, -1)
-    index[mixed] = np.arange(len(cells))
-    value = np.stack([field[tuple((cells + c).T)] for c in corners], 1)
-    total, count = np.zeros((len(cells), 3)), np.zeros(len(cells))
-    for a in range(8):
-        for b in range(a + 1, 8):
-            if np.abs(corners[a] - corners[b]).sum() != 1:
-                continue
-            crossed = (value[:, a] < 0) != (value[:, b] < 0)
-            t = value[crossed, a] / (value[crossed, a] - value[crossed, b])
-            total[crossed] += corners[a] + t[:, None] * (corners[b] - corners[a])
-            count[crossed] += 1
-    points = low + STEP * (cells + total / count[:, None])
-    faces = []
-    for axis in range(3):
-        u, v = (axis + 1) % 3, (axis + 2) % 3
-        first, second = [slice(1, -1)] * 3, [slice(1, -1)] * 3
-        first[axis], second[axis] = slice(0, -1), slice(1, None)
-        crossed = inside[tuple(first)] != inside[tuple(second)]
-        at = np.argwhere(crossed) + 1
-        at[:, axis] -= 1
-        out = inside[tuple(at.T)]
-        du, dv = np.eye(3, dtype=int)[u], np.eye(3, dtype=int)[v]
-        q = [index[tuple((at - du * i - dv * j).T)] for i, j in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        quad = np.stack(q, 1)
-        quad[~out] = quad[~out][:, ::-1]
-        faces += [quad[:, [0, 1, 2]], quad[:, [0, 2, 3]]]
-    return points, np.concatenate(faces)
-
-
-def normals(points, faces):
-    out = np.zeros_like(points)
-    p = points[faces]
-    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
-    for k in range(3):
-        np.add.at(out, faces[:, k], n)
-    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
-
-
 def body():
-    low, high = np.array([-0.36, -0.05, -1.42]), np.array([0.36, 1.95, 0.88])
-    axes = [np.arange(low[k], high[k], STEP, dtype=np.float32) for k in range(3)]
-    grid = np.stack(np.meshgrid(*axes, indexing="ij"), -1)
-    every = parts()
-    field = np.full(grid.shape[:3], 1.0, np.float32)
-    for bone, a, b, ra, rb, narrow in every:
-        soft = 0.012 if bone[-3:-2] in "34" or (ra < 0.03) else 0.045
-        ends = np.array([a, b])
-        reach = max(ra, rb) + 0.16
-        box = tuple(slice(*np.clip(((ends[:, k].min() - reach - low[k]) / STEP, (ends[:, k].max() + reach - low[k]) / STEP), 0, len(axes[k])).astype(int)) for k in range(3))
-        d = cone(grid[box], a, b, ra, rb, narrow)
-        f = field[box]
-        h = np.clip(0.5 + 0.5 * (f - d) / soft, 0, 1)
-        field[box] = f + (d - f) * h - soft * h * (1 - h)
-    for x in (-1, 1):
-        field = np.minimum(field, ear(grid, x))
-    points, faces = surface(field, low)
-    # The part of the body closest to a point moves it; those almost as close help.
-    names = list(BONES)
-    near = np.full((len(points), len(names)), 9.0)
-    for bone, a, b, ra, rb, narrow in every:
-        k = names.index(bone)
-        near[:, k] = np.minimum(near[:, k], cone(points, a, b, ra, rb, narrow))
-    for x, bone in ((-1, "ear_l"), (1, "ear_r")):
-        near[:, names.index(bone)] = ear(points, x) - 0.01
-    weight = np.exp(-(((near - near.min(1, keepdims=True)) / 0.035) ** 2))
-    four = np.argsort(-weight, axis=1)[:, :4]
-    share = np.take_along_axis(weight, four, 1)
-    share /= share.sum(1, keepdims=True)
+    points, faces = beasts.surface(*beasts.union(parts(), [-0.36, -0.05, -1.42], [0.36, 1.95, 0.88], STEP, [lambda p: ear(p, -1), lambda p: ear(p, 1)]), STEP)
+    four, share = beasts.weights(points, list(BONES), parts(), {"ear_l": ear(points, -1) - 0.01, "ear_r": ear(points, 1) - 0.01})
     return points, faces, normals(points, faces), four, share
-
-
-def smooth(a, b, v):
-    t = np.clip((v - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
 
 
 def regions(p, n):
@@ -289,71 +199,17 @@ def antlers(kind):
     return p, f, normals(p, f)
 
 
-class Glb:
-    def __init__(self):
-        self.data, self.views, self.accessors = b"", [], []
-
-    def add(self, values, kind, target=None):
-        code = {"f": 5126, "I": 5125, "B": 5121}[values.dtype.char if values.dtype.char != "L" else "I"]
-        self.data += b"\0" * (-len(self.data) % 4)
-        self.views.append({"buffer": 0, "byteOffset": len(self.data), "byteLength": values.nbytes} | ({"target": target} if target else {}))
-        self.data += values.tobytes()
-        out = {"bufferView": len(self.views) - 1, "componentType": code, "count": len(values), "type": kind}
-        if kind == "VEC3":
-            out |= {"min": values.min(0).tolist(), "max": values.max(0).tolist()}
-        self.accessors.append(out)
-        return len(self.accessors) - 1
-
-
 def main(to):
-    glb = Glb()
-    names = list(BONES)
-    nodes = []
-    for name, (parent, at) in BONES.items():
-        start = BONES[parent][1] if parent else (0, 0, 0)
-        node = {"name": name, "translation": [round(a - b, 5) for a, b in zip(at, start)]}
-        below = [names.index(c) for c, (p, _) in BONES.items() if p == name]
-        nodes.append(node | ({"children": below} if below else {}))
     p, f, n, joint, share = body()
     print(f"body: {len(p)} points, {len(f)} triangles")
-    f4, u4 = np.float32, np.uint32
-    inverse = np.tile(np.eye(4, dtype=f4), (len(names), 1, 1))
-    inverse[:, 3, :3] = [-np.array(BONES[b][1]) for b in names]
-    body_mesh = {"attributes": {
-        "POSITION": glb.add(p.astype(f4), "VEC3", 34962), "NORMAL": glb.add(n.astype(f4), "VEC3", 34962),
-        # Where the point is at rest, for the grain of the coat.
-        "TEXCOORD_0": glb.add(p[:, [1, 2]].astype(f4), "VEC2", 34962),
-        "TEXCOORD_1": glb.add(np.stack([p[:, 0], 0 * p[:, 0]], 1).astype(f4), "VEC2", 34962),
-        "COLOR_0": glb.add(regions(p, n).astype(f4), "VEC4", 34962),
-        "JOINTS_0": glb.add(joint.astype(np.uint8), "VEC4", 34962), "WEIGHTS_0": glb.add(share.astype(f4), "VEC4", 34962),
-    }, "indices": glb.add(f.astype(u4).ravel(), "SCALAR", 34963)}
-    meshes = [{"name": "body", "primitives": [body_mesh]}]
-    skin = {"joints": list(range(len(names))), "skeleton": 0, "inverseBindMatrices": glb.add(inverse.reshape(-1, 16), "MAT4")}
-    nodes.append({"name": "body", "mesh": 0, "skin": 0})
-    roots = [0, len(nodes) - 1]
+    # Where the point is at rest, for the grain of the coat.
+    meshes = [("body", p, f, n, {"uv": p[:, [1, 2]], "uv2": np.stack([p[:, 0], 0 * p[:, 0]], 1), "color": regions(p, n)}, joint, share)]
     for kind in ANTLERS:
         p, f, n = antlers(kind)
-        four = np.zeros((len(p), 4), np.uint8)
-        four[:, 0] = names.index("head")
-        whole = np.zeros((len(p), 4), f4)
-        whole[:, 0] = 1
-        meshes.append({"name": kind, "primitives": [{"attributes": {
-            "POSITION": glb.add(p.astype(f4), "VEC3", 34962), "NORMAL": glb.add(n.astype(f4), "VEC3", 34962),
-            "TEXCOORD_0": glb.add(p[:, [1, 2]].astype(f4), "VEC2", 34962),
-            "JOINTS_0": glb.add(four, "VEC4", 34962), "WEIGHTS_0": glb.add(whole, "VEC4", 34962),
-        }, "indices": glb.add(f.astype(u4).ravel(), "SCALAR", 34963)}]})
-        nodes.append({"name": kind, "mesh": len(meshes) - 1, "skin": 0})
-        roots.append(len(nodes) - 1)
+        four, whole = beasts.whole(len(p), list(BONES).index("head"))
+        meshes.append((kind, p, f, n, {"uv": p[:, [1, 2]]}, four, whole))
         print(f"{kind}: {len(f)} triangles")
-    head = json.dumps({
-        "asset": {"version": "2.0", "generator": "embrume tools/deer.py"}, "scene": 0, "scenes": [{"nodes": roots}], "nodes": nodes,
-        "meshes": meshes, "skins": [skin], "accessors": glb.accessors, "bufferViews": glb.views, "buffers": [{"byteLength": len(glb.data)}],
-    }, separators=(",", ":")).encode()
-    head += b" " * (-len(head) % 4)
-    data = glb.data + b"\0" * (-len(glb.data) % 4)
-    with open(to, "wb") as out:
-        out.write(struct.pack("<4sIIII", b"glTF", 2, 28 + len(head) + len(data), len(head), 0x4E4F534A) + head)
-        out.write(struct.pack("<II", len(data), 0x004E4942) + data)
+    beasts.write(to, "deer.py", BONES, meshes)
 
 
 if __name__ == "__main__":

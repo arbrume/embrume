@@ -26,6 +26,7 @@ var builder := Builder.new()
 var shoals := Shoals.new()
 var angling := Angling.new()
 var herds := Herds.new()
+var bears := Bears.new()
 var tutorial := Tutorial.new()
 var beacon := Beacon.new()
 var music := Music.new()
@@ -183,11 +184,16 @@ func _start_game() -> void:
 		else:
 			tutorial.stop())
 	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
+		bears.noise(at, 110.0)
 		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
 	_beach = first_beach()
 	add_child(beacon)
 	beacon.setup(world, _beach)
 	player.beacon = beacon
+	add_child(bears)
+	bears.setup(landscape, sky, player, crafting, herds, _beach)
+	bears.said.connect(hud.say)
+	player.bears = bears
 	crafting.resting.connect(_rest)
 	crafting.home = _beach
 	crafting.beach = _beach
@@ -466,6 +472,7 @@ func _process(delta: float) -> void:
 		builder.follow()
 		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
 		herds.follow(player.position, delta)
+		bears.follow(delta)
 		tutorial.follow()
 		thoughts.notice(delta)
 		for boat in crafting.boats:

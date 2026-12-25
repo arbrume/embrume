@@ -22,7 +22,7 @@ plant Arbrume grew. A tree counts when the line passes within its crown radius, 
 be listed. Grass and undergrowth are not named.
 
 `things` names what else is near that line: boats, fires and other things built, pieces of houses,
-deer, fish, felled trunks, the rocks, stumps, fallen trunks and mushrooms of the forest floor, and the castaway when seen from behind.
+deer, bears, fish, felled trunks, the rocks, stumps, fallen trunks and mushrooms of the forest floor, and the castaway when seen from behind.
 Those of the forest floor carry their kind (`THINGS` in `native/world/src/floor.rs`), place, size
 and `model`, which is again an index in `flora.json`.
 

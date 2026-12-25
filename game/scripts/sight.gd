@@ -101,6 +101,8 @@ static func _things(game: Node, from: Vector3, way: Vector3, reach: float) -> Ar
 		look.call(p.kind, p.node.global_position, 2.0)
 	for d: Dictionary in game.herds.deer:
 		look.call(d.node.kind, d.at + Vector3(0, 0.6, 0), 1.2)
+	for b: Dictionary in game.bears.bears:
+		look.call(b.node.kind, b.at + Vector3(0, 0.5, 0), 1.0)
 	for f: Dictionary in game.shoals.fish:
 		look.call(f.kind, f.at, 0.5)
 	for piece: Dictionary in game.crafting.building.near(from):
