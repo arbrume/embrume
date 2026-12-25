@@ -64,7 +64,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutor
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/opening.gd  # the waking, the voice, the music, the light at night; --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/horizon.gd --pictures=FOLDER  # the curved horizon, near and far; --radii=0,80000 compares it with a flat world, --parts=near,boats,islands,summit,light plays a part
-godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/round.gd  # a boat goes around the world both ways, and two boats touch over the seam; --parts=still,east,west,touch,downwind,lanes,drift plays a part
+godot --path game --fixed-fps 30 -- --world=WORLD --data=DATA --new --who=man --script=res://checks/round.gd  # a boat goes around the world both ways, and two boats touch over the seam; --parts=still,east,west,touch,downwind,lanes,drift plays a part
 godot --path game --write-movie FILM.avi --fixed-fps 60 -- --world=WORLD --data=DATA --new --script=res://checks/film.gd --who=man --takes=raft,sailing  # films staged shots, and prints the frames of each; --stills=FOLDER saves pictures of them instead
 ```
 

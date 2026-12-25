@@ -1,6 +1,7 @@
 ## Going around the world: a loaded boat crosses the seam both ways, and two boats touch across it.
 ##
-## Run with `-- --new --who=man --script=res://checks/round.gd`; add `--pictures=FOLDER` to see it,
+## Run with `--fixed-fps 30 -- --new --who=man --script=res://checks/round.gd`, as it
+## compares single frames; add `--pictures=FOLDER` to see it,
 ## and `--parts=still,east,west,touch,downwind,lanes,drift` for some parts.
 extends "res://checks/play.gd"
 
