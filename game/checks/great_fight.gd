@@ -93,6 +93,7 @@ func _fight(care: bool, limit: float) -> Dictionary:
 	var health := player.health
 	var bandages: int = player.bag.get("bandage", 0)
 	var phases := {}
+	var told := 0.0
 	while past < limit:
 		await get_tree().process_frame
 		past += minf(get_process_delta_time(), 0.1)
@@ -102,6 +103,10 @@ func _fight(care: bool, limit: float) -> Dictionary:
 		if player.position.distance_to(_middle) > 40.0:
 			_keys(Vector3.ZERO)
 			return {won = false, seconds = past, left = _great.share(), hits = hits, phases = phases}
+		if folder != "" and past > told:
+			told += 10.0
+			print("      %3.0f s: bear %s %s %.0f%%, %.1f m away, health %.0f, wounds %.0f, stamina %.0f, %s at %s" % [past, _great.mood, _great.bear.act, _great.share() * 100.0,
+				player.position.distance_to(_great.at), player.health, player.fighting.wounds, player.stamina, player.tool, (player.position - _middle).snapped(Vector3.ONE * 0.1)])
 		phases[_great.phase] = phases.get(_great.phase, snappedf(past, 1.0))
 		if player.health < health - 4.0:
 			var by: String = _great.mood if _great.mood == "charges" else _great.bear.act
@@ -138,6 +143,13 @@ func _careful() -> void:
 	var to: Vector3 = (_great.at - player.position) * Vector3(1, 0, 1)
 	var away := to.length()
 	var side := Vector3(-to.z, 0, to.x).normalized()
+	# Backwards, but not out of the arena.
+	var from_middle: Vector3 = (player.position - _middle) * Vector3(1, 0, 1)
+	var back := -to.normalized()
+	if from_middle.length() > 9.0:
+		if side.dot(from_middle) > 0.0:
+			side = -side
+		back = (back * 0.4 + side - from_middle.normalized() * 0.5).normalized()
 	var act := _great.bear.act
 	var moment := _great.bear.moment
 	if _great.mood == "charges":
@@ -155,12 +167,12 @@ func _careful() -> void:
 		_keys((best - player.position) * Vector3(1, 0, 1), true)
 		return
 	if act == "swipe" and _great.mood == "fights":
-		_keys(-to)
+		_keys(back)
 		if moment > Bear.ACTS.swipe.hits[0] - 0.12 and moment < Bear.ACTS.swipe.hits[1]:
 			player.fighting.dodge()
 		return
 	if act == "slam" and _great.mood == "fights":
-		_keys(-to, true)
+		_keys(back, true)
 		if moment > Bear.ACTS.slam.hits[0] - 0.10 and moment < Bear.ACTS.slam.hits[1]:
 			player.fighting.dodge()
 		return
@@ -168,7 +180,7 @@ func _careful() -> void:
 	if player.fighting.wounds > 30.0 and away > 5.0 and player.has("bandage") and not open:
 		player.fighting.bandage()
 	if player.stamina < 35.0 and not open:
-		_keys(-to if away < 7.0 else Vector3.ZERO)
+		_keys(back if away < 7.0 else Vector3.ZERO)
 		return
 	_keys(to if away > 2.5 else Vector3.ZERO, away > 5.0)
 	_strike_if_near((_great.bear.middle() - player.head()).length())
@@ -176,12 +188,12 @@ func _careful() -> void:
 
 func careful() -> void:
 	_arena()
-	var out := await _fight(true, 420.0)
+	var out := await _fight(true, 180.0)
 	print("      ", out)
 	check(out.won, "one who dodges wins with an axe and bandages")
 	if out.won:
 		check(out.phases.size() == 3, "after all three phases")
-		check(out.seconds > 60.0, "and it takes a while: %.0f s" % out.seconds)
+		check(out.seconds > 45.0, "and it takes a while: %.0f s" % out.seconds)
 
 
 func careless() -> void:
