@@ -158,7 +158,7 @@ def bare(great):
 
 
 def colors(p, n, great):
-    x, y, z = p.T
+    _, y, z = p.T
     muzzle = smooth(-0.965, -1.005, z) * smooth(0.70, 0.72, y)
     legs = smooth(0.42, 0.22, y)
     long = 1 - 0.80 * smooth(-0.80, -0.94, z)
