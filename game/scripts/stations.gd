@@ -95,7 +95,7 @@ func advance(eye: Vector3, delta: float) -> void:
 			s.known = true
 			said.emit("%s, old and half ruined. Your map shows it now." % Graph.STATIONS[kind].name)
 		if s.node:
-			_show(s)
+			_show(kind, s)
 
 
 func _build(kind: String) -> void:
@@ -112,9 +112,9 @@ func _raise() -> void:
 	s.node = Node3D.new()
 	add_child(s.node)
 	s.node.global_transform = Transform3D(Basis(Vector3.UP, s.yaw), s.at)
-	Ruins.raise(_making, s.node, landscape, _shapes)
+	Ruins.raise(s.node, _shapes)
+	_show(_making, s)
 	_making = ""
-	_show(s)
 
 
 func _exit_tree() -> void:
@@ -122,12 +122,11 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 
 
-func _show(s: Dictionary) -> void:
+func _show(kind: String, s: Dictionary) -> void:
 	s.node.get_node("mended").visible = s.whole
 	s.node.get_node("fallen").visible = not s.whole
 	s.node.get_node("loaded").visible = not s.load.is_empty()
-	if s.node.has_node("burning"):
-		s.node.get_node("burning").visible = at_work(s)
+	Ruins.burn(kind, s.node, landscape, at_work(s))
 
 
 func at_work(s: Dictionary) -> bool:
@@ -169,7 +168,7 @@ func fill(kind: String, recipe: Dictionary, count: int) -> void:
 	s.done = sky.hours + recipe.hours
 	s.fuelled = Graph.STATIONS[kind].fuel.is_empty()
 	if s.node:
-		_show(s)
+		_show(kind, s)
 
 
 ## What the action key does at a station that one looks at. `opened` is called to choose a load.

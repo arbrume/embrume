@@ -105,6 +105,7 @@ func work(kind: String) -> void:
 	var walked: Vector3 = game.stations.push_out(s.at + Vector3(0.2, 0, 0))
 	check(walked.distance_to(s.at) > what.room - 0.01, "nobody walks through it")
 	# The game must not stop while a thread makes the shapes.
+	s.load = {}
 	var usual := await longest_frame(func() -> bool: return true)
 	s.node.queue_free()
 	s.node = null
@@ -125,15 +126,17 @@ func longest_frame(done: Callable) -> float:
 	return out / 1000.0
 
 
-## The closest of a raw thing to its station.
-func closest(kind: String, middle: Vector3) -> Dictionary:
+## The closest of a raw thing to its station, after so many others.
+func closest(kind: String, middle: Vector3, after := 0) -> Dictionary:
 	var center := Vector2i((Vector2(middle.x, middle.z) / Gathering.CELL).round())
 	for ring in 300:
 		for j in range(-ring, ring + 1):
 			for i in range(-ring, ring + 1, 1 if absi(j) == ring else maxi(2 * ring, 1)):
 				var found: Dictionary = game.gathering._content(center + Vector2i(i, j))
 				if found.get("kind", "") == kind:
-					return found
+					after -= 1
+					if after < 0:
+						return found
 	return {}
 
 
@@ -153,16 +156,23 @@ func seams() -> void:
 		game.sky.settle(found.at)
 		player.bag.clear()
 		var offer := {}
-		# From any side from which nothing else is in the way.
-		for k in 12:
+		# From any side from which nothing else is in the way; some lie under a bush.
+		for k in 36:
+			if k % 12 == 0 and k > 0:
+				found = closest(kind, middle, k / 12)
+				if found.is_empty():
+					break
 			stand(found.at + Vector3(cos(k * TAU / 12), 0, sin(k * TAU / 12)) * 1.9)
 			game.gathering.follow(player.position)
 			look_at_point(found.at + Vector3(0, 0.15, 0))
 			offer = player.offer()
-			if offer.get("text", "").contains(Items.ALL[kind].name):
+			if offer.get("text", "").to_lower().contains(Items.ALL[kind].name.to_lower()):
 				break
 		game.menu.values.third = false
 		await wait(1.0)
+		if found.is_empty():
+			check(false, "%s that one can get at" % kind)
+			continue
 		look_at_point(found.at + Vector3(0, 0.3, 0))
 		await picture("raw_" + kind)
 		game.menu.values.third = true

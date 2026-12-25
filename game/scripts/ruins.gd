@@ -31,14 +31,22 @@ static func survey(kind: String, frame: Transform3D, land: Landscape) -> Diction
 
 
 ## Puts the shapes of a station under its node.
-static func raise(kind: String, node: Node3D, land: Landscape, shapes: Dictionary) -> void:
+static func raise(node: Node3D, shapes: Dictionary) -> void:
 	for part: String in shapes:
 		var body := MeshInstance3D.new()
 		body.name = part
 		body.mesh = shapes[part]
 		node.add_child(body)
-	if FIRES.has(kind):
+
+
+## Lights the fire of a station, or puts it out. The first one is made when it is needed, for the
+## graphics card takes a moment over it.
+static func burn(kind: String, node: Node3D, land: Landscape, lit: bool) -> void:
+	if not FIRES.has(kind) or not lit and not node.has_node("burning"):
+		return
+	if not node.has_node("burning"):
 		Furniture._flames(node, land, FIRES[kind][0], FIRES[kind][1], 14.0, true)
+	node.get_node("burning").visible = lit
 
 
 ## Makes the shapes of a station into `out`, by name. It takes a second or so: a thread of its own does it.
@@ -257,10 +265,8 @@ static func _lathe(outline: Array) -> ArrayMesh:
 	return tool.commit()
 
 
-static func _glow(color: Color, strength: float) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = strength
+## As bright as if it glowed, with the shader that is in use all over: a new one would halt the game.
+static func _glow(color: Color, strength: float) -> ShaderMaterial:
+	var material := Landscape.plain(color)
+	material.set_shader_parameter("base_color", Vector3(color.r, color.g * color.g, color.b * color.b) * strength)
 	return material
