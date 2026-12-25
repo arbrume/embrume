@@ -118,12 +118,19 @@ func fight() -> void:
 			Input.action_release("forward")
 			check(player.position.distance_to(there) < 0.05, "who lies does not walk")
 			continue
+		if deed.begins_with("guard"):
+			Input.action_press("forward")
+			await wait(1.0)
+			Input.action_release("forward")
+			check(player.body.acting(deed) and from.distance_to(player.position) > 0.5, "%s: held while walking %.1f m" % [deed, from.distance_to(player.position)])
+			player.body.leave()
 		await wait(long * 0.5 + 0.5)
 		var way := player.position - from
 		print("      %s: %.2f s, %.2f m to the right, %.2f m ahead" % [deed, long, way.x, -way.z])
 		check(not player.body.acting() and high("pelvis") > 0.8, "%s: stands again" % deed)
 		if deed.begins_with("dodge"):
-			check(Vector2(way.x, way.z).length() > 0.4, "%s: carries the castaway aside" % deed)
+			var far := Vector2(way.x, way.z).length()
+			check(far > 2.0 and far < 2.6, "%s: carries the castaway %.2f m" % [deed, far])
 
 
 func bed() -> void:

@@ -174,13 +174,18 @@ func given() -> void:
 		check(dummy.got.is_empty(), "and misses one who steps back")
 		await wait(0.3)
 	dummy.global_position = ahead_of(8.0)
+	dummy.global_position.y = game.world.height(dummy.global_position.x, dummy.global_position.z)
 	look_at_point(dummy.middle())
 	player.swing()
 	check(player.has("spear"), "from farther, the arm is drawn back")
-	await wait(0.6)
+	# The camera still comes to its place: keep the aim on the mark.
+	for k in 6:
+		await wait(0.1)
+		look_at_point(dummy.middle())
 	check(not player.has("spear"), "and the spear is thrown")
-	await wait(0.6)
-	check(dummy.got == [Blows.THROWN], "and hits: %s" % [dummy.got])
+	await wait(1.0)
+	var spear: Vector3 = game.herds._spears[-1].at
+	check(dummy.got == [Blows.THROWN], "and hits: %s, the spear lies %.1f m from the mark" % [dummy.got, spear.distance_to(dummy.middle())])
 	dummy.queue_free()
 
 

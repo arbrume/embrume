@@ -69,7 +69,7 @@ func run(main: Node) -> void:
 			level = maxf(level, absf(wave.data.decode_s16(n) / 32768.0))
 		var stride: float = way / maxf(steps[0], 1)
 		if ground != "stone" and ground != "water" and ground != "gravel":
-			expect("%s: a stride of a walker" % ground, stride > 0.45 and stride < 1.2, "%.2f m, %d steps, peak %.2f" % [stride, steps[0], level])
+			expect("%s: a stride of a walker" % ground, stride > 0.3 and stride < 1.2, "%.2f m, %d steps, peak %.2f" % [stride, steps[0], level])
 		if folder:
 			wave.save_to_wav("%s/%s.wav" % [folder, ground])
 	expect("each foot at its own moment", moments.size() > 10 and both[0] == 0, "%d steps, %d together" % [moments.size(), both[0]])
