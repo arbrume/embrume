@@ -70,6 +70,7 @@ godot --path game --write-movie FILM.avi --fixed-fps 60 -- --world=WORLD --data=
 - [How the world is made](docs/world.md): the models and their sources
 - [Data files](docs/data.md): formats of worlds and plants
 - [Debug mode](docs/live.md): notes on the picture, mending the game while it runs
+- [The teaser](teaser/README.md): its script, voices, cut and logo, and how to make it again
 
 ## Licence
 
