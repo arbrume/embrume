@@ -5,6 +5,8 @@ extends Node3D
 signal said(text: String)
 
 const EYES := 1.66
+## Code of the shelves of ice (`climate.rs`).
+const ICE := 14
 const REACH_CARRY := 60.0
 ## Meters per second on foot, and how much the legs change that in a second at most.
 const WALK := 1.6
@@ -31,6 +33,7 @@ var bears: Bears
 var beacon: Beacon
 var fallen: Fallen
 var storm: Storm
+var stations: Stations
 
 var bag := {}
 ## The tool picked; `held` tells the one in the hand.
@@ -45,6 +48,10 @@ var warmth := 90.0
 ## Seconds left of the help for the way home (`Fallen`).
 var heart := 0.0
 var soaked := 0.0
+## Heat of the body, from 0 to 100, where it does harm (`Clothes`).
+var heat := 0.0
+## Everything that was ever in the bag: it gives ideas for new recipes.
+var known := {}
 var boat: Boat
 var yaw := 0.0
 var pitch := 0.0
@@ -62,6 +69,8 @@ var lying: Variant = null
 var fighting := Fighting.new()
 
 var _swing := 0.0
+## Whether axe and spear are shown in bronze.
+var _shown := [false, false]
 var _hand := Node3D.new()
 var _airborne := false
 ## The velocity that the keys ask for, and how deep the water is, 1 at the hips.
@@ -108,6 +117,7 @@ func become(who: String) -> void:
 	body.add_child(_handling)
 	_handling.setup(body, landscape.wood_material("cut"), Landscape.plain(Color(0.45, 0.36, 0.22)))
 	_facing = yaw
+	_shown = []
 
 
 ## Goes on at the other side of the seam, the camera too; a boat follows as what is adrift does.
@@ -159,18 +169,34 @@ static func spear_mesh(cut: Material, cord: Material) -> ArrayMesh:
 func held() -> String:
 	if swimming or boat:
 		return ""
-	if has(tool):
+	if owns(tool):
 		return tool
 	for t in TOOLS:
-		if has(t):
+		if owns(t):
 			return t
 	return ""
 
 
 func take_tool(which: int) -> void:
-	if which < TOOLS.size() and has(TOOLS[which]):
+	if which < TOOLS.size() and owns(TOOLS[which]):
 		tool = TOOLS[which]
 		angling.reel_in()
+
+
+static func bronze_metal() -> ShaderMaterial:
+	return Landscape.plain(Color(0.62, 0.40, 0.17), 0.32)
+
+
+## Gives the heads of axe and spear the look of the best one in the bag.
+func _shine() -> void:
+	var marks := [bronze("axe"), bronze("spear")]
+	if marks == _shown:
+		return
+	_shown = marks
+	for part: Node in [_hand.get_child(0).get_node("axe"), body.tool("axe")]:
+		part.get_child(1).material_override = bronze_metal() if marks[0] else Landscape.plain(Color(0.30, 0.29, 0.28), 0.6)
+	for part: MeshInstance3D in [_hand.get_child(0).get_node("spear"), body.tool("spear")]:
+		part.set_surface_override_material(part.mesh.get_surface_count() - 1, bronze_metal() if marks[1] else null)
 
 
 ## Where the line leaves the rod.
@@ -223,7 +249,22 @@ func has(key: String, count := 1) -> bool:
 	return bag.get(key, 0) >= count
 
 
+## Whether a tool is in the bag, of flint or of bronze.
+func owns(what: String) -> bool:
+	return has(what) or has("bronze_" + what)
+
+
+## Whether the one that the hand takes is of bronze.
+func bronze(what: String) -> bool:
+	return has("bronze_" + what)
+
+
+func working() -> bool:
+	return _working
+
+
 func gain(key: String, count := 1) -> void:
+	known[key] = true
 	bag[key] = bag.get(key, 0) + count
 	if bag[key] <= 0:
 		bag.erase(key)
@@ -269,6 +310,7 @@ func advance(delta: float) -> void:
 	_live(delta)
 	_swing = maxf(_swing - delta * 2.4, 0.0)
 	var now := held()
+	_shine()
 	_hand.visible = now != "" and _away <= 0.0
 	body.armed(now if _away > 0.0 else "")
 	for part in _hand.get_child(0).get_children():
@@ -278,7 +320,7 @@ func advance(delta: float) -> void:
 	var stroke := sin(_swing * PI) if absf(blow) < 0.01 else blow if now != "spear" else 0.0
 	_hand.position.z = -0.62 - 0.45 * (blow if now == "spear" else 0.0)
 	_hand.rotation_degrees = Vector3(-18 - 75 * stroke, 12, -14 + 20 * stroke + 62.0 * float(fighting.guard))
-	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0)) if has("torch") and sky.day_light() < 0.35 and not swimming else 0.0, delta * 6.0)
+	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0) * float(not has("lamp"))) if (has("torch") or has("lamp")) and sky.day_light() < 0.35 and not swimming else 0.0, delta * 6.0)
 
 
 ## Places the camera: at the eyes, or behind them as far as ground, trunks and sea leave room.
@@ -427,6 +469,7 @@ func _walk(delta: float) -> void:
 		pace *= clampf(1.0 - maxf(climb, 0.0) * 0.75, 0.0, 1.0)
 		var wade := clampf((sea - ground) / 1.2, 0.0, 1.0)
 		pace *= 1.0 - 0.6 * wade
+		pace *= Clothes.grip(self, floe > -INF or landscape.world.biome(position.x, position.z) == ICE)
 		if crafting.building.on_stairs(position):
 			pace *= 0.55
 		_wanted = way * pace
@@ -474,7 +517,7 @@ func _walk(delta: float) -> void:
 	if blow > 0.0:
 		hurt(blow, null, "a fall")
 	_push_out_of_trunks()
-	position = landscape.landmarks.push_out(beacon.push_out(crafting.push_out(position)))
+	position = landscape.landmarks.push_out(stations.push_out(beacon.push_out(crafting.push_out(position))))
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
 	_head = position + Vector3(0, EYES + (0.0 if third else 0.035 * sin(_bob * 4.2)), 0)
 	_gaze = Basis.from_euler(Vector3(pitch + fighting.tilt.x, yaw, fighting.tilt.y))
@@ -556,8 +599,7 @@ func _live(delta: float) -> void:
 	var gale: float = sky.wind.length() * (1.0 - 0.85 * cover.walls) * (1.0 - storm.lee)
 	# What the skin feels: the wind counts more in wet clothes.
 	felt = sky.here.temperature - lapse - gale * (0.35 + 0.65 * soaked) - 6.0 * soaked + 22.0 * fire
-	if has("coat"):
-		felt += 5.0 * (1.0 - 0.7 * soaked)
+	felt += Clothes.warmth(self)
 	if heart > 0.0:
 		felt += 9.0
 	if swimming:
@@ -565,6 +607,7 @@ func _live(delta: float) -> void:
 	var moving := clampf(velocity.length() / 5.0, 0.0, 1.0) * float(boat == null)
 	var aim := clampf(100.0 * smoothstep(-6.0, 15.0, felt + 7.0 * moving), 0.0, 100.0)
 	warmth = move_toward(warmth, aim, pace * (0.9 if swimming else 0.35) * (1.0 + 3.0 * fire) * (1.0 + storm.force * (1.0 - cover.walls) if aim < warmth else 1.0))
+	Clothes.swelter(self, delta, pace, cover.roof, fire)
 	if warmth < 12.0:
 		ail(pace * 0.5, "cold")
 	if food <= 0.0:
@@ -572,7 +615,7 @@ func _live(delta: float) -> void:
 	if swimming and stamina <= 0.0:
 		ail(delta * 6.0, "drowning")
 	fighting.advance(delta, pace, fire)
-	if food > 30.0 and warmth > 40.0:
+	if food > 30.0 and warmth > 40.0 and heat < 80.0:
 		health += pace * 0.22 * (1.6 if food > 65.0 else 1.0)
 	health = minf(health, fighting.most())
 
@@ -606,6 +649,7 @@ func _wake(how: String) -> void:
 	warmth = 60.0
 	stamina = 60.0
 	soaked = 0.0
+	heat = 0.0
 	position = crafting.waking_place()
 	velocity = Vector3.ZERO
 
@@ -634,7 +678,7 @@ func swing() -> void:
 	if tree != null:
 		landscape.sounds.chop()
 		bears.noise(position, 25.0)
-		woods.strike(tree, position)
+		woods.strike(tree, position, 2.0 if bronze("axe") else 1.0)
 
 
 ## What the action key would do here: a text, and an action when there is one.
@@ -647,8 +691,11 @@ func offer() -> Dictionary:
 	var cell: Variant = gathering.aimed(_head, eye_forward())
 	if cell != null:
 		var kind := gathering.kind_of(cell)
+		var lacks := Seams.lacks(kind, self)
+		if lacks != "":
+			return {text = "%s (needs a %s)" % [Items.ALL[kind].name, lacks]}
 		return {text = "Take: %s" % Items.ALL[kind].name.to_lower(), act = func() -> void:
-			gain(gathering.take(cell), 2 if kind == "fibre" else 3 if kind == "berries" else 1)
+			gain(gathering.take(cell), Seams.gives(kind))
 			body.act("pluck" if kind == "berries" else "gather")
 			landscape.sounds.pick()}
 	var prey := herds.offer(sight(), ahead())
@@ -656,6 +703,9 @@ func offer() -> Dictionary:
 		prey = bears.offer(sight(), ahead())
 	if not prey.is_empty():
 		return prey
+	var work := stations.offer(self, crafting.opened.emit.bind({}))
+	if not work.is_empty():
+		return work
 	var thing := crafting.thing(_head, eye_forward())
 	if not thing.is_empty():
 		return crafting.offer(thing)
@@ -680,7 +730,7 @@ func offer() -> Dictionary:
 	var tree: Variant = woods.aimed(_head, eye_forward()) if not swimming else null
 	if tree != null:
 		var s := landscape.world.species(landscape.world.tree_species(int(tree.w)))
-		var hint := "" if has("axe") else " (needs an axe)"
+		var hint := "" if owns("axe") else " (needs an axe)"
 		return {text = "%s, %s — %.0f m, %.0f cm%s" % [s.name, s.latin, tree.z, woods.diameter(int(tree.w), tree.z) * 100.0, hint]}
 	return {}
 
@@ -691,6 +741,17 @@ func eat(key: String) -> void:
 		gain(key, -1)
 		food = minf(food + value, 100.0)
 		health = minf(health + value * 0.2, fighting.most())
+		warmth = minf(warmth + (25.0 if key == "stew" else 0.0), 100.0)
 		meals += 1
 		if boat == null:
 			body.act("eat")
+
+
+## Cools the body, and helps against cold and fatigue for some minutes.
+func drink() -> void:
+	if has("draught"):
+		gain("draught", -1)
+		heat = 0.0
+		heart = maxf(heart, Fallen.HELP)
+		stamina = 100.0
+		said.emit("Bitter. The heat leaves you, and so does the weight of your legs.")

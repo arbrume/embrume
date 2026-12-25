@@ -6,7 +6,7 @@ extends "res://checks/play.gd"
 
 func _init() -> void:
 	called = "dying"
-	parts = ["ashore", "asea", "awkward", "beds", "kept"]
+	parts = ["ashore", "asea", "seam", "awkward", "beds", "kept"]
 
 
 func load_bag() -> Dictionary:
@@ -94,6 +94,37 @@ func asea() -> void:
 		await get_tree().process_frame
 	check(not m.afloat and game.world.height(m.at.x, m.at.z) > 0.2, "and lands at %s" % m.at)
 	check(reachable(m), "where one can take it")
+
+
+## Dies at sea a few steps from the seam of the map: the bundle is seen from both sides, and drifts across.
+func seam() -> void:
+	var player: Player = game.player
+	var half := EmbrumeWorld.size().x * 0.5
+	player.position = Vector3(half - 1.0, -1.4, -4700.0)
+	var had := load_bag()
+	player.ail(500.0, "drowning")
+	var m: Dictionary = game.fallen.markers[-1]
+	check(m.afloat and absf(EmbrumeWorld.gap(m.at.x, half)) < 4.0, "near the seam the bundle floats at %s" % m.at)
+	await wait(Passing.LONG)
+	m.at = Vector3(half - 1.0, 0, -4700.0)
+	m.aim = Crossing.true_place(Vector3(half + 400.0, 0, -4700.0))
+	for side: float in [half - 3.0, 3.0 - half]:
+		player.position = Vector3(side, -1.42, -4699.0)
+		player.advance(0.0)
+		await wait(0.3)
+		look_at_point(m.node.global_position + Vector3(0, 0.35, 0))
+		check(m.node.global_position.distance_to(player.position) < 8.0, "from x = %.0f it lies %.1f m away" % [player.position.x, m.node.global_position.distance_to(player.position)])
+		check(player.offer().get("text", "").begins_with("Take back"), "and can be taken")
+	await picture("seam")
+	var was: Vector3 = m.at
+	for k in 4:
+		game.sky.hours += 0.25
+		await wait(0.2)
+	check(m.at.x < 0.0 and absf(EmbrumeWorld.gap(m.at.x, was.x)) < 40.0, "it drifts across, %.0f m in an hour, to x = %.0f" % [absf(EmbrumeWorld.gap(m.at.x, was.x)), m.at.x])
+	player.position = Vector3(half - 1.0, -1.42, -4700.0)
+	player.bag.clear()
+	game.fallen.take(m, player)
+	check(player.bag == had, "with all that was carried")
 
 
 ## Deaths in a hundred places of every sort, all with a bundle that one can get at.

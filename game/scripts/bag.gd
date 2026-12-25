@@ -184,7 +184,15 @@ func open(store := {}) -> void:
 	_store = store
 	picked = ""
 	times = 1
-	if store.is_empty() and crafting.can_make(Items.RECIPES[recipe]) != "":
+	# At a station one sees first what it makes.
+	var station := crafting.stations.beside(player.position)
+	if store.is_empty() and station != "" and Items.RECIPES[recipe].get("by", "") != station:
+		for k in Items.RECIPES.size():
+			if Items.RECIPES[k].get("by", "") == station and _thought_of(Items.RECIPES[k]):
+				recipe = k
+				_group = "All"
+				break
+	elif store.is_empty() and crafting.can_make(Items.RECIPES[recipe]) != "":
 		for k in Items.RECIPES.size():
 			if Items.RECIPES[k].get("place", "") != "land" and crafting.can_make(Items.RECIPES[k]) == "":
 				recipe = k
@@ -221,7 +229,7 @@ func fill() -> void:
 		var what: Dictionary = Items.ALL[key]
 		var fits := _store.is_empty() or _room(key) > 0
 		var slot := _slot(key, str(player.bag[key]) if player.bag[key] > 1 else "", what.name, key == picked, fits)
-		if key == player.held():
+		if key.trim_prefix("bronze_") == player.held() and player.bronze(player.held()) == key.begins_with("bronze_"):
 			slot.add_child(_mark("in hand"))
 		slot.disabled = not fits
 		slot.pressed.connect(_click.bind(key))
@@ -271,7 +279,11 @@ func use(key: String) -> void:
 		player.eat(key)
 	elif key in Player.TOOLS:
 		player.take_tool(Player.TOOLS.find(key))
-	elif key == "bandage":
+	elif key.begins_with("bronze_"):
+		player.take_tool(Player.TOOLS.find(key.trim_prefix("bronze_")))
+	elif key == "draught":
+		player.drink()
+	elif key == "bandage" or key == "salve":
 		player.fighting.bandage()
 	fill()
 
@@ -293,11 +305,13 @@ func _fill_item() -> void:
 	row.add_child(name_of)
 	if what.has("food"):
 		row.add_child(_button("Eat", use.bind(picked)))
+	elif picked in ["bandage", "salve", "draught"]:
+		row.add_child(_button("Drink" if picked == "draught" else "Put on", use.bind(picked)))
 	elif picked in Player.TOOLS and player.held() != picked:
 		row.add_child(_button("Take in the hand", use.bind(picked)))
 	_item.add_child(row)
 	var words := _label(15, DIM)
-	words.text = "%.2f kg each" % what.mass + (", food +%d" % int(what.food) if what.has("food") else "") + (".  " + Items.ABOUT[picked] if Items.ABOUT.has(picked) else ".")
+	words.text = "%.2f kg each" % what.mass + (", food +%d" % int(what.food) if what.has("food") else "") + (".  " + Items.about(picked) if Items.about(picked) != "" else ".")
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_item.add_child(words)
 
@@ -317,7 +331,7 @@ func _fill_recipes() -> void:
 		_tabs.add_child(tab)
 	for k in Items.RECIPES.size():
 		var r: Dictionary = Items.RECIPES[k]
-		if r.get("place", "") == "land" or _group != "All" and r.group != _group:
+		if r.get("place", "") == "land" or not _thought_of(r) or _group != "All" and r.group != _group:
 			continue
 		var most := crafting.most(r)
 		var slot := _slot(r.key, "×%d" % most if most > 1 else "", r.name, k == recipe, most > 0)
@@ -333,6 +347,11 @@ func _fill_recipes() -> void:
 				times = 1
 				make())
 		_side_grid.add_child(slot)
+
+
+## A recipe of later islands comes to mind with the first find that it needs.
+func _thought_of(r: Dictionary) -> bool:
+	return not r.has("after") or player.known.has(r.after)
 
 
 func choose(which: int) -> void:
@@ -352,9 +371,9 @@ func _fill_detail() -> void:
 	var name_of := _label(23)
 	name_of.text = r.name
 	_detail.add_child(name_of)
-	if Items.ABOUT.has(r.key):
+	if Items.about(r.key) != "":
 		var about := _label(15, DIM)
-		about.text = Items.ABOUT[r.key]
+		about.text = Items.about(r.key)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		about.custom_minimum_size.x = 340
 		_detail.add_child(about)

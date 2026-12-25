@@ -9,6 +9,8 @@ const GROUP := "struck"
 const AXE := 22.0
 const SPEAR := 30.0
 const THROWN := 60.0
+## What bronze adds to any of them, as a factor.
+const BRONZE := 1.5
 ## How far a blow reaches, in meters, and what it costs in stamina.
 const REACH := {axe = 2.3, spear = 2.9}
 const COST := {axe = 8.0, spear = 7.0}

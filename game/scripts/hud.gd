@@ -32,6 +32,7 @@ var _explored_texture: ImageTexture
 var _dial := Control.new()
 var builder: Builder
 var fallen: Fallen
+var stations: Stations
 ## Marks on the map: where bundles lie.
 var _marks := Control.new()
 var _wounds := ColorRect.new()
@@ -288,7 +289,9 @@ func _build_map(root: Control) -> void:
 func _states() -> Array[String]:
 	var out: Array[String] = []
 	if player.fighting.wounds > 5.0:
-		out.append("Wounded" + ("   [4] bandage" if player.has("bandage") else ""))
+		out.append("Wounded" + ("   [4] bandage" if player.has("bandage") else "   [4] salve" if player.has("salve") else ""))
+	if player.heat > 35.0:
+		out.append("Hot, %d %%" % roundi(player.heat))
 	if player.heart > 0.0:
 		out.append("Heartened, %d min" % ceili(player.heart / 60.0))
 	return out
@@ -299,9 +302,24 @@ func on_map(at: Vector3) -> Vector2:
 	return _share(at) * _map.size
 
 
-## A small cairn with its day for every bundle.
+## The stations that one has seen, the boats with a pennant, and a small cairn with its day for every bundle.
 func _draw_marks() -> void:
 	var font := ThemeDB.fallback_font
+	var ink := Color(0.24, 0.12, 0.10)
+	var paper := Color(0.95, 0.92, 0.84)
+	var signs: Array = []
+	for kind: String in stations.all:
+		if stations.all[kind].known:
+			signs.append([on_map(stations.all[kind].at), Graph.STATIONS[kind].name, ink])
+	for boat: Boat in crafting.boats:
+		if boat.fits.has("pennant"):
+			signs.append([on_map(boat.global_position), Boat.KINDS[boat.kind].name, Color(0.72, 0.08, 0.06)])
+	for s: Array in signs:
+		var rim := PackedVector2Array([s[0] + Vector2(0, -8), s[0] + Vector2(8, 0), s[0] + Vector2(0, 8), s[0] + Vector2(-8, 0)])
+		_marks.draw_colored_polygon(rim, paper)
+		_marks.draw_colored_polygon(Transform2D(0.0, Vector2(0.65, 0.65), 0.0, s[0] * 0.35) * rim, s[2])
+		_marks.draw_string_outline(font, s[0] + Vector2(12, 5), s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, paper)
+		_marks.draw_string(font, s[0] + Vector2(12, 5), s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, s[2])
 	for m in fallen.markers:
 		var at := on_map(m.at)
 		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:
@@ -388,8 +406,8 @@ func advance(delta: float) -> void:
 			_bar_lines[k].text = words[k]
 	var owned: Array[String] = []
 	for k in Player.TOOLS.size():
-		if player.has(Player.TOOLS[k]):
-			var name: String = Items.ALL[Player.TOOLS[k]].name
+		if player.owns(Player.TOOLS[k]):
+			var name: String = Items.ALL[("bronze_" if player.bronze(Player.TOOLS[k]) else "") + Player.TOOLS[k]].name
 			owned.append("[%d] %s" % [k + 1, name if player.held() != Player.TOOLS[k] else "▸" + name + "◂"])
 	_tools.text = "   ".join(owned)
 	_tools.visible = not builder.active
