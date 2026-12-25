@@ -235,7 +235,10 @@ func tools() -> void:
 ## The heat of the days themselves, over a year of the game's weather: which islands are hot, and when.
 func warm() -> void:
 	for land: Dictionary in Graph.LANDS:
-		var at := Vector2(land.about.x, land.about.y)
+		var at: Vector2 = land.about
+		for site: Dictionary in game.world.sites():
+			if site.id == land.site:
+				at = Vector2(site.place.x, site.place.z)
 		var most := -INF
 		var full := 0
 		var light := 0

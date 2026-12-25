@@ -231,6 +231,18 @@ func _try_door() -> float:
 
 func chamber() -> void:
 	game.playing = false
+	# A full bag from the parts before would make the walk too slow.
+	player.bag.clear()
+	var above := 0
+	var offered := 0
+	for place: Vector3 in Array(cave.places.passage) + [cave.places.hall]:
+		put(place)
+		for k in 24:
+			player.yaw = k * TAU / 24
+			player.advance(STEP)
+			above += int(game.woods.aimed(player._head, player.eye_forward()) != null)
+			offered += int(player.tree_ahead() != null)
+	check(above > 0 and offered == 0, "no tree of the hill can be felled from below, %d stand in the way of the eyes" % above)
 	var reached := _try_door()
 	check(reached < 0.0 and reached > -1.6, "the slab stops one %.1f m before it" % -reached)
 	check(cave.offer(player).is_empty(), "the table is out of reach")

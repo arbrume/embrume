@@ -36,6 +36,8 @@ func fight() -> void:
 func kill() -> void:
 	var player: Player = game.player
 	var one := _stage(Vector3(7, 0, 0))
+	# The bear of the part before is gone only with the next frame.
+	await get_tree().process_frame
 	player.fighting.rest(1.0)
 	player.stamina = 100.0
 	player.gain("spear")

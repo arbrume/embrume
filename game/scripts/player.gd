@@ -80,6 +80,8 @@ var _handling: Handling
 ## Running, swimming or paddling: no rest for now.
 var _working := false
 var _torch := OmniLight3D.new()
+## What the walls and the ground throw back on whoever holds the torch.
+var _glow := OmniLight3D.new()
 var _bob := 0.0
 ## The eyes, the way they look, and the share of the way back where the camera is, 0 at the eyes.
 var _head := Vector3.ZERO
@@ -98,7 +100,12 @@ func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
 	_torch.omni_range = 14.0
 	_torch.light_energy = 0.0
 	_torch.shadow_enabled = true
+	_torch.shadow_caster_mask = ~Character.LAYER & 0xFFFFFFFF
 	camera.add_child(_torch)
+	_glow.light_color = _torch.light_color
+	_glow.omni_range = 4.0
+	_glow.light_energy = 0.0
+	camera.add_child(_glow)
 	_torch.position = Vector3(0.35, -0.1, -0.5)
 	add_child(fighting)
 	fighting.setup(self)
@@ -321,6 +328,7 @@ func advance(delta: float) -> void:
 	_hand.position.z = -0.62 - 0.45 * (blow if now == "spear" else 0.0)
 	_hand.rotation_degrees = Vector3(-18 - 75 * stroke, 12, -14 + 20 * stroke + 62.0 * float(fighting.guard))
 	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0) * float(not has("lamp"))) if (has("torch") or has("lamp")) and in_dark() and not swimming else 0.0, delta * 6.0)
+	_glow.light_energy = 0.2 * _torch.light_energy if third else 0.0
 
 
 ## Whether a torch helps where the castaway is.
@@ -350,6 +358,7 @@ func _film(delta: float) -> void:
 			_away = share
 			camera.global_position = place
 			_torch.global_position = _head + _gaze.x * 0.35 - _gaze.z * 0.5
+			_glow.global_position = _head + _gaze.x * 0.5 + _gaze.z * 1.4
 			body.seen(true)
 			return
 	_away = 0.0
@@ -692,11 +701,16 @@ func swing() -> void:
 	_swing = 1.0
 	body.act("chop")
 	stamina -= 5.0
-	var tree: Variant = woods.aimed(_head, eye_forward())
+	var tree: Variant = tree_ahead()
 	if tree != null:
 		landscape.sounds.chop()
 		bears.noise(position, 25.0)
 		woods.strike(tree, position, 2.0 if bronze("axe") else 1.0)
+
+
+## The tree that the castaway looks at from close by. None grows through the rock of the cave.
+func tree_ahead() -> Variant:
+	return null if landscape.cave.holds(position) else woods.aimed(_head, eye_forward())
 
 
 ## What the action key would do here: a text, and an action when there is one.
@@ -748,7 +762,7 @@ func offer() -> Dictionary:
 			gain("fibre", gathering.pluck(tuft))
 			body.act("gather")
 			landscape.sounds.pick()}
-	var tree: Variant = woods.aimed(_head, eye_forward()) if not swimming else null
+	var tree: Variant = tree_ahead() if not swimming else null
 	if tree != null:
 		var s := landscape.world.species(landscape.world.tree_species(int(tree.w)))
 		var hint := "" if owns("axe") else " (needs an axe)"

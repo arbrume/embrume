@@ -8,6 +8,8 @@ extends Node3D
 ## A foot comes down, at so many meters per second.
 signal stepped(pace: float)
 
+## Render layer of the body, which casts no shadow of its own torch.
+const LAYER := 2
 const PEOPLE: Array[String] = ["man", "woman"]
 ## Made by `tools/gait.py`.
 const MOVEMENTS := "res://characters/people.motion"
@@ -101,6 +103,7 @@ func setup(which: String) -> void:
 		_mover.hand(side, "open")
 		_palm("r" if side else "l")
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D"):
+		mesh.layers = LAYER
 		_meshes.append(mesh)
 		# The bounds are those of the rest pose: leave room to swim and swing.
 		mesh.extra_cull_margin = 1.0
