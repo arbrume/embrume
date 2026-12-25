@@ -5,11 +5,9 @@ extends Node
 
 const DODGE_COST := 16.0
 const DODGE_LONG := 0.42
-const DODGE_SPEED := 6.4
-## Seconds from the click to the moment the blow lands.
-const WINDUP := 0.20
-## The same for a body that knows how to strike.
+## Seconds from the click to the moment the blow lands, and to that when a thrown spear leaves the hand.
 const SWING := 0.40
+const LOOSE := 0.48
 
 var player: Player
 ## The guard is up.
@@ -26,6 +24,14 @@ var _dodge := 0.0
 var _again := 0.0
 var _way := Vector3.ZERO
 var _lands := 0.0
+var _looses := 0.0
+## Seconds since the last blow began.
+var _since := 9.0
+## The leap that the body makes, and the turn of the body for it, from where the eyes look.
+var _leap := ""
+var _aside := 0.0
+## The guard that the body holds.
+var _held := ""
 var _weapon := ""
 var _down := false
 var _pain := 0.0
@@ -62,9 +68,19 @@ func armed() -> bool:
 ## Raises the guard or lets it down.
 func raise(up: bool) -> void:
 	up = up and not player.busy and not helpless() and player.boat == null and not player.swimming and player.held() != "rod"
-	if up and not guard:
-		_act("block")
 	guard = up
+	_hold()
+
+
+## The body holds the guard with what is in the hand, or lets it down.
+func _hold() -> void:
+	var weapon := player.held()
+	var how := "guard_" + (weapon if weapon != "" else "bare") if guard else ""
+	if how != "" and (not player.body.acting() or player.body.acting(_held) and how != _held):
+		_act(how)
+	elif how == "" and _held != "" and player.body.acting(_held):
+		player.body.leave()
+	_held = how
 
 
 ## Leaps where the keys point, or back; nothing touches the castaway on the way.
@@ -80,11 +96,23 @@ func dodge() -> bool:
 	_again = DODGE_LONG + 0.40
 	guard = false
 	_lands = 0.0
+	_looses = 0.0
 	player.stamina -= DODGE_COST
 	player.landscape.sounds.step(player.landscape.footing(player.position), 6.0)
-	# Without a movement for the way ahead, the leap below carries the body as it is.
-	_act("dodge_left" if input.x < -0.5 else "dodge_right" if input.x > 0.5 else "dodge_forward" if input.y < 0.0 else "dodge_back")
+	# Aslant, the body turns and leaps ahead or back.
+	_aside = 0.0
+	if absf(input.y) < 0.3 and input != Vector2.ZERO:
+		_leap = "dodge_left" if input.x < 0.0 else "dodge_right"
+	else:
+		_leap = "dodge_forward" if input.y < 0.0 else "dodge_back"
+		_aside = atan2(-input.x, -input.y) if input.y < 0.0 else atan2(input.x, input.y) if input != Vector2.ZERO else 0.0
+	_act(_leap)
 	return true
+
+
+## The heading of the body in a leap, null without one.
+func heading() -> Variant:
+	return player.yaw + _aside if _leap != "" else null
 
 
 func dodging() -> bool:
@@ -115,14 +143,18 @@ func pace() -> float:
 	return 0.5 if guard else 1.0
 
 
-## The velocity of the walker, changed by a leap, whose length is a rule of the fight; else by a body
-## that moves by itself.
+## The velocity of the walker, changed by a body that moves by itself. A leap goes where the keys
+## pointed; its length, 2.3 m, is that of the movement.
 func carried(velocity: Vector3) -> Vector3:
-	var along := Vector3.ZERO
-	if _dodge > 0.0:
-		along = _way * DODGE_SPEED * smoothstep(0.0, 0.22, _dodge)
-	elif player.body.has_method("carried"):
-		along = player.body.call("carried")
+	var along := player.body.carried()
+	if _leap != "" and not player.body.acting(_leap):
+		_leap = ""
+	if _leap != "":
+		along = _way * along.length()
+		# Back on the feet, one may go on at once.
+		if _dodge <= 0.0 and along.length() < 1.0 and player.goes():
+			player.body.leave()
+			_leap = ""
 	return velocity if along == Vector3.ZERO else Vector3(along.x, velocity.y, along.z)
 
 
@@ -140,9 +172,26 @@ func strike() -> bool:
 	player.stamina -= Blows.COST[weapon]
 	guard = false
 	_weapon = weapon
-	_lands = SWING if player.body.knows("strike") else WINDUP
-	_act("strike", "chop")
+	_lands = SWING
+	_since = 0.0
+	_act("thrust" if weapon == "spear" else "strike")
 	return true
+
+
+## Throws the spear: it leaves the hand when the arm comes forward.
+func cast() -> void:
+	if _looses > 0.0 or helpless():
+		return
+	guard = false
+	_looses = LOOSE
+	_since = SWING - LOOSE
+	_act("throw")
+
+
+## How the hand before the eyes moves in a blow: drawn back under 0, and 1 when it lands.
+func reach() -> float:
+	var t := _since / SWING
+	return -0.45 * smoothstep(0.0, 0.55, t) + 1.45 * smoothstep(0.6, 1.0, t) - smoothstep(1.1, 2.0, t)
 
 
 func _land() -> void:
@@ -182,6 +231,8 @@ func suffer(amount: float, from: Variant) -> float:
 	var local := Basis(Vector3.UP, player.yaw).inverse() * to.normalized()
 	_side = Vector2(local.x, local.z)
 	tilt = Vector2(0.10 * local.z + (0.06 if from == null else 0.0), -0.12 * local.x) * clampf(out.harm / 25.0, 0.2, 1.2)
+	if out.kind == "blocked":
+		_act("parry")
 	if out.kind == "hit":
 		player.landscape.sounds.hit(linear_to_db(clampf(out.harm / 30.0, 0.25, 1.2)))
 	else:
@@ -203,6 +254,7 @@ func shake(seconds: float, down := false) -> void:
 	stun = maxf(stun, seconds)
 	guard = false
 	_lands = 0.0
+	_looses = 0.0
 	_down = down
 	_act("fall" if down else "stagger")
 
@@ -242,8 +294,14 @@ func advance(delta: float, pace: float, fire: float) -> void:
 		_lands -= delta
 		if _lands <= 0.0:
 			_land()
+	_since += delta
+	if _looses > 0.0:
+		_looses -= delta
+		if _looses <= 0.0:
+			player.herds.throw(player.sight(), player.ahead())
 	if guard and (player.busy or player.swimming or player.boat):
 		guard = false
+	_hold()
 	tilt *= exp(-7.0 * delta)
 	_pain = move_toward(_pain, 0.0, delta * 0.9)
 	var still := player.velocity.length() < 0.5 or player.boat != null
@@ -267,5 +325,6 @@ func rest(share: float) -> void:
 		player.body.call("keep", "")
 	_dodge = 0.0
 	_lands = 0.0
+	_looses = 0.0
 	_pain = 0.0
 	guard = false

@@ -103,7 +103,7 @@ func fight() -> void:
 	player.yaw = 0.0
 	player._facing = 0.0
 	await wait(1.0)
-	for deed: String in ["strike", "dodge", "dodge_left", "dodge_right", "dodge_back", "block", "stagger", "fall", "rise"]:
+	for deed: String in ["strike", "dodge", "dodge_left", "dodge_right", "dodge_back", "dodge_forward", "thrust", "guard_axe", "guard_spear", "guard_bare", "parry", "stagger", "fall", "rise"]:
 		var from := player.position
 		player.body.act(deed)
 		var long := minf(player.body._mover.left(), 2.0)

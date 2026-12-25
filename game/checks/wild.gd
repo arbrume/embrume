@@ -210,6 +210,7 @@ func hunt() -> void:
 	look_at_point(one.at + Vector3(0, 0.75, 0))
 	player.advance(0.0)
 	player.swing()
+	await wait(0.6)
 	check(not player.has("spear"), "the spear leaves the hand")
 	await wait(1.2)
 	check(one.mood == "dead", "a spear thrown from 7 m brings down a roe deer")

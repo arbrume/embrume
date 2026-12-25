@@ -6,6 +6,9 @@ signal said(text: String)
 
 const EYES := 1.66
 const REACH_CARRY := 60.0
+## Meters per second on foot, and how much the legs change that in a second at most.
+const WALK := 1.6
+const PULL := 24.0
 ## What the hand can hold, in the order of the number keys.
 const TOOLS: Array[String] = ["axe", "rod", "spear"]
 ## The camera behind the castaway: its distance on foot and aboard, and how far to the right.
@@ -180,6 +183,16 @@ func on_ground() -> bool:
 	return not _airborne
 
 
+## Whether the keys ask to go somewhere.
+func goes() -> bool:
+	return _wanted != Vector3.ZERO
+
+
+## Depth of the water about the legs, 1 at the hips.
+func wading() -> float:
+	return _wade
+
+
 func head() -> Vector3:
 	return _head
 
@@ -260,7 +273,11 @@ func advance(delta: float) -> void:
 	body.armed(now if _away > 0.0 else "")
 	for part in _hand.get_child(0).get_children():
 		part.visible = part.name == now
-	_hand.rotation_degrees = Vector3(-18 - 75 * sin(_swing * PI), 12, -14 + 20 * sin(_swing * PI) + 62.0 * float(fighting.guard))
+	# A spear goes ahead, an axe comes down.
+	var blow := fighting.reach()
+	var stroke := sin(_swing * PI) if absf(blow) < 0.01 else blow if now != "spear" else 0.0
+	_hand.position.z = -0.62 - 0.45 * (blow if now == "spear" else 0.0)
+	_hand.rotation_degrees = Vector3(-18 - 75 * stroke, 12, -14 + 20 * stroke + 62.0 * float(fighting.guard))
 	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0)) if has("torch") and sky.day_light() < 0.35 and not swimming else 0.0, delta * 6.0)
 
 
@@ -340,13 +357,16 @@ func _pose(delta: float) -> void:
 	_handling.follow(null, false)
 	var pace := Vector2(velocity.x, velocity.z).length()
 	var aim := _facing
-	if body.down():
+	var leap: Variant = fighting.heading()
+	if leap != null:
+		aim = leap
+	elif body.down():
 		pass
 	elif body.acting() or _swing > 0.0 or _away <= 0.0 or fighting.guard:
 		aim = yaw
 	elif pace > 0.25:
 		aim = atan2(-velocity.x, -velocity.z)
-	_facing = lerp_angle(_facing, aim, 1.0 - exp(-9.0 * delta))
+	_facing = lerp_angle(_facing, aim, 1.0 - exp((-9.0 if leap == null else -20.0) * delta))
 	body.global_basis = Basis(Vector3.UP, _facing)
 	# The swimmer lies at the surface, the pack out of the water.
 	var lift := 0.62 if swimming and pace > 0.25 else 0.0
@@ -354,6 +374,7 @@ func _pose(delta: float) -> void:
 	if swimming:
 		body.stay(delta, "swim" if pace > 0.25 else "float")
 	else:
+		Bearing.show(self)
 		body.walk(delta, velocity, _wanted, aim, _airborne, _wade, Vector2(wrapf(yaw - _facing, -PI, PI), pitch), _ground)
 
 
@@ -398,7 +419,7 @@ func _walk(delta: float) -> void:
 		soaked = 1.0
 	else:
 		var burden := clampf((weight() - 25.0) / REACH_CARRY, 0.0, 0.7)
-		var pace := (5.4 if running else 2.1) * (1.0 - burden) * fighting.pace()
+		var pace := (5.4 if running else WALK) * (1.0 - burden) * fighting.pace()
 		pace *= (1.0 - 0.55 * against) * (0.6 if against > 0.25 and stamina < 5.0 else 1.0)
 		stamina -= delta * 5.0 * against
 		# Climbing costs speed, and nobody walks up a face of rock.
@@ -410,8 +431,9 @@ func _walk(delta: float) -> void:
 			pace *= 0.55
 		_wanted = way * pace
 		_wade = wade
-		velocity.x = lerpf(velocity.x, way.x * pace, 1.0 - exp(-11.0 * delta))
-		velocity.z = lerpf(velocity.z, way.z * pace, 1.0 - exp(-11.0 * delta))
+		# Who runs cannot turn on the spot: legs change a velocity only so fast.
+		var change := ((_wanted - velocity) * Vector3(1, 0, 1) * (1.0 - exp(-11.0 * delta))).limit_length(PULL * delta)
+		velocity += change
 		if slope.y < 0.62 and not _airborne:
 			velocity += Vector3(slope.x, 0, slope.z) * 7.0 * delta
 		velocity.y -= 9.81 * delta
@@ -443,6 +465,10 @@ func _walk(delta: float) -> void:
 			_airborne = false
 			if landed:
 				_tread(5.0)
+				if blow > 0.0:
+					body.act("land_hard")
+				elif not body.acting() and not goes():
+					body.act("land")
 		else:
 			_airborne = true
 	if blow > 0.0:
@@ -595,9 +621,8 @@ func swing() -> void:
 		_swing = 1.0
 		return
 	if held() == "spear":
-		if herds.throw(sight(), ahead()):
-			body.act("throw")
-			_swing = 1.0
+		fighting.cast()
+		_swing = 1.0
 		return
 	if stamina < 6.0:
 		said.emit("Too tired.")

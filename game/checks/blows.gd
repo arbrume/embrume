@@ -176,8 +176,10 @@ func given() -> void:
 	dummy.global_position = ahead_of(8.0)
 	look_at_point(dummy.middle())
 	player.swing()
-	check(not player.has("spear"), "from farther, the spear is thrown")
-	await wait(1.0)
+	check(player.has("spear"), "from farther, the arm is drawn back")
+	await wait(0.6)
+	check(not player.has("spear"), "and the spear is thrown")
+	await wait(0.6)
 	check(dummy.got == [Blows.THROWN], "and hits: %s" % [dummy.got])
 	dummy.queue_free()
 
