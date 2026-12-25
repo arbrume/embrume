@@ -26,6 +26,7 @@ var angling: Angling
 var herds: Herds
 var beacon: Beacon
 var fallen: Fallen
+var storm: Storm
 
 var bag := {}
 ## The tool picked; `held` tells the one in the hand.
@@ -348,7 +349,9 @@ func _walk(delta: float) -> void:
 	var input := Vector2.ZERO if busy or fighting.helpless() else Input.get_vector("left", "right", "forward", "back")
 	var way := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var running := Input.is_action_pressed("run") and stamina > 2.0 and input != Vector2.ZERO
-	_working = running or (swimming and input != Vector2.ZERO)
+	# Walking into a storm wears one out.
+	var against := storm.against(way)
+	_working = running or against > 0.25 or (swimming and input != Vector2.ZERO)
 	var slope := Vector3.UP if crafting.building.under(position) else landscape.world.normal(position.x, position.z)
 	if swimming:
 		var pace := 1.5 if running else 0.9
@@ -361,6 +364,8 @@ func _walk(delta: float) -> void:
 	else:
 		var burden := clampf((weight() - 25.0) / REACH_CARRY, 0.0, 0.7)
 		var pace := (5.4 if running else 2.1) * (1.0 - burden) * fighting.pace()
+		pace *= (1.0 - 0.55 * against) * (0.6 if against > 0.25 and stamina < 5.0 else 1.0)
+		stamina -= delta * 5.0 * against
 		# Climbing costs speed, and nobody walks up a face of rock.
 		var climb := -(slope.x * way.x + slope.z * way.z) / maxf(slope.y, 0.2)
 		pace *= clampf(1.0 - maxf(climb, 0.0) * 0.75, 0.0, 1.0)
@@ -479,7 +484,7 @@ func _live(delta: float) -> void:
 	var lapse := EmbrumeWorld.lapse() * maxf(position.y, 0.0)
 	var rain: float = 0.0 if cover.roof else sky.here.rain
 	soaked = clampf(soaked + pace * (rain * 0.004 - 0.004 - 0.03 * fire), 0.0, 1.0)
-	var gale: float = sky.wind.length() * (1.0 - 0.85 * cover.walls)
+	var gale: float = sky.wind.length() * (1.0 - 0.85 * cover.walls) * (1.0 - storm.lee)
 	# What the skin feels: the wind counts more in wet clothes.
 	felt = sky.here.temperature - lapse - gale * (0.35 + 0.65 * soaked) - 6.0 * soaked + 22.0 * fire
 	if has("coat"):
@@ -490,7 +495,7 @@ func _live(delta: float) -> void:
 		felt = landscape.world.ground(position.x, position.z).x - 7.0
 	var moving := clampf(velocity.length() / 5.0, 0.0, 1.0) * float(boat == null)
 	var aim := clampf(100.0 * smoothstep(-6.0, 15.0, felt + 7.0 * moving), 0.0, 100.0)
-	warmth = move_toward(warmth, aim, pace * (0.9 if swimming else 0.35) * (1.0 + 3.0 * fire))
+	warmth = move_toward(warmth, aim, pace * (0.9 if swimming else 0.35) * (1.0 + 3.0 * fire) * (1.0 + storm.force * (1.0 - cover.walls) if aim < warmth else 1.0))
 	if warmth < 12.0:
 		ail(pace * 0.5, "cold")
 	if food <= 0.0:

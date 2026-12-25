@@ -42,6 +42,8 @@ func setup(game: Node) -> void:
 			done = func() -> bool: return player.has("cooked_fish") or player.has("cooked_mussel") or player.has("cooked_venison") or player.meals > _was.meals},
 		{title = "A roof before the night", text = func() -> String: return "The night is cold, and rain chills. The quickest shelter is the lean-to: press B, then 1, and turn the wheel back once.\n%s,  %s,  %s\nWith trunks close by you can build a house instead: a floor first, then walls, a door and a roof, and a straw bed in it." % [count.call("stick", 14), count.call("rope", 3), count.call("fibre", 10)],
 			done = func() -> bool: return crafting.places.any(func(p: Dictionary) -> bool: return p.kind == "shelter" or p.kind == "bed" and crafting.building.cover(p.node.global_position).roof)},
+		{title = "Before the storm", text = func() -> String: return "When the birds fall silent and a swell runs in, a storm is hours away. Sit it out under a roof with walls, off the water. What it damages is mended with G: look at the worn piece, with a stick or some fibre in the bag. Fires in the open go out. Press N when you have read this.",
+			done = func() -> bool: return game.storm.force > 0.5 and crafting.cover(player.position).roof},
 		{title = "The first night", text = func() -> String:
 			if fposmod(game.sky.hours, 24.0) > 5.0 and fposmod(game.sky.hours, 24.0) < 17.0:
 				return "Until dusk you can gather sticks for the fire: look at it and press E to feed it. T passes the time faster. From five in the afternoon, sleep in your shelter with E."

@@ -33,6 +33,8 @@ var fallen: Fallen
 ## Marks on the map: where bundles lie.
 var _marks := Control.new()
 var _wounds := ColorRect.new()
+## The last place that the castaway could tell on the map.
+var _known := Vector3.INF
 ## What helps or ails the castaway.
 var _state := Label.new()
 var _bar := PanelContainer.new()
@@ -367,7 +369,13 @@ func advance(delta: float) -> void:
 	_tools.visible = not builder.active
 	var offer := {} if builder.active else player.offer()
 	var action := "[E]  " if offer.has("act") else ""
-	_hint.text = "" if bag_open or map_open or offer.is_empty() else action + offer.text
+	var mend := Mending.offer(player)
+	var hints: Array[String] = []
+	if not offer.is_empty():
+		hints.append(action + offer.text)
+	if not mend.is_empty():
+		hints.append(("[G]  " if mend.has("act") else "") + mend.text)
+	_hint.text = "" if bag_open or map_open else "\n".join(hints)
 	var here: Dictionary = sky.here
 	var clock := fposmod(sky.hours, 24.0)
 	var words := "Fair" if here.cover < 0.3 else "Scattered clouds" if here.cover < 0.6 else "Overcast"
@@ -375,6 +383,8 @@ func advance(delta: float) -> void:
 		words = "Heavy rain" if here.rain > 6.0 else "Rain"
 	if here.fog > 0.4:
 		words = "Fog"
+	if sky.wind.length() > Storm.RISING:
+		words = "Storm" if sky.wind.length() > 18.0 else "Gale"
 	_air.text = "Day %d, %02d:%02d\n%s\n%.0f °C, feels like %.0f °C\nWind %.0f m/s from %s\n%.0f hPa" % [
 		int(sky.hours / 24.0) + 1, int(clock), int(fposmod(clock * 60.0, 60.0)), words,
 		here.temperature - EmbrumeWorld.lapse() * maxf(player.position.y, 0.0), player.felt, sky.wind.length(), _compass(here.bearing), here.pressure]
@@ -386,6 +396,14 @@ func advance(delta: float) -> void:
 			_boat.text += "\nSail %d %%  [R hoist, F lower]\nWind at %d° from the bow" % [roundi(boat.sail * 100.0), roundi(boat.wind_angle())]
 		if boat.bilge > 5.0:
 			_boat.text += "\nWater in the hull: %d kg" % roundi(boat.bilge)
+		if boat.hull > 0.05:
+			_boat.text += "\nHull %d %% damaged" % roundi(boat.hull * 100.0)
+		if boat.tear > 0.05:
+			_boat.text += "\nSail %d %% torn" % roundi(boat.tear * 100.0)
+		if boat.anchor != null:
+			_boat.text += "\nAt anchor  [C weigh]"
+		elif boat.stone or player.has("anchor"):
+			_boat.text += "\n[C cast the anchor]"
 	else:
 		_boat.text = ""
 	var room: Vector2 = _gauges.health.size
@@ -393,9 +411,13 @@ func advance(delta: float) -> void:
 	_wounds.position = Vector2(room.x - _wounds.size.x, 0)
 	_state.text = "   ".join(_states())
 	_dial.queue_redraw()
-	_explore()
+	if here.fog < 0.55 or _known == Vector3.INF:
+		_explore()
+		_known = player.position
 	if map_open:
-		_marker.position = on_map(player.position)
+		# In a thick fog one knows only where one was before it.
+		_marker.modulate.a = 1.0 if here.fog < 0.55 else 0.45
+		_marker.position = on_map(_known)
 		_marks.queue_redraw()
 		_marker.rotation = -player.camera.global_rotation.y
 

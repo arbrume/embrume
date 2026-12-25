@@ -79,7 +79,9 @@ come from what is commonly known of the species; they, the numbers and the sense
 
 Everything is a function of the seed and the hour. Pressure systems drift east, and west in the trades. The wind follows
 their gradient; clouds, rain and a cold front follow the lows, fog the calm and damp air. The
-systems are as small as the map, so a depression passes in about a day.
+systems are as small as the map, so a depression passes in about a day. Everything that a storm does to people,
+buildings, fires and boats follows from this wind, at the hour of the game (`storm.gd`, `wear.gd`,
+`seaworthy.gd`); a check can force the weather with `sky.forced`.
 
 The sky scatters sunlight once in air and haze. The clouds are shaped by that same weather map, so
 a front can be seen coming, and their shadow falls on land, forest and sea. They are marched

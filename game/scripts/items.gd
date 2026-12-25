@@ -48,6 +48,7 @@ const ALL := {
 	"hide": {name = "Hide", mass = 2.5},
 	"leather": {name = "Leather", mass = 1.5},
 	"coat": {name = "Leather coat", mass = 2.6},
+	"anchor": {name = "Anchor stone", mass = 6.0},
 }
 
 ## Sorts of recipes, in the order of their tabs.
@@ -75,6 +76,7 @@ const ABOUT := {
 	"cooked_venison": "A spit over the fire gives one more portion.",
 	"smoked_fish": "Fills more than grilled fish.",
 	"smoked_venison": "The most filling food there is.",
+	"anchor": "Aboard, C casts it: a boat that lies to it rides out a storm.",
 	"raft": "Slow and steady. Its trunks must be of wood that floats green.",
 	"dugout": "One thick trunk, hollowed out. Paddled, and narrow.",
 	"karve": "The fastest under sail, and closest to the wind.",
@@ -98,6 +100,7 @@ const RECIPES := [
 	{key = "coat", name = "Leather coat", group = "Tools", needs = {"leather": 2, "rope": 1}, makes = 1, by = "workbench"},
 	{key = "campfire", name = "Campfire", needs = {"stick": 8, "stone": 6}, place = "land"},
 	{key = "shelter", name = "Lean-to shelter", needs = {"stick": 14, "rope": 3, "fibre": 10}, place = "land"},
+	{key = "anchor", name = "Anchor stone", group = "Boats", needs = {"stone": 6, "rope": 3}, makes = 1},
 	{key = "raft", name = "Raft", group = "Boats", needs = {"rope": 8, "cloth": 3}, timber = 2.2, floats = 940.0, place = "water"},
 	{key = "dugout", name = "Dugout canoe", group = "Boats", needs = {"stone": 4}, timber = 1.2, trunk = 0.55, place = "water"},
 	{key = "karve", name = "Sailing boat", group = "Boats", needs = {"rope": 14, "cloth": 12}, timber = 5.0, place = "water"},

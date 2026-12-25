@@ -6,6 +6,8 @@ render_mode cull_disabled;
 uniform vec2 size = vec2(4.0, 4.0);
 uniform float furled = 1.0;
 uniform float fill = 0.0;
+// Share of the cloth that is gone.
+uniform float torn = 0.0;
 varying vec3 world;
 
 void vertex() {
@@ -21,6 +23,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Strips hang between long rents, wider towards the foot.
+	float rent = fractal(vec2(UV.x * 7.0, UV.y * 1.3) + 3.0) * 1.15 - 0.10 * UV.y;
+	if (torn > 0.0 && rent < torn * 0.72) {
+		discard;
+	}
 	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	NORMAL *= sign(dot(NORMAL, VIEW));
 	float weave = 0.93 + 0.07 * sin(UV.x * size.x * 210.0) * sin(UV.y * size.y * 210.0);

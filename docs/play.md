@@ -7,7 +7,7 @@ boat takes you between islands.
 
 A new game asks who washes ashore, a man or a woman; the saved game keeps the answer, and
 **Change castaway** in the pause menu asks again. **Teach me the basics**, off unless you tick it there,
-starts a tutorial of eleven short steps, from the first walk to the first night slept under a roof.
+starts a tutorial of twelve short steps, from the first walk to the first night slept under a roof.
 **Tutorial** in the pause menu starts or stops it at any time, and N skips a step.
 
 | Key | Action |
@@ -20,6 +20,8 @@ starts a tutorial of eleven short steps, from the first walk to the first night 
 | Q | leap aside, where W A S D point, or back |
 | 1, 2, 3 | take the axe, the fishing rod, the spear |
 | 4 | tie on a bandage |
+| G | mend: a piece of a building, the lean-to, a hull or a sail |
+| C | aboard, cast the anchor, and weigh it |
 | B | build, and back |
 | N | skip a step of the tutorial |
 | Tab | bag and crafting |
@@ -58,6 +60,7 @@ dawn, crickets on warm nights and cicadas in the heat.
 - **Warmth** follows the air, the height, the wind and wet clothes. Fire dries and warms;
   a roof stops the rain and walls the wind. A leather coat is worth 5 °C, less when wet.
   Swimming in cold water is quick to kill.
+- **Wind** chills, most of all in wet clothes. Hills and woods keep it off.
 - **Food** runs out in half an hour of play. Fish and venison feed best, once cooked. Mussels at the water's edge, berries in clearings,
   mushrooms under trees, coconuts on warm beaches. Only the single brown mushrooms can be
   picked: the groups that grow in the woods are there to be looked at.
@@ -72,6 +75,21 @@ What you carried, tools and coat included, stays where you fell: under a cairn w
 logs at sea, which drift to the closest shore. The map shows each with the day of the death, and a new death leaves
 the earlier ones where they are. E takes everything back, and helps you home: for four minutes you
 feel less cold and tire less.
+
+## Storms
+
+A storm tells of itself up to three hours before: birds and crickets fall silent, and a swell runs in ahead of
+the wind. In the open it soaks and chills you within two hours of the game, walking against it is slow and tires, and its gusts throw
+you about. Get behind a hill, into the woods, or better under a roof with walls.
+
+- **Buildings.** The wind loads every piece. How well one holds follows from its support, which falls with each
+  piece between it and the ground, and from its neighbours: the more pieces it touches, the firmer. A house with walls all
+  around, roofs and gables stands every storm. A roof on bare posts, a floor hanging in the air or a wall by
+  itself wears: it sags, splinters or loses its straw, and after some hours it comes down.
+- **Mending.** Look at a worn piece and press G: each stroke takes a stick, for thatch two fibres, and undoes a third of the damage.
+- **The lean-to** stands most storms where hills or trees shelter it, and is lost in a hard one in the open.
+- **Fires** in the open go out. They keep what they still had to burn: light them again with E once the wind drops.
+- **Fog** hides the way. The map then shows only where you were when it came.
 
 ## First day
 
@@ -146,3 +164,11 @@ about three meters.
 
 Blue on the compass is where the wind blows to. The sail braces itself; steer with A and D.
 A steep sea fills a hull; the crew bails it slowly.
+
+A sail carried too long in a strong wind tears, from the foot up: a full one stands about 13 m/s on a raft and 15 m/s on
+the sailing boat, half a sail 1.4 times that. Steep seas work on the hull, the more the faster you go, and rock
+opens it, while sand does no harm. A hull more than a third open leaks faster than the crew can bail. G mends it, aboard or beside it: a
+cloth for half a sail, three sticks and a rope for a quarter of a hull.
+
+An **anchor stone**, of six stones and three ropes, holds a boat in up to 25 m of water: C casts it and weighs it. A boat left
+adrift is blown away in a storm; at anchor she rides it out nearly unharmed. A boat with nobody aboard is never wrecked altogether.

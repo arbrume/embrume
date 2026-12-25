@@ -60,8 +60,10 @@ func lessons() -> void:
 	await picture("lesson_roof")
 	game.crafting.put("shelter", player.position + Vector3(0, 0, -3), 0.0)
 	await reached(10, "built a roof")
+	tutorial.skip()
+	await reached(11, "read of storms")
 	game.sky.hours = 19.0
-	await reached(10, "the evening is not the end")
+	await reached(11, "the evening is not the end")
 	stand(game.crafting.home)
 	fire.fuel = 12.0
 	check(player.offer().get("text", "").begins_with("Sleep"), "a bed for the night is offered: %s" % player.offer().get("text", ""))
@@ -69,7 +71,7 @@ func lessons() -> void:
 	await reached(-1, "the first morning ends it")
 	check(not game.hud._lesson.visible, "and its panel is gone")
 	tutorial.start()
-	for k in 11:
+	for k in 12:
 		await get_tree().process_frame
 		tutorial.skip()
 	await reached(-1, "every step can be skipped")

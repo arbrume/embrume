@@ -42,6 +42,8 @@ func run(main: Node) -> void:
 			if not found.has(ground) and main.landscape.footing(at + Vector3(0, 0, -6)) == ground:
 				found[ground] = at
 	print("sounds: grounds found ", found.keys())
+	# In calm air, for a storm slows the walk.
+	main.sky.forced = {wind = Vector2.ZERO}
 	for ground: String in found:
 		var at: Vector3 = found[ground]
 		at.y = main.world.height(at.x, at.z)

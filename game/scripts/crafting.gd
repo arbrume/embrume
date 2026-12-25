@@ -21,6 +21,7 @@ var home := Vector3.ZERO
 ## Where they wake while no bed and no lean-to stands.
 var beach := Vector3.ZERO
 var building := Building.new()
+var storm: Storm
 
 var _clock := INF
 var _covered := {}
@@ -196,6 +197,7 @@ func launch(kind: String, species: int, at: Vector3, yaw: float) -> Boat:
 	add_child(boat)
 	boat.setup(kind, species, landscape, sky)
 	boat.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	boat.said.connect(said.emit)
 	boats.append(boat)
 	return boat
 
@@ -221,6 +223,9 @@ func put(kind: String, at: Vector3, yaw: float, more := {}) -> Dictionary:
 		place.store = {}
 		for key: String in more.get("store", {}):
 			place.store[key] = int(more.store[key])
+	place.wet = float(more.get("wet", 0.0))
+	if more.get("wear", 0.0) > 0.0:
+		set_wear(place, more.wear)
 	if kind == "shelter":
 		home = at + Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.0)
 	places.append(place)
@@ -246,7 +251,7 @@ func advance() -> void:
 	_clock = sky.hours
 	for p in places:
 		if p.has("fuel"):
-			var drowned: bool = sky.here.get("rain", 0.0) > 0.5 and p.fuel > 0.0 and not _roofed(p)
+			var drowned: bool = sky.here.get("rain", 0.0) > 0.5 and p.fuel > 0.0 and not roofed(p)
 			p.fuel = maxf(p.fuel - past * (1.6 if drowned else 1.0), 0.0)
 			p.node.get_node("burning").visible = p.fuel > 0.0
 	# Shadows of a fire draw all that stands about it six times: only the closest one casts them.
@@ -260,9 +265,10 @@ func advance() -> void:
 		closest.get_node("burning/light").shadow_enabled = true
 
 
-func _roofed(place: Dictionary) -> bool:
-	if not place.has("roofed") or building.houses.size() + places.size() != place.seen:
-		place.seen = building.houses.size() + places.size()
+## Whether a thing stands under the roof of a building.
+func roofed(place: Dictionary) -> bool:
+	if not place.has("roofed") or building.changes != place.seen:
+		place.seen = building.changes
 		place.roofed = building.cover(place.node.global_position).roof
 	return place.roofed
 
@@ -318,6 +324,13 @@ func thing(eye: Vector3, forward: Vector3) -> Dictionary:
 ## What the action key does with a thing: a text, and an action when there is one.
 func offer(p: Dictionary) -> Dictionary:
 	var what: Dictionary = Furniture.ALL[p.kind]
+	if p.has("fuel") and p.wet > 0.0 and p.fuel <= 0.0:
+		if storm and storm.too_wild(p):
+			return {text = "%s — put out by the storm, and nothing burns in this" % what.name}
+		return {text = "%s — put out by the storm: light it again" % what.name, act = func() -> void:
+			p.fuel = p.wet
+			p.wet = 0.0
+			landscape.sounds.pick()}
 	if p.has("fuel"):
 		var burns := "%s — burns %d h more" % [what.name, ceili(p.fuel)] if p.fuel > 0.0 else "%s — burnt out" % what.name
 		var room := floori((what.most - p.fuel) / what.stick)
@@ -342,8 +355,25 @@ func feed(p: Dictionary) -> void:
 	var what: Dictionary = Furniture.ALL[p.kind]
 	var count := mini(mini(floori((what.most - p.fuel) / what.stick), 4), player.bag.get("stick", 0))
 	player.gain("stick", -count)
-	p.fuel += count * what.stick
+	p.fuel += count * what.stick + p.wet
+	p.wet = 0.0
 	landscape.sounds.pick()
+
+
+## Marks a thing as worn by storms, from 0 to 1, and shows it.
+func set_wear(p: Dictionary, worn: float) -> void:
+	p.wear = clampf(worn, 0.0, 1.0)
+	p.node.basis = Basis(Vector3.UP, p.yaw) * Basis.from_euler(Vector3(-0.10 * p.wear, 0, 0.16 * p.wear))
+	for part in p.node.get_children():
+		if part is MeshInstance3D:
+			part.set_instance_shader_parameter("wear", p.wear)
+
+
+## A thing that a storm took: nothing of it comes back.
+func lose(p: Dictionary) -> void:
+	p.node.queue_free()
+	places.erase(p)
+	_covered.clear()
 
 
 ## Takes a thing away: what it was made of and what it held come back to the bag, but not the

@@ -2,6 +2,9 @@
 shader_type spatial;
 #include "res://shaders/land.gdshaderinc"
 
+// Straw that a storm has torn away, from 0 to 1.
+instance uniform float wear = 0.0;
+
 varying vec3 world;
 varying float open_sky;
 
@@ -12,6 +15,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (wear > 0.0 && value_noise(world.xz * 3.1 + 7.0) * 0.65 + value_noise(world.xz * 13.0) * 0.35 < wear * 0.75) {
+		discard;
+	}
 	// Straws a few millimeters wide lie nearly side by side, in bundles that a hand can hold.
 	float along = UV.x * 2.0;
 	float across = UV.y + 0.03 * (value_noise(vec2(along * 1.7, UV.y * 9.0)) - 0.5);

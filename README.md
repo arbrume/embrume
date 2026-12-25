@@ -21,7 +21,8 @@ The world is made by simulation rather than painted:
 - **Forests.** Arbrume's ecosystem model grows 28 real species for 250 years; they compete for
   light, water and warmth. A world holds more than three million trees, each with its own place,
   height and species, and each can be felled.
-- **Weather.** Lows and highs cross the map and bring wind, clouds, rain and fog.
+- **Weather.** Lows and highs cross the map and bring wind, clouds, rain and fog. Storms wear weak buildings,
+  put out fires and damage boats.
 - **Sea.** Waves follow the wind of the last hours. Boats float by the water they displace, and
   their wood sets how high.
 
@@ -62,13 +63,14 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutor
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/opening.gd  # the waking, the voice, the music, the light at night; --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/dying.gd  # what a death leaves on land and at sea, and where one wakes; --parts=ashore,asea,awkward,beds,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/blows.gd  # blows given and taken, wounds, falls; --parts=rules,taken,wounds,given,deer,falls,kept plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/storm.gd  # signs of a storm, what it does to people, buildings, fires and boats, anchors, fog; --parts=rules,signs,open,houses,camp,sails,hulls,anchors,mist,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 godot --path game --write-movie FILM.avi --fixed-fps 60 -- --world=WORLD --data=DATA --new --script=res://checks/film.gd --who=man --takes=raft,sailing  # films staged shots, and prints the frames of each; --stills=FOLDER saves pictures of them instead
 ```
 
 ## Documentation
 
-- [Playing](docs/play.md): keys, survival, building, fishing, deer, boats
+- [Playing](docs/play.md): keys, survival, storms, building, fishing, deer, blows, boats
 - [How the world is made](docs/world.md): the models and their sources
 - [Data files](docs/data.md): formats of worlds and plants
 - [Debug mode](docs/live.md): notes on the picture, mending the game while it runs

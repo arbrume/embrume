@@ -31,6 +31,7 @@ var beacon := Beacon.new()
 var music := Music.new()
 var thoughts := Thoughts.new()
 var fallen := Fallen.new()
+var storm := Storm.new()
 var time := 0.0
 var playing := false
 var ready_to_run := false
@@ -97,7 +98,7 @@ func _bind_keys() -> void:
 	var keys := {
 		forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, run = KEY_SHIFT, use = KEY_E,
 		hoist = KEY_R, lower = KEY_F, bag = KEY_TAB, map = KEY_M, save = KEY_F5, faster = KEY_T,
-		view = KEY_V, build = KEY_B, remove = KEY_X, skip = KEY_N, dodge = KEY_Q,
+		view = KEY_V, build = KEY_B, remove = KEY_X, skip = KEY_N, dodge = KEY_Q, mend = KEY_G, anchor = KEY_C,
 	}
 	for action: String in keys:
 		if InputMap.has_action(action):
@@ -137,6 +138,10 @@ func _start_game() -> void:
 	fallen.setup(landscape, crafting.building)
 	player.fallen = fallen
 	hud.fallen = fallen
+	add_child(storm)
+	storm.setup(landscape, sky, crafting, player)
+	player.storm = storm
+	crafting.storm = storm
 	add_child(shoals)
 	shoals.setup(landscape)
 	add_child(angling)
@@ -148,7 +153,7 @@ func _start_game() -> void:
 	hud.builder = builder
 	add_child(hud)
 	hud.setup(player, sky, landscape, crafting)
-	for source: Node in [angling, herds, builder, fallen]:
+	for source: Node in [angling, herds, builder, fallen, storm]:
 		source.said.connect(hud.say)
 	add_child(tutorial)
 	tutorial.setup(self)
@@ -369,6 +374,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.swing()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		player.fighting.raise(event.pressed and not hud.bag_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	elif event.is_action_pressed("mend"):
+		var mend := Mending.offer(player)
+		if mend.has("act"):
+			mend.act.call()
+	elif event.is_action_pressed("anchor"):
+		Seaworthy.turn_anchor(player)
 	elif event.is_action_pressed("dodge"):
 		player.fighting.dodge()
 	elif event.is_action_pressed("use"):
@@ -444,6 +455,7 @@ func _process(delta: float) -> void:
 		gathering.follow(player.position)
 		crafting.advance()
 		fallen.advance(sky.hours, time, delta)
+		storm.advance(delta)
 		builder.follow()
 		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
 		herds.follow(player.position, delta)
@@ -457,7 +469,7 @@ func _process(delta: float) -> void:
 	sky.under_water = eye.y < surface
 	sky.advance(delta, eye, world, time)
 	if _choice == null or player.body == null:
-		landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
+		landscape.sea.blow(storm.sea_wind(), delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
 	landscape.dry(crafting.boats, eye)
 	beacon.advance(sky)

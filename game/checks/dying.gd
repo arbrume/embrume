@@ -36,13 +36,13 @@ func ashore() -> void:
 	stand(spot)
 	var had := load_bag()
 	game.sky.hours = 34.0
-	player.hurt(500.0, "cold")
+	player.ail(500.0, "cold")
 	check(player.bag.is_empty() and player.health > 0.0, "the bag is gone, the castaway lives")
 	check(player.position.distance_to(game.crafting.beach) < 0.1, "and wakes on the first beach")
 	check(game.fallen.markers.size() == 1, "one bundle is left")
 	var m: Dictionary = game.fallen.markers[0]
 	check(m.bag == had and m.day == 2 and m.at.distance_to(spot) < 3.0, "with all that was carried, %.1f m from the death, day %d" % [m.at.distance_to(spot), m.day])
-	player.hurt(500.0, "hunger")
+	player.ail(500.0, "hunger")
 	check(game.fallen.markers.size() == 1, "an empty bag leaves none")
 	await picture("wakes")
 	await wait(Passing.LONG)
@@ -54,7 +54,7 @@ func ashore() -> void:
 	game.hud.open_map(false)
 	stand(spot + Vector3(12, 0, 0))
 	load_bag()
-	player.hurt(500.0, "a fall")
+	player.ail(500.0, "a fall")
 	check(game.fallen.markers.size() == 2, "a second death leaves a second one")
 	check(reachable(m), "one can get at the first")
 	player.gain("stone", 2)
@@ -76,7 +76,7 @@ func asea() -> void:
 	var out: Vector3 = near + ((near - game.crafting.home) * Vector3(1, 0, 1)).normalized() * 60.0
 	player.position = Vector3(out.x, -1.4, out.z)
 	load_bag()
-	player.hurt(500.0, "drowning")
+	player.ail(500.0, "drowning")
 	var m: Dictionary = game.fallen.markers[-1]
 	check(m.afloat and Vector2(m.at.x - out.x, m.at.z - out.z).length() < 3.0, "at sea the bundle floats")
 	await wait(Passing.LONG)
@@ -135,7 +135,7 @@ func beds() -> void:
 	var hut := crafting.put("shelter", spot, 0.0)
 	crafting.beach = game._beach
 	stand(spot + Vector3(30, 0, 0))
-	player.hurt(500.0, "cold")
+	player.ail(500.0, "cold")
 	check(player.position.distance_to(spot) < 2.0, "wakes in the lean-to")
 	await wait(Passing.LONG)
 	stand(game._beach)
@@ -146,13 +146,13 @@ func beds() -> void:
 	await picture("cairn")
 	game.fallen.restore([])
 	var second := crafting.put("shelter", spot + Vector3(15, 0, 0), 0.0)
-	player.hurt(500.0, "cold")
+	player.ail(500.0, "cold")
 	check(player.position.distance_to(second.node.global_position) < 2.0, "in the last one built")
 	crafting.take_away(second)
-	player.hurt(500.0, "cold")
+	player.ail(500.0, "cold")
 	check(player.position.distance_to(spot) < 2.0, "in the first again once the last is gone")
 	crafting.take_away(hut)
-	player.hurt(500.0, "cold")
+	player.ail(500.0, "cold")
 	check(player.position.distance_to(crafting.beach) < 0.1, "and on the beach once both are")
 
 
@@ -160,7 +160,7 @@ func kept() -> void:
 	var player: Player = game.player
 	stand(clearing(5.0))
 	load_bag()
-	player.hurt(500.0, "cold")
+	player.ail(500.0, "cold")
 	player.heart = 100.0
 	var before := JSON.stringify(game.fallen.written())
 	check(Saving.write(game), "the game was saved")
