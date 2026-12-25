@@ -138,7 +138,7 @@ trades of 6 m/s and west winds that grow to 10 m/s; `current.rs` works out the c
 missing, from the speeds of the boat that the check `round.gd` measures (part `downwind`). Whoever
 changes the hull or the sail measures them again. Lows and highs come on top, so a real voyage differs.
 
-There is no current between 29° and 33°, under the pack ice and in water of less than 3 m; it is whole
+There is no current between 29° and 33°, among floes, which lie still, and in water of less than 3 m; it is whole
 from 30 m on. `EmbrumeWorld.current(x, z)` gives it for whatever floats: the drag of a hull works
 against the water, and swimmers are carried along. The sea shader gets it by rows and draws the lines
 of foam from it.

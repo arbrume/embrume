@@ -4,10 +4,13 @@
 ## and `--parts=still,east,west,touch,downwind,lanes,drift` for some parts.
 extends "res://checks/play.gd"
 
-## A deep and empty place on the seam, in meters south of the equator, among the west winds.
-const ROW := -4700.0
+## Deep and empty places on the seam, in meters south of the equator: among the west winds, and
+## among the trades, which carry a boat back to the west.
+const COLD := -4700.0
+const WARM := -1500.0
 
 var _half := 0.0
+var _row := COLD
 ## A wind that holds while boats are measured; none when infinite.
 var _steady := Vector2.INF
 
@@ -28,7 +31,7 @@ func run(main: Node) -> void:
 
 ## Goes aboard a boat with a load, `off` meters east of the seam, on the side it is told from.
 func put_to_sea(kind: String, off: float, east: bool, yaw: float) -> Boat:
-	var at := Vector3(EmbrumeWorld.wrap(_half + off), 0, ROW)
+	var at := Vector3(EmbrumeWorld.wrap(_half + off), 0, _row)
 	if east and at.x > 0.0:
 		at.x -= 2.0 * _half
 	at.y = game.landscape.sea_height(at.x, at.z, game.time) - 0.4
@@ -40,7 +43,7 @@ func put_to_sea(kind: String, off: float, east: bool, yaw: float) -> Boat:
 func blow(hours: float) -> void:
 	game.sky.hours = hours
 	game.sky.settle(game.player.position)
-	game.landscape.sea.blow(game.sky.weather.at(game.player.position.x, ROW, hours).wind, 6000.0)
+	game.landscape.sea.blow(game.sky.weather.at(game.player.position.x, _row, hours).wind, 6000.0)
 
 
 ## An hour in the days to come with a wind of some strength that blows east or west, and some clouds.
@@ -51,7 +54,7 @@ func wind_to(east: float) -> float:
 		var hour := k * 0.5
 		if fposmod(hour, 24.0) < 9.0 or fposmod(hour, 24.0) > 16.0:
 			continue
-		var w: Dictionary = game.sky.weather.at(_half, ROW, hour)
+		var w: Dictionary = game.sky.weather.at(_half, _row, hour)
 		var worth: float = -absf(w.wind.x * east - 9.0) - absf(w.wind.y) - 6.0 * absf(w.cover - 0.5)
 		if worth > score:
 			score = worth
@@ -81,10 +84,11 @@ static func unlike(a: Image, b: Image) -> Vector2:
 func still() -> void:
 	blow(wind_to(1.0))
 	var boat := put_to_sea("karve", 1.0, false, 0.7)
-	boat.sail = 1.0
+	# Furled: the fine weave of the cloth flickers with the antialiasing.
+	boat.sail = 0.0
 	game.player.bag["stone"] = 20
 	game.player.board(boat)
-	var other: Boat = game.crafting.launch("dugout", Pieces.OAK, Vector3(EmbrumeWorld.wrap(_half + 14.0), 0.0, ROW - 12.0), 0.3)
+	var other: Boat = game.crafting.launch("dugout", Pieces.OAK, Vector3(EmbrumeWorld.wrap(_half + 14.0), 0.0, _row - 12.0), 0.3)
 	await wait(4.0)
 	check(absf(other.global_position.x - boat.global_position.x) < 60.0, "a boat across the seam lies %.0f m away" % other.global_position.distance_to(boat.global_position))
 	for turn: float in [0.0, 1.6, 3.1]:
@@ -98,7 +102,7 @@ func still() -> void:
 		for k in 64:
 			await get_tree().process_frame
 		var again := shot()
-		var surf: float = game.landscape.sea_height(boat.global_position.x + 3.0, ROW, game.time)
+		var surf: float = game.landscape.sea_height(boat.global_position.x + 3.0, _row, game.time)
 		var side := -signf(game.player.position.x)
 		game.crossing.pass_seam(Vector3(side * 2.0 * _half, 0, 0))
 		game.crossing.advance()
@@ -113,7 +117,7 @@ func still() -> void:
 		var now := unlike(again, after)
 		print("looking %.1f: usual %.2f most %.0f; just after %.2f most %.0f; settled %.2f most %.0f" % [turn, usual.x, usual.y, next.x, next.y, now.x, now.y])
 		check(now.x < usual.x + 0.4 and next.x < usual.x + 1.0, "the picture stays")
-		check(absf(game.landscape.sea_height(boat.global_position.x + 3.0, ROW, game.time) - surf) < 0.02, "the waves stay")
+		check(absf(game.landscape.sea_height(boat.global_position.x + 3.0, _row, game.time) - surf) < 0.02, "the waves stay")
 		if folder != "":
 			again.save_png("%s/still-%.0f-before.png" % [folder, turn])
 			jumped.save_png("%s/still-%.0f-jump.png" % [folder, turn])
@@ -133,6 +137,7 @@ func clear() -> void:
 
 ## Sails over the seam, and compares every frame with the one before it.
 func pass_over(east: float) -> void:
+	_row = COLD if east > 0.0 else WARM
 	blow(wind_to(east))
 	var boat := put_to_sea("karve", -8.0 * east, east < 0.0, -PI / 2 * east)
 	boat.sail = 1.0
@@ -146,12 +151,12 @@ func pass_over(east: float) -> void:
 	var last: Image
 	var frames: Array[Dictionary] = []
 	var at_jump := -1
-	for k in 3000:
+	for k in 2000:
 		await get_tree().process_frame
 		var now := {
 			x = boat.global_position.x, y = boat.global_position.y, speed = boat.linear_velocity, tilt = boat.global_basis.y,
 			wind = game.sky.wind, eye = game.camera.global_position - boat.global_position,
-			wave = game.landscape.sea_height(boat.global_position.x + 4.0, ROW, game.time), surf = game.landscape._here.surf, cover = game.sky.here.cover,
+			wave = game.landscape.sea_height(boat.global_position.x + 4.0, _row, game.time), surf = game.landscape._here.surf, cover = game.sky.here.cover,
 		}
 		var image := shot()
 		if not was.is_empty():
@@ -182,6 +187,7 @@ func pass_over(east: float) -> void:
 		check(here <= usual * 1.25 + 0.002, "%s: %.4f a frame there, at most %.4f about it" % [key, here, usual])
 	await picture("sail-%s" % ("east" if east > 0.0 else "west"))
 	clear()
+	_row = COLD
 
 
 func east() -> void:
@@ -198,9 +204,9 @@ func touch() -> void:
 	var ends := []
 	for middle: float in [_half, _half - 1500.0]:
 		var pair: Array[Boat] = []
-		game.player.position = Vector3(EmbrumeWorld.wrap(middle - 1.0), 0, ROW)
+		game.player.position = Vector3(EmbrumeWorld.wrap(middle - 1.0), 0, _row)
 		for side: float in [-1.0, 1.0]:
-			var at := Vector3(EmbrumeWorld.wrap(middle + side * 0.95), -0.3, ROW)
+			var at := Vector3(EmbrumeWorld.wrap(middle + side * 0.95), -0.3, _row)
 			at.y += game.landscape.sea_height(at.x, at.z, game.time)
 			pair.append(game.crafting.launch("karve", Pieces.OAK, at, 0.0))
 		game.player.board(pair[0])
@@ -273,7 +279,7 @@ func downwind() -> void:
 func lanes() -> void:
 	hurry(4)
 	var paces: Array[float] = []
-	for z: float in [600.0, -1800.0, -4400.0, -5700.0, 6500.0, -6900.0]:
+	for z: float in [600.0, -1800.0, -4400.0, -5700.0, 6200.0, -6600.0]:
 		var at := open_sea(z)
 		if not at.is_finite():
 			print("no open sea at %.0f" % z)

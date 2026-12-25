@@ -75,16 +75,25 @@ impl Land {
     /// Depth of the sea as the waves feel it: among the floes they die down as in shallows. As
     /// `felt_depth` in the shaders.
     pub fn felt_depth(&self, x: f32, z: f32) -> f32 {
-        let depth = (-self.height(x, z)).max(0.0);
+        (-self.height(x, z)).max(0.0) * (1.0 - 0.998 * smoothstep(0.15, 0.7, self.pack(x, z)))
+    }
+
+    /// Current towards the east: whole in the open sea, none where the floes that lie still begin.
+    pub fn current(&self, x: f32, z: f32) -> f32 {
+        embrume_world::current::at(z, -self.height(x, z)) * (1.0 - smoothstep(0.02, 0.2, self.pack(x, z)))
+    }
+
+    /// Share of floes, as `pack` in the shaders.
+    fn pack(&self, x: f32, z: f32) -> f32 {
         if z.abs() < 5000.0 {
-            return depth;
+            return 0.0;
         }
         let cell = WIDTH / MAPS as f32;
         let (u, v) = (x / cell - 0.5, (z / cell - 0.5).clamp(-0.25 * MAPS as f32, 0.25 * MAPS as f32 - 1.0));
         let (s, t) = (u - u.floor(), v - v.floor());
         let at = |i: f32, j: f32| f32::from(self.canopy[cell_of((u.floor() + i + 0.5) * cell, (v.floor() + j + 0.5) * cell, MAPS)][3]);
         let ice = (at(0.0, 0.0) * (1.0 - s) + at(1.0, 0.0) * s) * (1.0 - t) + (at(0.0, 1.0) * (1.0 - s) + at(1.0, 1.0) * s) * t;
-        depth * (1.0 - 0.998 * smoothstep(0.15, 0.7, ice / PACK))
+        ice / PACK
     }
 
     /// Range of the trees of a tile.
@@ -185,7 +194,7 @@ impl EmbrumeWorld {
     /// floes and in shallows.
     #[func]
     fn current(&self, x: f32, z: f32) -> f32 {
-        self.land.as_ref().map_or(0.0, |l| embrume_world::current::at(z, l.felt_depth(x, z)))
+        self.land.as_ref().map_or(0.0, |l| l.current(x, z))
     }
 
     /// Current of the open sea on rows from the north to the south edge of the world, for the shader.
