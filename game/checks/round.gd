@@ -185,6 +185,10 @@ func pass_over(east: float) -> void:
 				usual = maxf(usual, frames[k][key])
 		var here := maxf(frames[at_jump][key], frames[at_jump + 1][key])
 		check(here <= usual * 1.25 + 0.002, "%s: %.4f a frame there, at most %.4f about it" % [key, here, usual])
+	var least := INF
+	for k in range(at_jump - 20, at_jump + 21):
+		least = minf(least, frames[k].way if absi(k - at_jump) > 1 else INF)
+	check(minf(frames[at_jump].way, frames[at_jump + 1].way) > least * 0.8 - 0.002, "the boat does not halt there: %.4f a frame, at least %.4f about it" % [frames[at_jump].way, least])
 	await picture("sail-%s" % ("east" if east > 0.0 else "west"))
 	clear()
 	_row = COLD

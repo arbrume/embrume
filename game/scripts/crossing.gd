@@ -37,8 +37,22 @@ func advance() -> void:
 	for node: Node3D in get_tree().get_nodes_in_group(ADRIFT):
 		var place := nearest(node.global_position, _player.position)
 		if absf(place.x - node.global_position.x) > 1.0:
-			node.global_position = place
+			_move(node, place)
 
 
 func pass_seam(by: Vector3) -> void:
 	get_tree().call_group(CROSSERS, "cross", by)
+
+
+## The engine is one step ahead of the node of a body, and would lose this step.
+func _move(node: Node3D, place: Vector3) -> void:
+	var by := place - node.global_position
+	if node is not RigidBody3D:
+		node.global_position = place
+		return
+	var body := (node as RigidBody3D).get_rid()
+	var ahead: Transform3D = PhysicsServer3D.body_get_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM)
+	node.global_position = place
+	node.force_update_transform()
+	ahead.origin += by
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, ahead)
