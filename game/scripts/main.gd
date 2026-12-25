@@ -323,7 +323,7 @@ func first_beach() -> Vector3:
 	var best := Vector3(0, -INF, 0)
 	var score := -INF
 	for k in 60000:
-		var at := Vector2(random.randf_range(-2700, 500), random.randf_range(-4900, -3700))
+		var at := Vector2(random.randf_range(-2700, 500), random.randf_range(-4300, -2950))
 		var y := world.height(at.x, at.y)
 		if y < 1.2 or y > 2.2:
 			continue

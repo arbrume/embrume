@@ -147,7 +147,9 @@ void fragment() {
 	// Snow lies where the air stays cold.
 	float cold = smoothstep(1.4, -1.2, temperature + (broad - 0.5) * 2.0 - season_snow * 12.0) * smoothstep(0.42, 0.24, slope);
 	if (cold > 0.0) {
-		s = over(s, read_layer(SNOW, here.xz, away), cold);
+		Surface snow = read_layer(SNOW, here.xz, away);
+		snow.color *= vec3(0.62, 0.64, 0.68);
+		s = over(s, snow, cold);
 	}
 	// Forests seen from afar: past the drawn trees the ground takes the colour of the crowns.
 	vec4 canopy = texture(canopy_map, on_map(here.xz));

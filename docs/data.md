@@ -21,7 +21,7 @@ map and give the shortest way between two.
 
 | File | Content |
 |---|---|
-| `world.json` | seed, sizes, number of trees, species, streams; written last |
+| `world.json` | seed, sizes, number of trees, species, streams, sites; written last |
 | `heights.bin` | 8192 × 4096 `f32`, meters |
 | `ground.bin` | 4096 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20; 255 marks the bed of a stream) |
 | `biome.bin` | 4096 × 2048 bytes, the order of `Biome` in `climate.rs` |
@@ -47,6 +47,22 @@ only fits the world it was made in, and its file is named after a hash of the la
 `world.json` gives each species its height and diameter when grown, and the density of its
 wood, green and dry, in kg/m³. Rafts float on the first and hulls on the second. A stream is a
 list of `[x, level, z, width]`.
+
+`sites` holds one special place for each main island, chosen by `sites.rs`; `EmbrumeWorld.sites()`
+gives them to the scripts, with vectors for places and directions:
+
+| Key | In the scripts | Content |
+|---|---|---|
+| `id` | `id` | the island: `first`, `boreal`, `dry`, `tropics`, `south`, `ice` |
+| `form` | `form` | `cave`, `stump`, `needle`, `crater`, `arch`, `tower` |
+| `climate` | `climate` | `temperate`, `boreal`, `savanna`, `tropical`, `polar` |
+| `place` | `place: Vector3` | middle of level ground of 40 × 40 m; for the cave, its threshold |
+| `toward` | `direction: Vector3` | the way it looks, level and of length 1: the hill or the landmark is behind |
+| `beach` | `beach: Vector3` | a landing for boats from which one can walk there |
+| `mark` | `mark: Vector3` | foot of the landmark; for the cave, the summit of its hill; for the crater, its middle |
+| `tall` | `tall` | height of the landmark over its foot, 0 for the cave |
+
+A world made before the sites has none, and the list is empty.
 
 ### Floating ice
 

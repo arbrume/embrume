@@ -11,7 +11,12 @@ use crate::grid::{DEPTH, Grid, WIDTH, draw, fbm, gap, noise, smoothstep, to_x, t
 
 /// Distance of the front of the shelf from the equator, in meters, where it is neither in a
 /// bay nor on a cape.
-const FRONT: f32 = 7560.0;
+const FRONT: f32 = 7700.0;
+/// Farthest from the equator that a bay reaches: the ice still closes the world there.
+const DEEPEST: f32 = 8060.0;
+/// Where a warm current holds the northern ice back, x and half width in meters: the first
+/// island lies before it.
+const WARM: [f32; 2] = [-1200.0, 5200.0];
 /// Width of the belt of floes before the front, in meters.
 const BELT: f32 = 800.0;
 /// Side of the cells that hold one floe at most, and of those that hold one iceberg at most.
@@ -19,6 +24,11 @@ pub const FLOE: f32 = 26.0;
 pub const BERG: f32 = 420.0;
 /// Corners of a floe.
 pub const CORNERS: usize = 9;
+
+/// How much the warm current is felt, from 0 to 1.
+fn warm(x: f32, z: f32) -> f32 {
+    if z < 0.0 { (-(gap(WARM[0], x) / WARM[1]).powi(2)).exp() } else { 0.0 }
+}
 
 /// Meters from the front of the shelf nearest to a place, positive on the ice.
 #[must_use]
@@ -28,7 +38,7 @@ pub fn inside(x: f32, z: f32) -> f32 {
     let far = z.abs();
     let bays = 330.0 * fbm(x, 0.0, 4200.0, 2, 1700 + side) + 90.0 * noise(x, 0.4 * far, 700.0, 1710 + side);
     let edge = 26.0 * fbm(x, far, 170.0, 3, 1720 + side);
-    far - FRONT - bays - edge
+    far - (FRONT + 300.0 * warm(x, z) + bays).min(DEEPEST) - edge
 }
 
 /// Height of the top of the shelf, `inland` meters from its front.
@@ -73,7 +83,8 @@ pub fn pack(x: f32, z: f32) -> f32 {
     // The outer edge breaks into tongues, with lanes of open water behind.
     let ragged = -d + 420.0 * fbm(x, z, 800.0, 3, 1740);
     let lanes = 0.55 * smoothstep(0.12, 0.02, noise(x, 2.0 * z, 520.0, 1741).abs()) * smoothstep(260.0, 520.0, ragged);
-    (0.95 * smoothstep(BELT, 0.35 * BELT, ragged) - lanes).max(0.0)
+    let belt = BELT * (1.0 - 0.45 * warm(x, z));
+    (0.95 * smoothstep(belt, 0.35 * belt, ragged) - lanes).max(0.0)
 }
 
 /// A plate of sea ice: a polygon with its corners at `reach` in equal turns from `turn`.
@@ -164,7 +175,7 @@ impl Berg {
         let at = [(i as f32 + 0.2 + 0.6 * dice(0)) * side - 0.5 * WIDTH, (j as f32 + 0.2 + 0.6 * dice(1)) * side - 0.5 * DEPTH];
         // Most stand among the floes; a few have drifted towards the warmer sea.
         let out = -inside(at[0], at[1]);
-        let share = 0.55 * smoothstep(1700.0, 450.0, out);
+        let share = 0.55 * smoothstep(1700.0 - 900.0 * warm(at[0], at[1]), 450.0, out);
         if out < 110.0 || dice(2) > share {
             return None;
         }
@@ -262,8 +273,8 @@ mod tests {
 
     #[test]
     fn the_ice_closes_around_the_world() {
-        for k in 0..300 {
-            let z = 6400.0 + k as f32 * 6.0;
+        for k in 0..340 {
+            let z = 6100.0 + k as f32 * 6.0;
             for z in [z, -z] {
                 assert!((inside(0.5 * WIDTH - 0.01, z) - inside(0.01 - 0.5 * WIDTH, z)).abs() < 0.1);
                 assert!((pack(0.5 * WIDTH - 0.01, z) - pack(0.01 - 0.5 * WIDTH, z)).abs() < 0.01);
@@ -281,7 +292,7 @@ mod tests {
             for south in [-1.0, 1.0] {
                 assert!(h.sample(x, south * 8150.0) > 15.0);
                 assert_eq!(h.sample(x, south * 6900.0), -100.0);
-                let front = (0..1000).map(|k| south * (6900.0 + k as f32)).find(|z| h.sample(x, *z) > 0.0).expect("a front");
+                let front = (0..1230).map(|k| south * (6900.0 + k as f32)).find(|z| h.sample(x, *z) > 0.0).expect("a front");
                 assert!(h.sample(x, front + south * 24.0) > 10.0, "a cliff at {x}, {front}");
             }
         }

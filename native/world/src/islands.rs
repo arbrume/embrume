@@ -10,7 +10,7 @@ use crate::grid::{Grid, draw, fbm, gap, smoothstep};
 /// than one can see across.
 pub const SHORES: f32 = 12_900.0;
 /// The same towards the poles, where the ice begins.
-const POLEWARD: f32 = 7300.0;
+const POLEWARD: f32 = 7700.0;
 /// Uplift of the shelf around the mountains, relative to the main range.
 const LOWLAND: f32 = 0.055;
 
@@ -24,32 +24,50 @@ struct Massif {
     uplift: f32,
 }
 
-/// The large islands: x, z, half length and width, uplift. They lie along their belt of
-/// climate, which is narrow from north to south.
-const LARGE: [([f32; 2], [f32; 2], f32); 12] = [
-    // The first island, temperate; then the boreal north, the dry belt, the tropics, the
-    // southern temperate belt and the shore of the southern ice.
-    ([-1200.0, -4800.0], [1900.0, 860.0], 0.24),
-    ([6200.0, -6300.0], [2000.0, 640.0], 1.10),
-    ([-8200.0, -2850.0], [1900.0, 760.0], 0.50),
-    ([5600.0, 150.0], [2000.0, 1150.0], 0.90),
-    ([8300.0, 4850.0], [1700.0, 850.0], 0.66),
-    ([-5600.0, 6350.0], [1900.0, 560.0], 1.05),
-    // One of middle size for most belts, far from the first.
-    ([-9300.0, -6250.0], [900.0, 480.0], 0.45),
+/// A main island: where its uplift is, and what marks its special place (`sites.rs`).
+#[derive(Debug, Clone, Copy)]
+pub struct Main {
+    pub id: &'static str,
+    pub climate: &'static str,
+    pub form: &'static str,
+    pub at: [f32; 2],
+    /// Half length and width, in meters.
+    pub half: [f32; 2],
+    uplift: f32,
+    /// How much steeper than elsewhere its slopes may stand.
+    steep: f32,
+}
+
+const fn main(names: [&'static str; 3], at: [f32; 2], half: [f32; 2], [uplift, steep]: [f32; 2]) -> Main {
+    Main { id: names[0], climate: names[1], form: names[2], at, half, uplift, steep }
+}
+
+/// The main islands lie along their belt of climate, which is narrow from north to south. Small
+/// ones lie close by. The highest are in the cold, where their summits keep their snow.
+pub const MAINS: [Main; 6] = [
+    main(["first", "temperate", "cave"], [-1200.0, -4150.0], [1900.0, 860.0], [0.24, 1.0]),
+    main(["boreal", "boreal", "stump"], [6200.0, -5900.0], [2000.0, 850.0], [1.45, 1.6]),
+    main(["dry", "savanna", "needle"], [-8200.0, -2300.0], [1900.0, 700.0], [0.50, 1.0]),
+    main(["tropics", "tropical", "crater"], [5600.0, 150.0], [2000.0, 1150.0], [1.10, 1.3]),
+    main(["south", "temperate", "arch"], [8300.0, 4100.0], [1700.0, 850.0], [0.66, 1.0]),
+    main(["ice", "polar", "tower"], [-5600.0, 6800.0], [1900.0, 740.0], [1.40, 1.7]),
+];
+
+/// One of middle size for most belts, far from the first: x, z, half length and width, uplift.
+const MIDDLE: [([f32; 2], [f32; 2], f32); 6] = [
+    ([-9300.0, -6150.0], [900.0, 480.0], 0.45),
     ([10_600.0, -3700.0], [900.0, 650.0], 0.40),
     ([-3300.0, 700.0], [1000.0, 700.0], 0.50),
-    ([1500.0, 2900.0], [1050.0, 560.0], 0.35),
-    ([-9900.0, 2600.0], [950.0, 650.0], 0.42),
-    ([-1300.0, 4900.0], [950.0, 600.0], 0.45),
+    ([1500.0, 2550.0], [1050.0, 560.0], 0.35),
+    ([-9900.0, 2500.0], [950.0, 650.0], 0.42),
+    ([-1300.0, 4300.0], [950.0, 600.0], 0.45),
 ];
-/// Islands of [`LARGE`] with small ones close by.
-const MAIN: usize = 6;
 
 fn massifs(seed: u32) -> Vec<Massif> {
     let r = |k: usize, d: i32| draw(k as i32, d, seed ^ 0x51AB);
     let mut out = Vec::new();
-    for (k, (at, half, uplift)) in LARGE.into_iter().enumerate() {
+    let large = MAINS.iter().map(|m| (m.at, m.half, m.uplift)).chain(MIDDLE);
+    for (k, (at, half, uplift)) in large.enumerate() {
         let off = |d: i32, far: f32| far * (2.0 * r(k, d) - 1.0);
         let block = Massif {
             at: [at[0] + off(0, 500.0), at[1] + off(1, 120.0)],
@@ -58,7 +76,7 @@ fn massifs(seed: u32) -> Vec<Massif> {
             uplift: uplift * (0.92 + 0.16 * r(k, 5)),
         };
         out.push(block);
-        if k >= MAIN {
+        if k >= MAINS.len() {
             continue;
         }
         // A shoulder at either end breaks the oval of a main island.
@@ -95,6 +113,14 @@ fn massifs(seed: u32) -> Vec<Massif> {
         });
     }
     out
+}
+
+/// Factor on the steepest slope that the rock of a place holds: young mountains stand steeper.
+pub fn ruggedness(x: f32, z: f32) -> f32 {
+    MAINS.iter().fold(1.0, |most: f32, m| {
+        let d = (gap(m.at[0], x) / m.half[0]).hypot((z - m.at[1]) / m.half[1]);
+        most.max(1.0 + (m.steep - 1.0) * (1.0 - smoothstep(0.7, 1.7, d)))
+    })
 }
 
 /// Relative uplift, 1 under the main range, 0 at sea.

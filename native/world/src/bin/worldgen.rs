@@ -8,7 +8,7 @@ use embrume_world::forest::{self, Forests};
 use embrume_world::grid::{Grid, cell_of, to_x, to_z};
 use embrume_world::species::PLANTS;
 use embrume_world::water::{self, Water};
-use embrume_world::{ice, image, pack, terrain};
+use embrume_world::{ice, image, pack, sites, terrain};
 
 const USAGE: &str = "usage: worldgen SEED OUT_DIR";
 
@@ -23,6 +23,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let water = water::shape(&mut heights, &climate, seed);
     ice::lay(&mut heights);
     eprintln!("terrain and water {:.1?}: {} reaches", start.elapsed(), water.streams.len());
+    let places = sites::choose(&mut heights, &water, seed);
+    for s in &places {
+        eprintln!("site {} {} at {:.0?}, looks {:.2?}, landing {:.0?}, mark {:.0?}", s.id, s.form, s.place, s.toward, s.beach, s.mark);
+    }
     let small = heights.reduced(4);
     describe_land(&small);
     draw_biomes(&small, &climate, &water, &out)?;
@@ -31,12 +35,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::write(out.join("heights.bin"), bytemuck::cast_slice(&heights.v))?;
         return Ok(());
     }
-    let forests = forest::grow(&heights, &climate, &water, years, &mut |w, n| {
+    let mut forests = forest::grow(&heights, &climate, &water, years, &mut |w, n| {
         eprintln!("  window {w}/{n} {:.1?}", start.elapsed());
     })?;
+    sites::clear(&places, &mut forests.trees, &mut forests.light);
     eprintln!("forest {:.1?}: {} trees, {} saplings", start.elapsed(), forests.trees.len(), forests.saplings.len());
     draw_species(&small, &forests, &out)?;
-    pack::World { seed, heights: &heights, climate: &climate, water: &water, forests: &forests }.write(&out)?;
+    pack::World { seed, heights: &heights, climate: &climate, water: &water, forests: &forests, sites: &places }.write(&out)?;
     eprintln!("written {:.1?}", start.elapsed());
     Ok(())
 }

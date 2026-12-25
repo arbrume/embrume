@@ -13,15 +13,16 @@ use crate::grid::{Grid, fbm, smoothstep, to_z};
 
 /// Degrees of latitude at meters from the equator. The slow parts give each belt of climate
 /// room for islands of its own; the fast ones lie in the straits between them.
-const LATITUDES: [(f32, f32); 9] = [
+const LATITUDES: [(f32, f32); 10] = [
     (0.0, 0.0),
-    (1700.0, 14.0),
-    (2200.0, 23.0),
-    (3500.0, 32.0),
-    (4000.0, 44.0),
-    (5700.0, 54.0),
-    (6050.0, 60.0),
-    (7100.0, 69.0),
+    (1600.0, 14.0),
+    (1950.0, 23.0),
+    (2700.0, 32.0),
+    (3050.0, 44.0),
+    (4800.0, 54.0),
+    (5200.0, 58.0),
+    (6400.0, 63.0),
+    (7000.0, 70.0),
     (8192.0, 78.0),
 ];
 /// Fall of temperature with altitude, in degrees Celsius per meter: 6.5 per kilometer in

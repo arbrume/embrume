@@ -89,7 +89,7 @@ impl Weather {
                 let life = smoothstep(0.0, 6000.0, along) * (1.0 - smoothstep(TRACK - 6000.0, TRACK, along));
                 let lat = latitude(home);
                 let east = way + WIDTH * draw(k, turn as i32, self.seed ^ 326);
-                let depth = if d(0) < 0.62 { -(6.0 + 26.0 * d(1) * d(1)) } else { 5.0 + 9.0 * d(1) };
+                let depth = if d(0) < 0.62 { -(6.0 + 29.0 * d(1) * d(1)) } else { 5.0 + 9.0 * d(1) };
                 System {
                     at: [wrap(east), home + 2200.0 * (d(2) - 0.5) + 900.0 * (along / 5000.0 + 6.0 * d(3)).sin()],
                     depth: depth * life * if lat.abs() > 30.0 { 1.0 } else { 0.55 },
