@@ -288,7 +288,7 @@ func stay(delta: float, state := "") -> void:
 	_pace = 0.0
 	bear("", 0.0)
 	lean(0.0)
-	_both_hands()
+	_both_hands(delta)
 	_mover.turn_to(state, STATES.get(state, 0.0))
 	_stand(delta)
 	_point(delta)
@@ -300,7 +300,7 @@ func stay(delta: float, state := "") -> void:
 func walk(delta: float, velocity: Vector3, wanted: Vector3, facing: float, airborne: bool, wade: float, gaze: Vector2, ground: Callable) -> void:
 	_led = true
 	_pace = Vector2(velocity.x, velocity.z).length()
-	_both_hands()
+	_both_hands(delta)
 	var state := "" if not airborne else "fall" if velocity.y < FALLS else "jump"
 	_mover.turn_to(state, STATES.get(state, 0.0))
 	_mover.advance(delta, global_position, global_rotation.y + PI, velocity, wanted, facing + PI, airborne, wade, gaze, ground)
@@ -312,9 +312,9 @@ func walk(delta: float, velocity: Vector3, wanted: Vector3, facing: float, airbo
 
 
 ## The left hand comes to the handle while the tool is used.
-func _both_hands() -> void:
+func _both_hands(delta: float) -> void:
 	var used := acting() and PAIRED.has(_tools_shown) and _deed in TWO_HANDED
-	_share = move_toward(_share, float(used), 0.12)
+	_share = move_toward(_share, float(used), delta * 7.0)
 	if _tool:
 		var held := (_tool.get_child(0) as Node3D).transform
 		if PAIRED.has(_tools_shown):

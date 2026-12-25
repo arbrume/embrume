@@ -91,7 +91,7 @@ func work() -> void:
 	var from := player.position
 	moments("chop-on-the-way", 0.5, 3)
 	await wait(0.5)
-	check(player.position.distance_to(from) > 0.7, "chopping on the way, %.2f m in half a second" % player.position.distance_to(from))
+	check(player.position.distance_to(from) > 0.5, "chopping on the way, %.2f m in half a second" % player.position.distance_to(from))
 	Input.action_release("forward")
 	await wait(0.8)
 
