@@ -54,12 +54,12 @@ S.append({"len": 7.8})
 end = sum(s["len"] for s in S)
 m = MARK
 music = [
-    {"file": "1-awakening.mp3", "from": 20, "at": 0.5, "to": m["living"] + 1.5, "in": 3, "out": 3, "gain": -1},
-    {"file": "3-island.mp3", "from": 0, "at": m["living"] - 0.5, "to": m["night"] + 1.5, "in": 1, "out": 3, "gain": -9},
-    {"file": "2-beacon.mp3", "from": 0, "at": m["night"] + 1, "to": m["sea"] + 1.0, "in": 5, "out": 3, "gain": -13},
-    {"file": "sailing/01-open-sea.mp3", "from": 60, "at": m["sea"] - 0.8, "to": m["storm"] + 1.2, "in": 1.5, "out": 2.5, "gain": -11},
-    {"file": "5-storm.mp3", "from": 60, "at": m["storm"] - 0.5, "to": m["land"] + 0.6, "in": 2, "out": 1.6, "gain": -8},
-    {"file": "sailing/09-land-in-sight.mp3", "from": 60, "at": m["land"] - 0.2, "to": end, "in": 3, "out": 4, "gain": -11},
+    {"file": "waking.mp3", "from": 20, "at": 0.5, "to": m["living"] + 1.5, "in": 3, "out": 3, "gain": -1},
+    {"file": "island.mp3", "from": 0, "at": m["living"] - 0.5, "to": m["night"] + 1.5, "in": 1, "out": 3, "gain": -9},
+    {"file": "beacon.mp3", "from": 0, "at": m["night"] + 1, "to": m["sea"] + 1.0, "in": 5, "out": 3, "gain": -13},
+    {"file": "sail_open.mp3", "from": 60, "at": m["sea"] - 0.8, "to": m["storm"] + 1.2, "in": 1.5, "out": 2.5, "gain": -11},
+    {"file": "storm.mp3", "from": 60, "at": m["storm"] - 0.5, "to": m["land"] + 0.6, "in": 2, "out": 1.6, "gain": -8},
+    {"file": "sail_land.mp3", "from": 60, "at": m["land"] - 0.2, "to": end, "in": 3, "out": 4, "gain": -11},
 ]
 at = 0
 dips = []

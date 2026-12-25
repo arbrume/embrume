@@ -12,6 +12,6 @@ echo "-- silences"; ffmpeg -hide_banner -i "$OUT" -af silencedetect=n=-45dB:d=0.
 LOOK=$WORK/look; rm -rf "$LOOK"; mkdir -p "$LOOK/cuts"
 ffmpeg -v error -i "$OUT" -vf "fps=1/2,scale=384:-1,tile=5x9" -q:v 4 "$LOOK/film%d.jpg"
 i=0; for t in $(cat "$WORK/cut/cuts.txt"); do i=$((i + 1))
-  ffmpeg -v error -ss "$(python3 -c "print($t-1/60-.003)")" -i "$OUT" -frames:v 2 -vf "scale=384:-1,tile=2x1" "$LOOK/cuts/$(printf %02d $i).jpg" </dev/null &
+  ffmpeg -v error -ss "$(python3 -c "print($t-1/60-.003)")" -i "$OUT" -frames:v 1 -vf "scale=384:-1,tile=2x1" "$LOOK/cuts/$(printf %02d $i).jpg" </dev/null &
 done; wait
 ls -la "$OUT"

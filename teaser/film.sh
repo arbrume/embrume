@@ -9,7 +9,8 @@ if [ $# = 0 ]; then
 fi
 for need in "$WORLD/world.json" "$DATA/flora/flora.json" "$DATA/ground" "$DATA/wood"; do [ -e "$need" ] || { echo "missing: $need"; exit 1; }; done
 cd "$REPO"; mkdir -p game/bin "$WORK/import" "$WORK/logs"
-cp "$CARGO_TARGET_DIR/release/libembrume_godot.so" game/bin/
+# A new file, not new content: a running game would crash on it.
+cp --remove-destination "$CARGO_TARGET_DIR/release/libembrume_godot.so" game/bin/
 [ -e game/.godot ] || ln -sfn "$WORK/import" game/.godot
 trap 'rm -f "$REPO/game/override.cfg"' EXIT
 printf '[editor]\nmovie_writer/video_quality=0.95\nmovie_writer/mjpeg_quality=0.95\n' > game/override.cfg

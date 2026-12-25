@@ -46,8 +46,7 @@ Settings, all from the environment, with their defaults in `settings.sh`:
 | `GODOT_BIN` | the Godot program; `godot` |
 | `EDL` | another edit list, as JSON; made from `edit/edl.py` by default |
 
-The music is not in the repository. The cut uses `1-awakening`, `2-beacon`, `3-island`, `5-storm`, `sailing/01-open-sea` and
-`sailing/09-land-in-sight`, all `.mp3`.
+The music is not in the repository: the cut uses `waking`, `island`, `beacon`, `sail_open`, `storm` and `sail_land` of the game's own.
 
 ## Change the logo
 
