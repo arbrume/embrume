@@ -222,8 +222,8 @@ are in the way.
   given to the shaders as `cave_light`. A shader calls `daylight()` for it, and `sun_in_cave()`.
 - **Inside**, where the open is out of sight, forest, grass, terrain, sea and sun are not drawn.
 
-The red mark on the table is the nearest large island whose climate is that of the northern woods
-(`isles.rs`), so it follows the world too.
+The red mark on the table is the special place of the northern woods (`sites`). In a world without special
+places it is the nearest large island with that climate (`isles.rs`).
 
 ## Around the world (`crossing.gd`, `horizon.gdshaderinc`)
 
