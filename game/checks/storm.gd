@@ -24,7 +24,7 @@ const PERCH := [["floor", 0, 0, 0, 0], ["frame", 0, 0, 0, 0], ["floor", 0, 2, 0,
 
 func _init() -> void:
 	called = "storm"
-	parts = ["rules", "signs", "open", "houses", "camp", "sails", "hulls", "anchors", "mist", "kept"]
+	parts = ["rules", "signs", "open", "houses", "camp", "sails", "hulls", "anchors", "mist", "seam", "kept"]
 
 
 func run(main: Node) -> void:
@@ -394,6 +394,29 @@ func mist() -> void:
 	blow(1.0, 0.0)
 	await wait(0.3)
 	check(game.hud._known.distance_to(player.position) < 1.0, "and learns it again after")
+
+
+## Wind, rain and the sea are the same on both sides of the seam of the map.
+func seam() -> void:
+	game.sky.forced = {}
+	var half := EmbrumeWorld.size().x * 0.5
+	var most := 0.0
+	var strongest := 0.0
+	for k in 400:
+		var row := -5200.0 + 26.0 * k
+		var west: Dictionary = game.sky.weather_at(half - 0.5, row, k * 7.3)
+		var east: Dictionary = game.sky.weather_at(0.5 - half, row, k * 7.3)
+		most = maxf(most, west.wind.distance_to(east.wind) + absf(west.rain - east.rain) + absf(west.temperature - east.temperature))
+		strongest = maxf(strongest, west.wind.length())
+	check(most < 0.1, "the weather goes on across the seam: at most %.3f apart, in winds up to %.0f m/s" % [most, strongest])
+	var force := []
+	for x: float in [half - 2.0, 2.0 - half]:
+		blow(24.0)
+		game.player.position = Vector3(x, -1.42, -4700.0)
+		await wait(2.0)
+		force.append(storm.force)
+		check(storm.lee < 0.05, "no shelter at sea, at x = %.0f" % x)
+	check(force[0] > 0.3 and absf(force[0] - force[1]) < 0.05, "a storm is as strong on both sides: %s" % [force])
 
 
 func kept() -> void:

@@ -24,10 +24,11 @@ static func write(game: Node, copy := "") -> bool:
 			return {species = t.species, diameter = t.diameter, height = t.height, foot = _three(t.foot), way = _three(t.way), volume = t.volume}),
 		boats = crafting.boats.map(func(b: Boat) -> Dictionary:
 			return {kind = b.kind, species = b.species, at = _three(b.global_position), yaw = b.global_rotation.y,
-				hull = b.hull, tear = b.tear, stone = b.stone, anchor = null if b.anchor == null else _three(b.anchor)}),
+				fits = b.fits.keys(), hull = b.hull, tear = b.tear, stone = b.stone, anchor = null if b.anchor == null else _three(b.anchor)}),
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {}), wet = p.wet, wear = p.get("wear", 0.0)}),
 		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, bears = game.bears.killed, said = game.thoughts.said,
+		stations = game.stations.written(), known = player.known.keys(), heat = player.heat,
 		fallen = game.fallen.written(), heart = player.heart, wounds = player.fighting.wounds,
 	}
 	var to := copy if copy != "" else file_of(game)
@@ -77,6 +78,8 @@ static func read(game: Node, copy := "") -> bool:
 		game.woods.trunks[-1].volume = t.volume
 	for b: Dictionary in state.boats:
 		var boat: Boat = game.crafting.launch(b.kind, int(b.species), _vector(b.at), b.yaw)
+		for what: String in b.get("fits", []):
+			Fitting.fit(boat, what)
 		boat.hull = b.get("hull", 0.0)
 		boat.tear = b.get("tear", 0.0)
 		boat.stone = b.get("stone", false)
@@ -87,6 +90,10 @@ static func read(game: Node, copy := "") -> bool:
 			game.crafting.put(p.kind, _vector(p.at), p.yaw, {fuel = p.fuel, store = p.store, wet = p.get("wet", 0.0), wear = p.get("wear", 0.0)} if p.has("fuel") else {})
 	game.crafting.building.restore(state.get("houses", []))
 	player.tool = state.get("tool", "axe")
+	game.stations.restore(state.get("stations", {}))
+	for key: String in state.get("known", []):
+		player.known[key] = true
+	player.heat = state.get("heat", 0.0)
 	game.storm.forget()
 	game.fallen.restore(state.get("fallen", []))
 	player.heart = state.get("heart", 0.0)

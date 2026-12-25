@@ -40,13 +40,17 @@ var hull := 0.0
 var tear := 0.0
 ## Whether an anchor is aboard, and where it lies on the ground, or null.
 var stone := false
+## What improves her for good (`Fitting`), by name.
+var fits := {}
+## The planks of the hull and the cloth of the sail.
+var shell: MeshInstance3D
+var cloth: ShaderMaterial
 var anchor: Variant = null
 ## The keel touches the ground.
 var aground := false
 
 var _columns: Array[Dictionary] = []
 var _sail_node: Node3D
-var _cloth: ShaderMaterial
 var _dry_mass := 0.0
 ## The current that carries the hull.
 var _stream := Vector3.ZERO
@@ -125,7 +129,7 @@ func _build(k: Dictionary) -> void:
 			beam.rotation.y = PI / 2
 			add_child(beam)
 	else:
-		var shell := MeshInstance3D.new()
+		shell = MeshInstance3D.new()
 		shell.mesh = Shapes.hull(k.length, k.beam, k.depth, 0.06 if kind == "dugout" else 0.045)
 		shell.material_override = wood if kind == "karve" else cut
 		add_child(shell)
@@ -158,14 +162,14 @@ func _rig(k: Dictionary, wood: Material) -> void:
 	yard.material_override = wood
 	yard.rotation.z = PI / 2
 	_sail_node.add_child(yard)
-	var cloth := MeshInstance3D.new()
-	cloth.mesh = Shapes.sail()
-	_cloth = ShaderMaterial.new()
-	_cloth.shader = load("res://shaders/sail.gdshader")
-	_cloth.set_shader_parameter("size", Vector2(width, k.sail / width))
-	cloth.material_override = _cloth
-	cloth.custom_aabb = AABB(Vector3(-5, -8, -4), Vector3(10, 9, 8))
-	_sail_node.add_child(cloth)
+	var canvas := MeshInstance3D.new()
+	canvas.mesh = Shapes.sail()
+	cloth = ShaderMaterial.new()
+	cloth.shader = load("res://shaders/sail.gdshader")
+	cloth.set_shader_parameter("size", Vector2(width, k.sail / width))
+	canvas.material_override = cloth
+	canvas.custom_aabb = AABB(Vector3(-5, -8, -4), Vector3(10, 9, 8))
+	_sail_node.add_child(canvas)
 
 
 ## Somebody is aboard.
@@ -307,10 +311,11 @@ func _sail(_delta: float) -> void:
 	# The yard is braced so that the sail halves the angle between the wind and the stern.
 	var brace: float = clampf((180.0 - angle) * 0.5, 0.0, 62.0)
 	_sail_node.rotation.y = deg_to_rad(brace) * side
-	var drawing: float = smoothstep(k.close - 12.0, k.close + 14.0, angle)
-	_cloth.set_shader_parameter("furled", 1.0 - sail)
-	_cloth.set_shader_parameter("torn", tear)
-	_cloth.set_shader_parameter("fill", drawing * clampf(speed / 9.0, 0.0, 1.0))
+	var close: float = k.close - (Fitting.CLOSER if fits.has("storm_sail") else 0.0)
+	var drawing: float = smoothstep(close - 12.0, close + 14.0, angle)
+	cloth.set_shader_parameter("furled", 1.0 - sail)
+	cloth.set_shader_parameter("torn", tear)
+	cloth.set_shader_parameter("fill", drawing * clampf(speed / 9.0, 0.0, 1.0))
 	if sail <= 0.0 or speed < 0.1:
 		return
 	var press: float = 0.5 * AIR * k.sail * sail * speed * speed * (1.0 - 0.9 * tear)

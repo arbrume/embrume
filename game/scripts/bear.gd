@@ -3,11 +3,11 @@
 class_name Bear
 extends Node3D
 
-## `size` is the height at the shoulder in meters, `mass` in kg, `meat` in portions.
+## `size` is the height at the shoulder in meters, `mass` in kg, `meat` and `fat` in portions.
 const ALL := {
-	"black_bear": {name = "Black bear", latin = "Ursus americanus", size = 0.9, mass = 110.0, meat = 22, hides = 2,
+	"black_bear": {name = "Black bear", latin = "Ursus americanus", size = 0.9, mass = 110.0, meat = 22, hides = 2, fat = 3,
 		coat = Color(0.175, 0.158, 0.150), tips = Color(0.300, 0.255, 0.225), muzzle = Color(0.40, 0.345, 0.29), legs = Color(0.150, 0.138, 0.132)},
-	"great_bear": {name = "Great bear", latin = "Ursus", size = 1.75, mass = 900.0, meat = 90, hides = 6, slow = 1.4,
+	"great_bear": {name = "Great bear", latin = "Ursus", size = 1.75, mass = 900.0, meat = 90, hides = 6, fat = 8, slow = 1.4,
 		coat = Color(0.285, 0.220, 0.170), tips = Color(0.50, 0.405, 0.31), muzzle = Color(0.62, 0.56, 0.48), legs = Color(0.190, 0.150, 0.125), grey = 0.8,
 		scars = [
 			[Vector3(0.05, 0.875, -0.90), Vector3(0.085, 0.79, -0.985), 0.016], [Vector3(-0.21, 0.80, -0.44), Vector3(-0.27, 0.56, -0.30), 0.034],

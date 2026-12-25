@@ -38,7 +38,7 @@ const REST := [3.8, 3.2, 2.8]
 const PAUSE := [1.0, 0.7, 0.45]
 const PACE := [2.2, 2.7, 3.2]
 const RUN := [8.5, 9.5, 10.5]
-const LOOT := {"hide": 6, "bear_fat": 8, "great_claw": 1}
+const LOOT := {"bear_hide": 6, "fat": 8, "great_claw": 1}
 
 var landscape: Landscape
 var player: Player

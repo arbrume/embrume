@@ -70,9 +70,11 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/hunters.gd  # wolves, sabre-toothed cats and mammoths, by day and at night; --parts=homes,day,night,facing,fire,losses,stalked,seen,dodged,dead,herd,cost plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutorial.gd  # the tutorial, step by step
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/opening.gd  # the waking, the voice, the music, the light at night; --pictures=FOLDER shows them
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/dying.gd  # what a death leaves on land and at sea, and where one wakes; --parts=ashore,asea,awkward,beds,kept plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/dying.gd  # what a death leaves on land and at sea, and where one wakes; --parts=ashore,asea,seam,awkward,beds,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/blows.gd  # blows given and taken, wounds, falls; --parts=rules,taken,wounds,given,deer,falls,thrown,kept plays a part
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/storm.gd  # signs of a storm, what it does to people, buildings, fires and boats, anchors, fog; --parts=rules,signs,open,houses,camp,sails,hulls,anchors,mist,kept plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/storm.gd  # signs of a storm, what it does to people, buildings, fires and boats, anchors, fog; --parts=rules,signs,open,houses,camp,sails,hulls,anchors,mist,seam,kept plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/graph.gd  # everything can be found or made, no island and no thing is idle; --parts=whole,chain,uses,world plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/islands.gd  # old stations, raw things, bronze, heat, cold, better boats; --parts=kiln,furnace,great_loom,resin_works,ice_workshop,seams,tools,warm,heat,cold,boats,kept_all plays a part, --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/horizon.gd --pictures=FOLDER  # the curved horizon, near and far; --radii=0,80000 compares it with a flat world, --parts=near,boats,islands,summit,light plays a part
 godot --path game --fixed-fps 30 -- --world=WORLD --data=DATA --new --who=man --script=res://checks/round.gd  # a boat goes around the world both ways, and two boats touch over the seam; --parts=still,east,west,touch,downwind,lanes,drift plays a part
@@ -120,7 +122,7 @@ The animals in `game/animals` are made by scripts alone, which share `tools/beas
 `python tools/bear_voice.py game/sounds`, without recordings.
 
 The icons in `game/icons` are cut out of painted sheets by `tools/icons.py`; `tools/bound_icons.py`
-puts those of the bandage and the anchor stone together from them. `tools/drawn_icons.py` draws those of the bear fat and the great claw.
+puts those of the bandage and the anchor stone together from them.
 
 The other sounds in `game/sounds` are made by `tools/sounds.py`, which cuts, filters and mixes these recordings;
 wind, leaves, rain and surf are made by the script alone. RECORDINGS is the folder it reads, with the

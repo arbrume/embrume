@@ -28,6 +28,8 @@ func setup(land: Landscape) -> void:
 	_meshes["stick"] = Shapes.log_mesh(0.95, 0.018, 0.6, landscape.wood_material("cut"), landscape.wood_material("cut"))
 	_meshes["fibre"] = _with(_reeds(Color(0.50, 0.46, 0.20)), null)
 	_meshes["berries"] = _with(_bush(), null)
+	for kind: String in Seams.kinds():
+		_meshes[kind] = Seams.look(kind, land)
 
 
 func _with(mesh: ArrayMesh, material: Material) -> ArrayMesh:
@@ -83,14 +85,14 @@ func _bush() -> ArrayMesh:
 	return tool.commit()
 
 
-static func _dice(cell: Vector2i, what: int) -> float:
+static func dice(cell: Vector2i, what: int) -> float:
 	return float(hash(Vector3i(cell.x, cell.y, what)) & 0xffffff) / 16777216.0
 
 
 ## What a cell holds: a kind and a place, or nothing.
 func _content(cell: Vector2i) -> Dictionary:
-	var x := (cell.x + _dice(cell, 1)) * CELL
-	var z := (cell.y + _dice(cell, 2)) * CELL
+	var x := (cell.x + dice(cell, 1)) * CELL
+	var z := (cell.y + dice(cell, 2)) * CELL
 	var y := landscape.world.height(x, z)
 	if y < -1.1:
 		return {}
@@ -98,7 +100,10 @@ func _content(cell: Vector2i) -> Dictionary:
 	# Nothing lies in the beds of the streams.
 	if ground.w > 15.0:
 		return {}
-	var luck := _dice(cell, 3)
+	var raw := Seams.at(landscape, cell, Vector3(x, y, z), ground)
+	if not raw.is_empty():
+		return raw
+	var luck := dice(cell, 3)
 	var kind := ""
 	if y < 0.35:
 		kind = "mussel" if luck < 0.22 and ground.x < 22.0 else ""
@@ -138,10 +143,10 @@ func follow(eye: Vector3) -> void:
 			node.visibility_range_end = 45.0
 			add_child(node)
 			var up := landscape.world.normal(content.at.x, content.at.z)
-			var turn := Basis(Vector3.UP, _dice(cell, 4) * TAU)
-			if content.kind != "fibre" and content.kind != "berries":
+			var turn := Basis(Vector3.UP, dice(cell, 4) * TAU)
+			if content.kind != "fibre" and content.kind != "berries" and not content.get("upright", false):
 				turn = Basis(Quaternion(Vector3.UP, up)) * turn
-			node.transform = Transform3D(turn.scaled(Vector3.ONE * lerpf(0.8, 1.3, _dice(cell, 5))), content.at + Vector3(0, 0.02, 0))
+			node.transform = Transform3D(turn.scaled(Vector3.ONE * lerpf(0.8, 1.3, dice(cell, 5))), content.at + Vector3(0, 0.02, 0))
 			_shown[cell] = node
 
 

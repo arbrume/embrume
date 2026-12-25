@@ -258,7 +258,7 @@ func stays() -> void:
 	print("      ", offer.get("text", "nothing"))
 	if offer.has("act"):
 		offer.act.call()
-	check(game.player.has("great_claw") and game.player.has("hide", 6) and game.player.has("bear_fat"), "it leaves hides, fat and a claw")
+	check(game.player.has("great_claw") and game.player.has("bear_hide", 6) and game.player.has("fat", 8), "it leaves hides, fat and a claw")
 	_again()
 	await wait(0.3)
 	check(_great.dead and _great.bear == null, "and nothing is left of it once taken")

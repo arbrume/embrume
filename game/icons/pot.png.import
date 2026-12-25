@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mplkpocmojbt"
-path="res://.godot/imported/bear_fat.png-6230a8c648098fa0fbf6ed61d9603e64.ctex"
+uid="uid://bjydpdtume6n3"
+path="res://.godot/imported/pot.png-3064508a8647fa21374ccedc7dc2995d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://icons/bear_fat.png"
-dest_files=["res://.godot/imported/bear_fat.png-6230a8c648098fa0fbf6ed61d9603e64.ctex"]
+source_file="res://icons/pot.png"
+dest_files=["res://.godot/imported/pot.png-3064508a8647fa21374ccedc7dc2995d.ctex"]
 
 [params]
 

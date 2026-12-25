@@ -229,9 +229,9 @@ func hunt() -> void:
 		if offer.has("act"):
 			offer.act.call()
 		await wait(0.1)
-		if player.has("hide"):
+		if player.has("bear_hide"):
 			break
-	check(player.has("venison", Bear.ALL.black_bear.meat) and player.has("hide", 2), "meat and hides: %s" % player.bag)
+	check(player.has("venison", Bear.ALL.black_bear.meat) and player.has("bear_hide", 2) and player.has("fat", 3), "meat, hides and fat: %s" % player.bag)
 
 
 ## Frightened, a bear runs; with its back to the walls of a room it fights.
