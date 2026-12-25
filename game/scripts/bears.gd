@@ -25,6 +25,8 @@ const HEALTH := 130.0
 ## Points of health that a blow with the paw costs.
 const BLOW := 24.0
 const GROUP := "struck"
+## Creatures with a mind of their own that have an `offer` too.
+const OFFERS := "offers"
 
 var landscape: Landscape
 var sky: Sky3D
@@ -34,7 +36,7 @@ var herds: Herds
 ## What each bear is and does, apart from its drawing: `at`, `yaw`, `speed`, `mood`, `aim`, `home`, `health`,
 ## `hunger` and `fear` from 0 to 1, `temper` (seconds that it puts up with somebody), `food` it goes for.
 var bears: Array[Dictionary] = []
-## Hour at which a bear died, by its number.
+## Hour at which a bear died, by its number; what other creatures left is kept here by name.
 var killed := {}
 
 var _land := {}
@@ -215,6 +217,7 @@ func flames(at: Vector3) -> Dictionary:
 
 ## A noise in the world, heard up to `reach` meters away: the crash of a tree, a blow of the axe.
 func noise(at: Vector3, reach: float) -> void:
+	get_tree().call_group(OFFERS, "noise", at, reach)
 	for one in bears:
 		if one.mood != "dead" and one.at.distance_to(at) < reach:
 			_frighten(one, at)
@@ -719,12 +722,17 @@ func _draw(one: Dictionary, delta: float) -> void:
 
 ## What the action key does with a dead bear that one looks at.
 func offer(eye: Vector3, forward: Vector3) -> Dictionary:
+	for other in get_tree().get_nodes_in_group(OFFERS):
+		var its: Dictionary = other.offer(eye, forward)
+		if not its.is_empty():
+			return its
 	for one in bears:
 		var to: Vector3 = one.at + Vector3(0, 0.3, 0) - eye
 		if one.mood == "dead" and to.length() < 3.8 and to.normalized().dot(forward) > 0.75:
-			return {text = "Take the meat and the hide", act = func() -> void:
+			return {text = "Take the meat, the hide and the fat", act = func() -> void:
 				player.gain("venison", Bear.ALL[one.node.kind].meat)
-				player.gain("hide", Bear.ALL[one.node.kind].hides)
+				player.gain("bear_hide", Bear.ALL[one.node.kind].hides)
+				player.gain("fat", Bear.ALL[one.node.kind].fat)
 				player.body.act("gather")
 				one.node.queue_free()
 				bears.erase(one)}

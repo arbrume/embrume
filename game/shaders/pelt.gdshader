@@ -70,8 +70,12 @@ void fragment() {
 	float fine = max(length(fwidth(rest)) * 0.8, 0.0024);
 	fine = 0.0024 * exp2(ceil(log2(fine / 0.0024)));
 	vec3 at = rest / fine;
-	float strand = cell(floor(at));
-	float round_off = length(fract(at) - 0.5);
+	vec3 root = floor(at);
+	float strand = cell(root);
+	// Measured along the skin, wherever it cuts the grid, else hairs fail in bands; and off the middle, else they stand in rows.
+	vec3 skin = normalize(cross(dFdx(rest), dFdy(rest)) + vec3(0.0, 1e-9, 0.0));
+	vec3 off = fract(at) - 0.5 - 0.5 * (vec3(cell(root + 17.0), cell(root + 31.0), cell(root + 53.0)) - 0.5);
+	float round_off = length(off - skin * dot(off, skin));
 	if (shell > 0.0 && (fur < 0.5 || COLOR.g < 0.02 || strand < shell * 0.92 || round_off > 1.05 - 0.55 * shell)) {
 		discard;
 	}
@@ -82,7 +86,7 @@ void fragment() {
 	float spot = smoothstep(0.62, 0.72, value_noise(rest.zy * vec2(17.0, 21.0) + rest.x * 9.0)) * smoothstep(0.45, 0.62, rest.y);
 	color *= 1.0 - 0.6 * spots * spot;
 	color = mix(color, muzzle * (0.75 + 0.5 * strand), COLOR.r);
-	color *= mix(0.86, 1.0, shell > 0.0 || COLOR.g < 0.2 ? max(shell, 1.0 - smoothstep(0.0, 0.2, COLOR.g)) : 0.0) * (0.9 + 0.2 * strand);
+	color *= mix(0.86, 1.0, shell > 0.0 || COLOR.g < 0.2 ? max(shell, 1.0 - smoothstep(0.0, 0.2, COLOR.g)) : 0.0) * (0.83 + 0.34 * strand);
 	color = mix(color, vec3(0.52, 0.36, 0.31) * (0.8 + 0.4 * patch_of), bald * (1.0 - step(0.1, kind)));
 	float gloss = 0.55;
 	if (kind > 0.9) {

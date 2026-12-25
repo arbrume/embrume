@@ -1,7 +1,7 @@
 ## Walks the animals over uneven ground at every pace, measures how well their feet hold, and films them.
 ##
-## Run with `-- --new --script=res://checks/gaits.gd --parts=hold,film,cost --animals=KIND`, a kind of `Deer.ALL`
-## or `Bear.ALL`, or `all`. `--pictures=FOLDER` keeps the pictures of the film, `--paces=1,4` its speeds
+## Run with `-- --new --script=res://checks/gaits.gd --parts=hold,film,look,cost --animals=KIND`, a kind of `Deer.ALL`
+## `Bear.ALL` or `Beasts.ALL`, or `all`. `--pictures=FOLDER` keeps the pictures of the film, `--paces=1,4` its speeds
 ## in m/s, `--acts=NAME,NAME` the actions of a bear.
 extends "res://checks/play.gd"
 
@@ -28,12 +28,12 @@ func run(main: Node) -> void:
 		elif argument.begins_with("--acts="):
 			_acts = argument.trim_prefix("--acts=").split(",")
 	if _kinds[0] == "all":
-		_kinds = PackedStringArray(Deer.ALL.keys() + Bear.ALL.keys())
+		_kinds = PackedStringArray(Deer.ALL.keys() + Bear.ALL.keys() + Beasts.ALL.keys())
 	await super(main)
 
 
 func _animal(kind: String) -> Node3D:
-	if Bear.ALL.has(kind):
+	if not Deer.ALL.has(kind):
 		var bear := Bear.new()
 		game.herds.add_child(bear)
 		bear.setup(kind, game.world)
@@ -120,6 +120,23 @@ func hold() -> void:
 		animal.queue_free()
 
 
+## Pictures from close by, of the fur and the face.
+func look() -> void:
+	var from := {side = Vector3(2.6, 1.3, -1.6), back = Vector3(-1.5, 1.9, 1.7), face = Vector3(0.7, 1.15, -2.3)}
+	var middle := _hillside(14.0, 0.0, 0.2, true)
+	var lens := await _lens(middle)
+	for kind in _kinds:
+		var animal := _animal(kind)
+		for view: String in from:
+			for k in 30:
+				animal.pose(1.0 / 60.0, middle, 0.0, "walk")
+				await get_tree().process_frame
+			if animal is Bear:
+				animal.comb(from[view].length() * animal.look().size)
+			await _shoot(lens, animal, middle + from[view] * (animal.look().size if animal is Bear else 1.0), "%s_%s" % [kind, view])
+		animal.queue_free()
+
+
 ## Time on the graphics card for one animal near, at the middle distance and far, against none.
 func cost() -> void:
 	game.sky.speed = 0.0
@@ -158,12 +175,25 @@ func cost() -> void:
 
 ## Films each animal from the side at every pace, one picture per step of the film.
 func film() -> void:
+	var middle := _hillside(24.0, 0.05, 0.2, true)
+	var lens := await _lens(middle)
+	_side = signf(game.sky.sun.global_basis.z.z)
+	for kind in _kinds:
+		var animal := _animal(kind)
+		var number := 0
+		for paces in (_paces if not _paces.is_empty() else PackedStringArray([] if not _acts.is_empty() else ["1.0", "3.0", "8.0"])):
+			number = await _film_pace(animal, kind, float(paces), middle, lens, number)
+		for act in _acts:
+			number = await _film_act(animal, kind, act, middle, lens, number)
+		animal.queue_free()
+
+
+## A camera of its own at a place, in the morning and without trees.
+func _lens(middle: Vector3) -> Camera3D:
 	var player: Player = game.player
 	game.hud.visible = false
 	game.sky.hours = 10.0
 	game.sky.speed = 0.0
-	var middle := _hillside(24.0, 0.05, 0.2, true)
-	# Without the trees, and from the side of the sun.
 	game.landscape.forest.hide()
 	stand(middle + Vector3(0, 0, 14))
 	var lens := Camera3D.new()
@@ -176,15 +206,7 @@ func film() -> void:
 	lens.make_current()
 	game.camera.current = false
 	await wait(2.0)
-	_side = signf(game.sky.sun.global_basis.z.z)
-	for kind in _kinds:
-		var animal := _animal(kind)
-		var number := 0
-		for paces in (_paces if not _paces.is_empty() else PackedStringArray([] if not _acts.is_empty() else ["1.0", "3.0", "8.0"])):
-			number = await _film_pace(animal, kind, float(paces), middle, lens, number)
-		for act in _acts:
-			number = await _film_act(animal, kind, act, middle, lens, number)
-		animal.queue_free()
+	return lens
 
 
 func _shoot(lens: Camera3D, animal: Node3D, from: Vector3, name: String) -> void:
@@ -215,8 +237,9 @@ func _film_pace(animal: Node3D, kind: String, pace: float, middle: Vector3, lens
 ## Films an action of a bear, or a mood such as "graze", "rest" or "dead" of any animal.
 func _film_act(animal: Node3D, kind: String, act: String, middle: Vector3, lens: Camera3D, number: int) -> int:
 	var tall: float = animal.scale.y
-	var acts: bool = animal is Bear and Bear.ACTS.has(act)
-	var seconds: float = Bear.ACTS[act].time + 1.2 if acts else 5.0
+	var known: Dictionary = Bear.ACTS.merged(Beasts.ACTS)
+	var acts: bool = animal is Bear and known.has(act)
+	var seconds: float = known[act].time + 1.2 if acts else 5.0
 	if acts:
 		animal.perform(act)
 	for n in int(seconds * RATE):

@@ -86,7 +86,7 @@ at most, if it is clear of the trees and of what already lies there:
 
 The same shapes stop a walker, or carry one up a low step. Every share is chosen by eye.
 
-## Fish, deer and bears (`fish.gd`, `shoals.gd`, `deer.gd`, `herds.gd`, `bear.gd`, `bears.gd`, `four_legs.gd`)
+## Fish, deer and bears (`fish.gd`, `shoals.gd`, `deer.gd`, `herds.gd`, `bear.gd`, `bears.gd`, `great_bear.gd`, `hunters.gd`, `four_legs.gd`)
 
 Each kind of fish has a range of mean temperature, and of depth in the sea or of width in the streams;
 what a place holds follows from these. The game keeps up to 34 fish within 30 m of you, all made
@@ -108,8 +108,18 @@ gaits are set by eye. A new animal is a model with the same names of bones, and 
 The homes of the two bears follow from the seed: open to walk, 150 to 420 m from the first beach. What
 smells (`Bears.smells`) has a reach that grows with the root of its weight and with the wind; the strongest
 draws the bear, which looks for a way through open doors a meter at a time. The reaches, the patience and
-the blows are set by hand. Their fur is up to 18 thin layers over the skin (`pelt.gdshader`), fewer
-with the distance and none beyond 38 m.
+the blows are set by hand. Their fur is up to 12 thin layers over the skin (`pelt.gdshader`), fewer
+with the distance and none beyond 30 m.
+
+`Hunters` places wolves, sabre-toothed cats and mammoths: the seed decides for each cell of 512 m whether a den is
+there, by the biome at its place. The island of the first beach is left out, by a walk over its land in steps
+of 64 m. `Wolves` decides for a pack (`packs`) and then for each wolf, `SabreCats` for each cat alone,
+`Mammoths` for a herd (`herds`); all are drawn by `Bear` with the looks, gaits and actions of `Beasts`. The dead are kept with the bears'.
+
+`GreatBear` is one opponent in a round arena: `setup(landscape, player, middle, radius, pillars)`, each pillar
+a `Vector3` whose y is its radius. The floor is what `Landscape.land_at` gives there, or `ground` when that was
+set before. `written` and `restore` are for the saved game. `advance` holds what it is and does,
+apart from its drawing. Its health and blows are set by hand.
 
 ## Raw things and old stations (`graph.gd`, `seams.gd`, `stations.gd`)
 

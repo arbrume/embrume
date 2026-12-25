@@ -178,8 +178,39 @@ what it can reach.
   night, and a blow.
 - **Near you**, it first charges and stops short. Step back and leave it its food: it strikes who stays, who
   surprises it from close by, or who corners it, and leaves after a few blows.
-- **A spear** wounds it: one brings down no bear. E takes the meat and two hides. Another bear comes to live
+- **A spear** wounds it: one brings down no bear. E takes the meat, two bear hides and the fat. Another bear comes to live
   there eight days later.
+
+## Animals of other islands
+
+The first island has none of these. They live where the climate and the plants suit them.
+
+- **Wolves** keep to the northern woods and the tundra, three to five together. By day they look at you from
+  afar and go. At night, or when you are badly hurt, bleeding or worn out, they circle, run in, and bite
+  whoever shows them the back. Turn to the one that comes: it snarls and draws back. The longer it lasts, the
+  bolder they grow. A fire or a torch takes their courage, a blow sends a wolf off, and a pack that loses a
+  third of its wolves gives up.
+- **A sabre-toothed cat** lives alone in dry plains. It creeps up behind you through the grass and lies still
+  when you look at it. If you see it from close by for long enough, it shows its teeth and leaves. Otherwise it
+  growls, gathers itself, and leaps once, straight ahead: roll aside with Q. Hit or miss, it withdraws for
+  minutes. It keeps away from fire.
+- **Mammoths** feed in herds on cold plains and in the tundra, and hunt nobody. They turn to you when you come
+  near. Do not stay close, and do not strike one: the whole herd charges, until you are far away.
+
+E takes the meat and hides of any of them.
+
+## The great bear
+
+The great bear sleeps until somebody comes close or strikes it. Every blow is announced:
+
+- **Swipe**: it lifts a paw. Step back or roll with Q.
+- **Charge**: it scrapes the ground, then runs straight ahead. Stand before a pillar and roll aside: it runs
+  into the stone, and blows count half as much again while it staggers.
+- **Slam**, once it is hurt: it rises and falls on both paws, and the ground shakes. Be far away, or in the air.
+
+It rests between its blows, less as it weakens. Leave for more than a few seconds, and it goes
+back to its place and heals. Bring an axe, spears and bandages, and enter rested. It does not come back once
+it is dead; E takes bear hides, fat and a claw.
 
 ## Other islands
 

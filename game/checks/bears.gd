@@ -10,7 +10,7 @@ var _blows: Array = []
 
 func _init() -> void:
 	called = "bears"
-	parts = ["home", "store", "house", "guard", "carry", "fear", "hunt"]
+	parts = ["home", "store", "house", "guard", "carry", "fear", "hunt", "cornered", "surprised", "saved"]
 
 
 ## Sets the stage: noon, no wind, only one bear, `off` from the castaway on open ground.
@@ -105,6 +105,25 @@ func store() -> void:
 	check(basket.store.get("stick", 0) == 3, "and it leaves what is no food")
 
 
+## A room of 4 m with a door on its far side in Z.
+func _room(at: Vector3) -> Dictionary:
+	var pieces := []
+	for x in 2:
+		for z in 2:
+			pieces.append(["floor", x, 0, z, 0, 0])
+	for k in 2:
+		pieces.append_array([["wall", k, 0, 0, 0, 0], ["wall", 0, 0, k, 1, 0], ["wall", 2, 0, k, 1, 0], ["doorway" if k == 0 else "wall", k, 0, 2, 0, 0]])
+	game.crafting.building.restore([{at = [at.x, at.y + 0.15, at.z], yaw = 0.0, pieces = pieces}])
+	return game.crafting.building.houses[-1]
+
+
+func _tear_down(room: Dictionary) -> void:
+	for piece: Dictionary in room.pieces.values():
+		piece.node.queue_free()
+	game.crafting.building.houses.erase(room)
+	game.crafting.building._near_at = Vector3.INF
+
+
 ## A store in a house of one room: safe behind a shut door, not behind an open one.
 func house() -> void:
 	var one := _stage(Vector3(24, 0, 0))
@@ -112,14 +131,7 @@ func house() -> void:
 	var building: Building = game.crafting.building
 	var goal: Vector3 = game.player.position
 	check(not bears.way_in(one.at, goal).is_empty(), "nothing in the way in the open")
-	var pieces := []
-	for x in 2:
-		for z in 2:
-			pieces.append(["floor", x, 0, z, 0, 0])
-	for k in 2:
-		pieces.append_array([["wall", k, 0, 0, 0, 0], ["wall", 0, 0, k, 1, 0], ["wall", 2, 0, k, 1, 0], ["doorway" if k == 0 else "wall", k, 0, 2, 0, 0]])
-	building.restore([{at = [goal.x, goal.y + 0.15, goal.z], yaw = 0.0, pieces = pieces}])
-	var room: Dictionary = building.houses[-1]
+	var room := _room(goal)
 	var inside: Vector3 = room.pieces.values().filter(func(p: Dictionary) -> bool: return p.kind == "floor").reduce(func(sum: Vector3, p: Dictionary) -> Vector3: return sum + p.at.origin * 0.25, Vector3.ZERO)
 	stand(goal + Vector3(-30, 0, 0))
 	check(building.near(inside).size() == 12, "a room of %d pieces stands about the store" % building.near(inside).size())
@@ -135,10 +147,7 @@ func house() -> void:
 	one.mood = "roam"
 	one.spared = 0.0
 	check(await _until(func() -> bool: return one.mood == "eat", 75.0), "and the bear takes it, now %s at %.1f m" % [one.mood, one.at.distance_to(inside)])
-	for piece: Dictionary in room.pieces.values():
-		piece.node.queue_free()
-	building.houses.erase(room)
-	building._near_at = Vector3.INF
+	_tear_down(room)
 
 
 ## Somebody who takes the food of a bear is warned first, and struck if they stay.
@@ -240,6 +249,69 @@ func hunt() -> void:
 		if offer.has("act"):
 			offer.act.call()
 		await wait(0.1)
-		if player.has("hide"):
+		if player.has("bear_hide"):
 			break
-	check(player.has("venison", Bear.ALL.black_bear.meat) and player.has("hide", 2), "meat and hides: %s" % player.bag)
+	check(player.has("venison", Bear.ALL.black_bear.meat) and player.has("bear_hide", 2) and player.has("fat", 3), "meat, hides and fat: %s" % player.bag)
+
+
+## Frightened, a bear runs; with its back to the walls of a room it fights.
+func cornered() -> void:
+	var one := _stage(Vector3(7, 0, 0))
+	game.bears.noise(game.player.position, 60.0)
+	check(one.mood == "flee", "in the open a bear 7 m away runs from a noise")
+	var goal: Vector3 = game.player.position
+	var room := _room(goal)
+	var door: Dictionary = room.pieces.values().filter(func(p: Dictionary) -> bool: return p.kind == "doorway")[0]
+	game.crafting.building.turn_door(door)
+	var out: Vector3 = ((door.at.origin - (goal + Vector3(1, 0, 1))) * Vector3(1, 0, 1)).normalized()
+	one = _stage(Vector3.ZERO)
+	one.at = goal + Vector3(1, 0, 1) - out * 0.6
+	one.spared = 60.0
+	stand(door.at.origin + out * 2.5)
+	check(game.bears.cornered(one, game.player.position), "a room with somebody in the door is a corner")
+	game.bears.noise(game.player.position, 60.0)
+	check(one.mood == "attack", "there it attacks: %s" % one.mood)
+	_tear_down(room)
+
+
+## Somebody who is suddenly close is attacked; one seen from afar is not.
+func surprised() -> void:
+	var one := _stage(Vector3(3.6, 0, 0))
+	one.hunger = 0.0
+	one.spared = 60.0
+	one.known = 0.0
+	check(await _until(func() -> bool: return one.mood == "attack", 5.0), "it attacks whoever is suddenly 3.6 m away: %s" % one.mood)
+	one = _stage(Vector3(18, 0, 0))
+	one.hunger = 0.0
+	one.spared = 60.0
+	var moods := {}
+	await _until(func() -> bool:
+		moods[one.mood] = true
+		return false, 12.0)
+	check(not moods.has("attack") and not moods.has("bluff"), "but not whoever is 18 m away: %s" % [moods.keys()])
+
+
+## A killed bear stays away for its days, in a game read back too.
+func saved() -> void:
+	var bears: Bears = game.bears
+	_stage(Vector3(30, 0, 0))
+	for one in bears.bears:
+		one.node.queue_free()
+	bears.bears.clear()
+	bears.populate()
+	check(bears.bears.size() == Bears.COUNT, "%d bears" % bears.bears.size())
+	bears.bears[1].node.struck(500.0, game.player.position)
+	check(bears.killed.has("1"), "a kill is noted")
+	var copy := "user://bears-%d.json" % OS.get_process_id()
+	check(Saving.write(game, copy), "saved")
+	bears.killed = {}
+	for one in bears.bears:
+		one.node.queue_free()
+	bears.bears.clear()
+	check(Saving.read(game, copy), "read back")
+	DirAccess.remove_absolute(copy)
+	bears.populate()
+	check(bears.bears.size() == 1 and bears.bears[0].which == 0, "only the other one lives")
+	game.sky.hours += Bears.REGROW * 24.0 + 1.0
+	bears.populate()
+	check(bears.bears.size() == Bears.COUNT, "another comes %d days later" % Bears.REGROW)
