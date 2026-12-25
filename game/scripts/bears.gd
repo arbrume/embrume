@@ -207,7 +207,7 @@ func flames(at: Vector3) -> Dictionary:
 			var away: float = p.node.global_position.distance_to(at)
 			if away < best.away:
 				best = {at = p.node.global_position, away = away}
-	if player.has("torch") and sky.day_light() < 0.35 and not player.swimming:
+	if player.has("torch") and player.in_dark() and not player.swimming:
 		# It is waved about: worth more than a fire that keeps to its place.
 		var away := player.position.distance_to(at) - 3.0
 		if away < best.away:

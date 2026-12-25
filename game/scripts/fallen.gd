@@ -62,6 +62,8 @@ func _open(at: Vector3) -> bool:
 
 ## The closest place to a death that one can get at.
 func _spot(from: Vector3) -> Vector3:
+	if landscape.cave.holds(from):
+		return Vector3(from.x, landscape.ground_at(from), from.z)
 	for k in 4000:
 		var at := from + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 0.6
 		var ground := landscape.world.height(at.x, at.z)
@@ -98,7 +100,7 @@ func advance(hours: float, time: float, delta: float) -> void:
 			m.node.rotation = Vector3(0.07 * sin(time * 1.1 + m.id), m.id * 2.4, 0.09 * sin(time * 0.8))
 		elif _wait < 0.0:
 			# A floor that was taken away lets it down.
-			var ground := landscape.world.height(m.at.x, m.at.z)
+			var ground := landscape.ground_at(m.at)
 			m.at.y = building.stand(m.at, ground)
 			m.node.global_position = Crossing.nearest(m.at, eye)
 	if _wait < 0.0:

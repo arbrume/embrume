@@ -10,7 +10,7 @@ extends Node3D
 static var restarted := false
 
 var data := "C:/embrume/data-4"
-var folder := "C:/embrume/night/world/w21s"
+var folder := "C:/embrume/worlds/w21s"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()
@@ -197,6 +197,9 @@ func _start_game() -> void:
 	add_child(beacon)
 	beacon.setup(world, _beach)
 	player.beacon = beacon
+	landscape.cave.setup(landscape, beacon.position, _beach)
+	landscape.cave.said.connect(hud.say)
+	landscape.cave.populate(player)
 	add_child(bears)
 	bears.setup(landscape, sky, player, crafting, herds, _beach)
 	bears.said.connect(hud.say)
@@ -510,10 +513,17 @@ func _process(delta: float) -> void:
 	beacon.advance(sky)
 	if playing or _waking:
 		_accompany(delta)
-	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
+	landscape.cave.advance(delta, eye, sky)
+	rain.follow(eye, sky, playing and _covered())
 	if playing:
 		hud.advance(delta)
 	landscape.listen(delta, eye, sky)
+
+
+## Whether no rain falls about the castaway; in the mouth of the cave it still shows.
+func _covered() -> bool:
+	var at := player.position
+	return landscape.cave.daylight(at) < Cave.DARK if landscape.cave.holds(at) else crafting.sheltered(at)
 
 
 ## The voice of the castaway, and the music for the place and the weather.
@@ -522,7 +532,7 @@ func _accompany(delta: float) -> void:
 	music.hushed = thoughts.speaking()
 	music.advance(delta, {
 		aboard = player.boat != null, wind = sky.wind.length(), rain = sky.here.rain, fog = sky.here.fog, day = sky.day_light(),
-		hour = fposmod(sky.hours, 24.0), light = thoughts.beacon_in_view(), landfall = music.landfall(player.boat, world, delta),
+		hour = fposmod(sky.hours, 24.0), light = thoughts.beacon_in_view(), landfall = music.landfall(player.boat, world, delta), fight = landscape.cave.fighting(),
 	})
 
 

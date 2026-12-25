@@ -62,7 +62,7 @@ func herd(cell: Vector2i) -> Dictionary:
 
 
 func _walkable(x: float, z: float) -> bool:
-	return landscape.world.height(x, z) > 1.2 and landscape.world.normal(x, z).y > 0.80 and landscape.world.ground(x, z).w < 15.0
+	return landscape.world.height(x, z) > 1.2 and landscape.world.normal(x, z).y > 0.80 and landscape.world.ground(x, z).w < 15.0 and not landscape.world.bare(x, z)
 
 
 func follow(eye: Vector3, delta: float) -> void:
@@ -276,10 +276,11 @@ func _fly(delta: float) -> void:
 			Fighting.mark(self, chest)
 			prey.struck(Blows.THROWN * (Blows.BRONZE if s.bronze else 1.0), was)
 			s.stuck = true
-			s.at = Vector3(chest.x, landscape.world.height(chest.x + 1.0, chest.z) + 0.25, chest.z) + Vector3(1.0, 0, 0)
-		var ground := landscape.world.height(s.at.x, s.at.z)
-		if not s.stuck and s.at.y < ground + 0.35:
-			s.at.y = ground + 0.35
+			s.at = chest + Vector3(1.0, 0, 0)
+			s.at.y = landscape.ground_at(s.at) + 0.25
+		var ground := landscape.ground_at(s.at)
+		if not s.stuck and (s.at.y < ground + 0.35 or landscape.buried(s.at)):
+			s.at.y = maxf(s.at.y, ground + 0.35) if landscape.cave.holds(s.at) else ground + 0.35
 			s.stuck = true
 		_lay(s)
 

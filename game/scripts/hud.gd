@@ -302,7 +302,7 @@ func on_map(at: Vector3) -> Vector2:
 	return _share(at) * _map.size
 
 
-## The stations that one has seen, the boats with a pennant, and a small cairn with its day for every bundle.
+## Stations seen, boats with a pennant, the place that the stone table told of, and a small cairn with its day for every bundle.
 func _draw_marks() -> void:
 	var font := ThemeDB.fallback_font
 	var ink := Color(0.24, 0.12, 0.10)
@@ -320,6 +320,12 @@ func _draw_marks() -> void:
 		_marks.draw_colored_polygon(Transform2D(0.0, Vector2(0.65, 0.65), 0.0, s[0] * 0.35) * rim, s[2])
 		_marks.draw_string_outline(font, s[0] + Vector2(12, 5), s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, paper)
 		_marks.draw_string(font, s[0] + Vector2(12, 5), s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, s[2])
+	if landscape.cave.clue != null:
+		var there := on_map(landscape.cave.clue)
+		_marks.draw_arc(there, 17.0, 0, TAU, 40, Color(0.95, 0.92, 0.84), 5.0, true)
+		_marks.draw_arc(there, 17.0, 0, TAU, 40, Color(0.72, 0.16, 0.10), 2.5, true)
+		_marks.draw_string_outline(font, there + Vector2(-7, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, 7, Color(0.95, 0.92, 0.84))
+		_marks.draw_string(font, there + Vector2(-7, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color(0.72, 0.16, 0.10))
 	for m in fallen.markers:
 		var at := on_map(m.at)
 		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:

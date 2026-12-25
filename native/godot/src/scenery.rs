@@ -134,6 +134,13 @@ impl Scenery {
         out
     }
 
+    /// Works the plots out anew, after the ground was cleared.
+    pub fn forget(&self) {
+        if let Ok(mut plots) = self.plots.write() {
+            plots.clear();
+        }
+    }
+
     fn plot(&self, key: [i32; 2]) -> Arc<Vec<Lying>> {
         if let Some(p) = self.plots.read().ok().and_then(|p| p.get(&key).cloned()) {
             return p;
@@ -168,6 +175,9 @@ impl Scenery {
             let n = (PLOT / side) as i32;
             for (i, j) in (0..n * n).map(|k| (pi * n + k % n, pj * n + k / n)) {
                 let (x, z) = ((i as f32 + draw(i, j, own)) * side, (j as f32 + draw(i, j, own + 1)) * side);
+                if self.land.is_bare(x, z) {
+                    continue;
+                }
                 let y = self.land.height(x, z);
                 let tries = if own == 930 { 6 } else { 1 };
                 let mut found = (0..tries).filter_map(|k| match own {

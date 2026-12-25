@@ -11,6 +11,7 @@ const LINES := {
 	plan = "Okay. Water, food, fire. Then answers.",
 	light = "What is that? A light… going straight up. Somebody put that there.",
 	hill = "It's gone. So it only shows at night. That hill, then.",
+	cave = "The light came from in here… And something is breathing.",
 	weather = "The sky is turning. I do not want to be out on the water for this.",
 	leaving = "Nobody knows what's out there. Me least of all. Let's go.",
 }
@@ -81,6 +82,8 @@ func notice(delta: float) -> void:
 		say("light")
 	if "light" in said and not "hill" in said and _lasting("hill", beacon.shine <= 0.0 and sky.day_light() > 0.4 and beacon.in_sight(_game.camera.global_position), 3.0, delta):
 		say("hill")
+	if not "cave" in said and _lasting("cave", _game.landscape.cave.holds(player.position) and _game.landscape.cave.daylight(player.position) < 0.08, 1.5, delta):
+		say("cave")
 	var bad: bool = sky.wind.length() > 11.0 or sky.here.rain > 6.0
 	if not "weather" in said and _lasting("weather", bad and player.boat == null and player.position.y < 12.0, 5.0, delta):
 		say("weather")

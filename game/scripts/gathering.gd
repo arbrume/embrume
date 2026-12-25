@@ -94,7 +94,7 @@ func _content(cell: Vector2i) -> Dictionary:
 	var x := (cell.x + dice(cell, 1)) * CELL
 	var z := (cell.y + dice(cell, 2)) * CELL
 	var y := landscape.world.height(x, z)
-	if y < -1.1:
+	if y < -1.1 or landscape.world.bare(x, z):
 		return {}
 	var ground := landscape.world.ground(x, z)
 	# Nothing lies in the beds of the streams.

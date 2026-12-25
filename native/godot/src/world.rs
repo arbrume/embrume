@@ -8,6 +8,7 @@ use embrume_world::climate::{Biome, latitude, seasonality};
 use embrume_world::grid::{DEPTH, Grid, WIDTH, cell_of, gap, smoothstep, wrap};
 use embrume_world::pack::{MAP_CELLS, MAPS, Meta, PACK, TEMPERATURE, TILE, TILES, Tree, read_trees};
 
+use crate::cave::Clearing;
 use crate::edges;
 
 /// What the threads share of a world.
@@ -21,6 +22,8 @@ pub struct Land {
     pub first: Vec<u32>,
     /// The trees by tile; a felled tree has no height.
     pub trees: RwLock<Vec<Tree>>,
+    /// Ground kept clear of plants and rocks: the mouth of the cave.
+    pub bare: RwLock<Option<Clearing>>,
     /// Hash of the heights and of the trees: a saved game only fits the world it was made in.
     pub mark: u64,
 }
@@ -54,6 +57,7 @@ impl Land {
             canopy: bytemuck::pod_collect_to_vec(&canopy),
             first,
             trees: RwLock::new(trees),
+            bare: RwLock::default(),
         })
     }
 
@@ -94,6 +98,11 @@ impl Land {
         let at = |i: f32, j: f32| f32::from(self.canopy[cell_of((u.floor() + i + 0.5) * cell, (v.floor() + j + 0.5) * cell, MAPS)][3]);
         let ice = (at(0.0, 0.0) * (1.0 - s) + at(1.0, 0.0) * s) * (1.0 - t) + (at(0.0, 1.0) * (1.0 - s) + at(1.0, 1.0) * s) * t;
         ice / PACK
+    }
+
+    /// Whether nothing may grow or lie at a place.
+    pub fn is_bare(&self, x: f32, z: f32) -> bool {
+        self.bare.read().is_ok_and(|b| b.as_ref().is_some_and(|b| b.holds(x, z)))
     }
 
     /// Range of the trees of a tile.
@@ -169,6 +178,12 @@ impl EmbrumeWorld {
     #[func]
     fn felt_depth(&self, x: f32, z: f32) -> f32 {
         self.land.as_ref().map_or(0.0, |l| l.felt_depth(x, z))
+    }
+
+    /// Whether the ground is kept clear, as in the mouth of the cave.
+    #[func]
+    fn bare(&self, x: f32, z: f32) -> bool {
+        self.land.as_ref().is_some_and(|l| l.is_bare(x, z))
     }
 
     #[func]
@@ -327,7 +342,7 @@ impl EmbrumeWorld {
 
     /// Standing trees within `radius`, at their copy nearest to the place: (x, z, height, id) each.
     #[func]
-    fn trees_near(&self, x: f32, z: f32, radius: f32) -> PackedVector4Array {
+    pub fn trees_near(&self, x: f32, z: f32, radius: f32) -> PackedVector4Array {
         let Some(l) = &self.land else { return PackedVector4Array::new() };
         let Ok(trees) = l.trees.read() else { return PackedVector4Array::new() };
         let mut out = PackedVector4Array::new();

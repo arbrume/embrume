@@ -28,7 +28,7 @@ void vertex() {
 	vec4 seen = PROJECTION_MATRIX * VIEW_MATRIX * vec4(xz.x, low, xz.y, 1.0);
 	bool aside = abs(seen.x) > seen.w + 2.0 + 2.0 * PROJECTION_MATRIX[0][0];
 	// Most cells hold no tuft: they stop here, before the costly readings.
-	if (light < 0.25 || away > reach.y || away < reach.x * 0.8 || low < 2.0 || aside) {
+	if (light < 0.25 || away > reach.y || away < reach.x * 0.8 || low < 2.0 || aside || cave_rim(xz) < 0.5) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	} else {
 		float y = land_height(xz);

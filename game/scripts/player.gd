@@ -94,7 +94,7 @@ func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
 	sky = air
 	camera = eye
 	_build_hand()
-	_torch.light_color = Color(1.0, 0.62, 0.28)
+	_torch.light_color = Color(1.0, 0.71, 0.44)
 	_torch.omni_range = 14.0
 	_torch.light_energy = 0.0
 	_torch.shadow_enabled = true
@@ -284,7 +284,7 @@ func eye_forward() -> Vector3:
 	var reach := from.distance_to(_head)
 	for k in 14:
 		var at := from + ahead * (reach + k * 0.15)
-		if k == 13 or at.y < landscape.world.height(at.x, at.z):
+		if k == 13 or landscape.buried(at):
 			return (at - _head).normalized()
 	return ahead
 
@@ -320,7 +320,12 @@ func advance(delta: float) -> void:
 	var stroke := sin(_swing * PI) if absf(blow) < 0.01 else blow if now != "spear" else 0.0
 	_hand.position.z = -0.62 - 0.45 * (blow if now == "spear" else 0.0)
 	_hand.rotation_degrees = Vector3(-18 - 75 * stroke, 12, -14 + 20 * stroke + 62.0 * float(fighting.guard))
-	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0) * float(not has("lamp"))) if (has("torch") or has("lamp")) and sky.day_light() < 0.35 and not swimming else 0.0, delta * 6.0)
+	_torch.light_energy = move_toward(_torch.light_energy, 2.6 * (0.9 + 0.1 * sin(time * 17.0) * float(not has("lamp"))) if (has("torch") or has("lamp")) and in_dark() and not swimming else 0.0, delta * 6.0)
+
+
+## Whether a torch helps where the castaway is.
+func in_dark() -> bool:
+	return minf(sky.day_light(), landscape.cave.daylight(_head)) < 0.35
 
 
 ## Places the camera: at the eyes, or behind them as far as ground, trunks and sea leave room.
@@ -355,6 +360,8 @@ func _film(delta: float) -> void:
 
 ## The lowest place for the camera: over the ground, and over the waves.
 func _floor(at: Vector3) -> float:
+	if landscape.cave.holds(_head):
+		return minf(landscape.cave.rock.height(at.x, at.z) + 0.3, _head.y)
 	var ground := landscape.world.height(at.x, at.z) + 0.3
 	return maxf(ground, landscape.sea_height(at.x, at.z, time) + 0.6) if ground < 3.0 else ground
 
@@ -362,6 +369,10 @@ func _floor(at: Vector3) -> float:
 ## Share of the way between two places that is free of ground, trunks and roofs.
 func _room(from: Vector3, to: Vector3) -> float:
 	var free := crafting.under_roof(from, to)
+	if landscape.cave.near(from) or landscape.cave.near(to):
+		free = minf(free, landscape.cave.rock.free_way(from, to, 0.22))
+		if landscape.cave.holds(from):
+			return free
 	for k in range(1, 13):
 		var at := from.lerp(to, k / 12.0)
 		if at.y < landscape.world.height(at.x, at.z) + 0.2 or woods.in_trunk(at, 0.2) or landscape.forest.holds(at, 0.15):
@@ -422,9 +433,9 @@ func _pose(delta: float) -> void:
 
 ## Direction of the ground under a foot near the castaway, and its height as w.
 func _ground(at: Vector3) -> Vector4:
-	var land := landscape.world.height(at.x, at.z)
-	var top := maxf(crafting.building.foothold(at, landscape.forest.stand(at).y), landscape.ice.top(at))
-	var up := Vector3.UP if top > land + 0.02 else landscape.world.normal(at.x, at.z)
+	var land := landscape.ground_at(at)
+	var top := maxf(crafting.building.foothold(at, landscape.rest(at).y), landscape.ice.top(at))
+	var up := Vector3.UP if top > land + 0.02 else landscape.slant(at)
 	return Vector4(up.x, up.y, up.z, top)
 
 
@@ -438,7 +449,7 @@ func _tread(pace: float) -> void:
 
 func _walk(delta: float) -> void:
 	var floe := landscape.ice.top(position)
-	var ground := maxf(landscape.world.height(position.x, position.z), floe)
+	var ground := maxf(landscape.ground_at(position), floe)
 	var sea := landscape.sea_height(position.x, position.z, time) if ground < 3.0 else -100.0
 	swimming = sea - maxf(ground, position.y) > 1.25 and sea - ground > 1.35
 	var input := Vector2.ZERO if busy or fighting.helpless() else Input.get_vector("left", "right", "forward", "back")
@@ -447,7 +458,7 @@ func _walk(delta: float) -> void:
 	# Walking into a storm wears one out.
 	var against := storm.against(way)
 	_working = running or against > 0.25 or (swimming and input != Vector2.ZERO)
-	var slope := Vector3.UP if floe > -INF or crafting.building.under(position) else landscape.world.normal(position.x, position.z)
+	var slope := Vector3.UP if floe > -INF or crafting.building.under(position) else landscape.slant(position)
 	_wanted = Vector3.ZERO
 	_wade = 0.0
 	if swimming:
@@ -491,11 +502,13 @@ func _walk(delta: float) -> void:
 	velocity = fighting.carried(velocity)
 	position += velocity * delta
 	# Low rocks and trunks are stepped on, the others stop the walker.
-	var rest: Vector3 = landscape.ice.stand(landscape.forest.stand(position), position.y, delta)
+	var rest: Vector3 = landscape.ice.stand(landscape.rest(position), position.y, delta)
 	position.x = rest.x
 	position.z = rest.z
 	ground = crafting.building.stand(position, rest.y)
 	var ceiling := crafting.building.ceiling(position)
+	if landscape.cave.holds(position):
+		ceiling = minf(ceiling, landscape.cave.rock.roof(position))
 	if velocity.y > 0.0 and position.y + 1.8 > ceiling:
 		velocity.y = 0.0
 		position.y = maxf(ceiling - 1.8, ground)
@@ -516,8 +529,11 @@ func _walk(delta: float) -> void:
 			_airborne = true
 	if blow > 0.0:
 		hurt(blow, null, "a fall")
-	_push_out_of_trunks()
-	position = landscape.landmarks.push_out(stations.push_out(beacon.push_out(crafting.push_out(position))))
+	if not landscape.cave.holds(position):
+		_push_out_of_trunks()
+		position = landscape.landmarks.push_out(stations.push_out(beacon.push_out(crafting.push_out(position))))
+	if landscape.cave.near(position):
+		position = landscape.cave.rock.push_out(position)
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
 	_head = position + Vector3(0, EYES + (0.0 if third else 0.035 * sin(_bob * 4.2)), 0)
 	_gaze = Basis.from_euler(Vector3(pitch + fighting.tilt.x, yaw, fighting.tilt.y))
@@ -597,8 +613,10 @@ func _live(delta: float) -> void:
 	var rain: float = 0.0 if cover.roof else sky.here.rain
 	soaked = clampf(soaked + pace * (rain * 0.004 - 0.004 - 0.03 * fire), 0.0, 1.0)
 	var gale: float = sky.wind.length() * (1.0 - 0.85 * cover.walls) * (1.0 - storm.lee)
+	# Deep in the rock the air keeps the mean of the year.
+	var air := lerpf(landscape.world.ground(position.x, position.z).x, sky.here.temperature - lapse, landscape.cave.openness(position))
 	# What the skin feels: the wind counts more in wet clothes.
-	felt = sky.here.temperature - lapse - gale * (0.35 + 0.65 * soaked) - 6.0 * soaked + 22.0 * fire
+	felt = air - gale * (0.35 + 0.65 * soaked) - 6.0 * soaked + 22.0 * fire
 	felt += Clothes.warmth(self)
 	if heart > 0.0:
 		felt += 9.0
@@ -688,6 +706,9 @@ func offer() -> Dictionary:
 		return lost
 	if boat:
 		return {text = "Leave the boat", act = leave}
+	var table := landscape.cave.offer(self)
+	if not table.is_empty():
+		return table
 	var cell: Variant = gathering.aimed(_head, eye_forward())
 	if cell != null:
 		var kind := gathering.kind_of(cell)

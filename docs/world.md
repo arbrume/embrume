@@ -203,6 +203,28 @@ from 30 m on. `EmbrumeWorld.current(x, z)` gives it for whatever floats: the dra
 against the water, and swimmers are carried along. The sea shader gets it by rows and draws the lines
 of foam from it.
 
+## The cave (`cave.rs` in both crates, `cave.gd`, `cave.gdshader`)
+
+`Cave` describes the hollow by a distance: negative in the air, positive in the rock, in a frame of its own
+(along the way in, aside, up). Everything asks that one description: the mesh, the walls that stop people and
+the camera, the floor, the daylight. A world with sites (`docs/data.md`) tells the
+threshold, and `Cave::find_at` fits the mouth close to it. In an older one `Cave::find` looks on the slope below
+the beacon for a place where the ground fits the mouth, enough rock covers the hall, and no water and few trees
+are in the way.
+
+- **The ground** stays a height map. `terrain.gdshader` leaves out what `cave_rim` calls open, in the
+  shadows too, and `cave.gdshader` leaves out the rock that would stand above the ground.
+  Boulders frame the edge, and the trees that would hide the mouth from below are left out.
+- **What stands where**: `Landscape.ground_at(place)` and `slant(place)` know the floor of the cave from the
+  hill over it. `EmbrumeWorld.height(x, z)` always means the hill; `Landscape.land_at` gives the one of the
+  two that an animal stands on.
+- **Light**: the share of the sky that comes in is worked out once by spreading it through the hollow, and
+  given to the shaders as `cave_light`. A shader calls `daylight()` for it, and `sun_in_cave()`.
+- **Inside**, where the open is out of sight, forest, grass, terrain, sea and sun are not drawn.
+
+The red mark on the table is the nearest large island whose climate is that of the northern woods
+(`isles.rs`), so it follows the world too.
+
 ## Around the world (`crossing.gd`, `horizon.gdshaderinc`)
 
 The world repeats from west to east. The place of a thing is true when its x lies in

@@ -7,7 +7,7 @@ extends Node
 const BUS := "Music"
 ## Pieces by mood, without `.mp3`.
 const PIECES := {
-	waking = ["waking"], island = ["island"], beacon = ["beacon"], storm = ["storm"],
+	waking = ["waking"], island = ["island"], beacon = ["beacon"], boss = ["boss"], storm = ["storm"],
 	sail = ["sail_open", "sail_fair"], sail_dawn = ["sail_dawn"], sail_evening = ["sail_evening"], sail_night = ["sail_night"],
 	sail_becalmed = ["sail_becalmed"], sail_fog = ["sail_fog"], sail_rising = ["sail_rising"], sail_heavy = ["sail_heavy"],
 	sail_land = ["sail_land"],
@@ -54,9 +54,11 @@ static func loudness(share: float) -> void:
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(share, 0.0001)))
 
 
-## The mood for what is `here`: aboard, landfall and light as yes or no, wind in m/s, rain in
+## The mood for what is `here`: fight, aboard, landfall and light as yes or no, wind in m/s, rain in
 ## mm/h, fog and day from 0 to 1, and the hour. The limits are chosen by judgement.
 static func mood_of(here: Dictionary) -> String:
+	if here.get("fight", false):
+		return "boss"
 	if not here.aboard:
 		if here.wind > 13.0 or here.rain > 6.0:
 			return "storm"
@@ -84,7 +86,7 @@ static func mood_of(here: Dictionary) -> String:
 static func breaks(from: String, to: String) -> bool:
 	if from == "waking":
 		return false
-	return from.begins_with("sail") != to.begins_with("sail") or to in ["storm", "sail_heavy", "sail_land"] or from in ["storm", "sail_heavy"]
+	return from.begins_with("sail") != to.begins_with("sail") or to in ["boss", "storm", "sail_heavy", "sail_land"] or from in ["boss", "storm", "sail_heavy"]
 
 
 func begin(which: String) -> void:
@@ -119,6 +121,9 @@ func advance(delta: float, here: Dictionary) -> void:
 		# Going aboard or into a storm does not wait for the end of a long silence.
 		if (want.begins_with("sail") or want == "storm") and _held > 6.0:
 			_rest = minf(_rest, REST_AT_SEA[1])
+		if want == "boss":
+			begin(want)
+			return
 		if _rest <= 0.0 and want != "" and _held > 3.0:
 			begin(want)
 		return
@@ -131,8 +136,8 @@ func advance(delta: float, here: Dictionary) -> void:
 			_rest = 1.5
 		return
 	_voice.volume_db = move_toward(_voice.volume_db, LEVEL + (UNDER_VOICE if hushed else 0.0), delta * 8.0)
-	if want != mood and _held > 8.0 and breaks(mood, want):
-		_leaving = 5.0
+	if want != mood and _held > (0.0 if want == "boss" else 8.0) and breaks(mood, want):
+		_leaving = 1.0 if want == "boss" else 5.0
 
 
 ## Land rises ahead of a boat that had none about it: true for the two minutes after.

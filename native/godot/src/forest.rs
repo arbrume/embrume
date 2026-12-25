@@ -195,6 +195,15 @@ impl EmbrumeForest {
         }
     }
 
+    /// Looks at the ground anew, after a part of it was cleared.
+    #[func]
+    fn refresh(&mut self) {
+        if let Some(p) = &self.placer {
+            p.scenery.forget();
+        }
+        self.last = None;
+    }
+
     /// The tufts of grass that give fibre around a place: cell, foot, kind and height.
     #[func]
     fn tufts(&self, at: Vector3, reach: f32) -> Array<VarDictionary> {
