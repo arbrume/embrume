@@ -45,7 +45,7 @@ const NECK: [f32; 2] = [1.25, 2.6];
 /// Where the slab stands that shuts the neck.
 pub const DOOR: f32 = 69.4;
 
-fn hash3(x: i32, y: i32, z: i32, seed: u32) -> f32 {
+pub fn hash3(x: i32, y: i32, z: i32, seed: u32) -> f32 {
     (hash(x, z, seed ^ (y as u32).wrapping_mul(0x27D4_EB2F)) >> 8) as f32 / 16_777_216.0
 }
 
@@ -125,7 +125,24 @@ fn blocks() -> Vec<Block> {
             let half = [half * (0.8 + 0.6 * r(k, 4)), half * (0.55 + 0.4 * r(k, 5)), half];
             Some(Block { at: [a, s, HALL[2] + bumps(a, s) + 0.55 * half[1]], half, yaw: r(k, 6) * PI, lean: 0.7 * (r(k, 7) - 0.5) })
         })
+        .chain(rubble())
         .collect()
+}
+
+/// Small blocks along the walls of the passage.
+fn rubble() -> impl Iterator<Item = Block> {
+    let r = |k: usize, d: i32| hash3(k as i32, d, 6, 911);
+    (0..34).map(move |k| {
+        let along = 1.5 + 5.0 * (k as f32 + r(k, 0)) / 34.0;
+        let (w, share) = (along as usize - 1, along.fract());
+        let at = [0, 1, 2, 3].map(|i| WAY[w][i] + (WAY[w + 1][i] - WAY[w][i]) * share);
+        let half = 0.13 + 0.22 * r(k, 1) * r(k, 2);
+        // Measured across the way, which runs askew.
+        let askew = ((WAY[w + 1][1] - WAY[w][1]) / (WAY[w + 1][0] - WAY[w][0])).hypot(1.0);
+        let s = at[1] + (at[3] + 0.1) * askew * if r(k, 3) < 0.5 { -1.0 } else { 1.0 };
+        let half = [half * (0.8 + 0.7 * r(k, 4)), half * (0.55 + 0.4 * r(k, 5)), half];
+        Block { at: [at[0], s, at[2] + bumps(at[0], s) + 0.4 * half[1]], half, yaw: r(k, 6) * PI, lean: 0.8 * (r(k, 7) - 0.5) }
+    })
 }
 
 impl Block {
@@ -156,7 +173,8 @@ fn hollow(p: [f32; 3], fallen: &[Block]) -> f32 {
         let (da, ds) = (t[0] - f[0], t[1] - f[1]);
         let k = (((a - f[0]) * da + (s - f[1]) * ds) / (da * da + ds * ds)).clamp(0.0, 1.0);
         let at = [0, 1, 2, 3, 4].map(|i| f[i] + (t[i] - f[i]) * k);
-        join(arch((a - at[0]).hypot(s - at[1]), h - at[2] - bump, at[3], at[4]), at[2], 0.8);
+        let half = at[3] + 0.35 * noise([a / 2.7, 0.0, s / 2.4], 71);
+        join(arch((a - at[0]).hypot(s - at[1]), h - at[2] - bump, half, at[4]), at[2], 0.8);
     }
     let v = h - HALL[2] - bump;
     let from = |c: [f32; 2]| (a - c[0]).hypot(s - c[1]);

@@ -82,7 +82,7 @@ func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
 	sky = air
 	camera = eye
 	_build_hand()
-	_torch.light_color = Color(1.0, 0.62, 0.28)
+	_torch.light_color = Color(1.0, 0.71, 0.44)
 	_torch.omni_range = 14.0
 	_torch.light_energy = 0.0
 	_torch.shadow_enabled = true

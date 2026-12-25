@@ -148,7 +148,7 @@ static func board(size: Vector3, shift := 0.0, straw := false) -> ArrayMesh:
 		var corners := [-u - v, u - v, u + v, -u + v]
 		var order := [0, 1, 2, 0, 2, 3] if u.cross(v).dot(n) < 0.0 else [0, 2, 1, 0, 3, 2]
 		for k: int in order:
-			var p: Vector3 = corners[k] * half
+			var p: Vector3 = (corners[k] + n) * half
 			tool.set_normal(n)
 			var across := p.dot(v)
 			if not straw:

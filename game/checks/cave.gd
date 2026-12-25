@@ -165,6 +165,7 @@ func shelter() -> void:
 	check(not game.rain.emitting, "no rain falls inside")
 	check(player.soaked < 0.01, "clothes stay dry")
 	check(game.landscape.sounds.aims.wind < -30.0 and game.landscape.sounds.aims.rain < -25.0, "the storm is faint: wind %.0f dB, rain %.0f dB" % [game.landscape.sounds.aims.wind, game.landscape.sounds.aims.rain])
+	var faint: float = game.landscape.sounds.aims.wind
 	check(cave._reverb.wet > 0.25, "sounds echo")
 	check(player.velocity.length() < 0.1 and game.storm.against(Vector3(-1, 0, 0)) == 0.0, "no gust inside")
 	check(not game.landscape.forest.visible, "the open is not drawn")
@@ -177,7 +178,8 @@ func shelter() -> void:
 	stand(cave.places.passage[0])
 	await wait(4.0)
 	check(game.rain.emitting and game.landscape.forest.visible, "outside it still rains, and the woods are back")
-	check(game.landscape.sounds.aims.wind > -20.0, "the storm is loud again")
+	var loud: float = game.landscape.sounds.aims.wind
+	check(loud > faint + 12.0, "the storm is loud again: wind %.0f dB" % loud)
 	game.sky.forced = {}
 
 
@@ -199,6 +201,7 @@ func refuse() -> void:
 func lost() -> void:
 	put(cave.places.hall + cave._aside() * 4.0)
 	var at := player.position
+	player.gain("stick", 5)
 	player.hurt(500.0, null, "a trial")
 	await wait(0.5)
 	check(game.fallen.markers.size() == 1, "a bundle was left")
@@ -247,8 +250,8 @@ func chamber() -> void:
 	check(reached > 1.5, "it sank, and one walks in: %.1f m past it" % reached)
 	put(cave.places.chamber - cave.places.inward * 0.9)
 	look_at_point(cave._table.global_position + Vector3(0, 0.9, 0))
-	await wait(1.0)
 	player.third = false
+	await wait(1.0)
 	await picture("table")
 	var offer: Dictionary = player.offer()
 	check(offer.has("act") and offer.text.contains("table"), "it can be read: %s" % offer.get("text", "nothing"))
@@ -267,7 +270,6 @@ func save() -> void:
 	var had := cave.written()
 	check(Saving.write(game), "saved in the cave")
 	stand(game.crafting.home)
-	game.bears.killed.erase(GreatBear.NAME)
 	cave.restore({})
 	check(cave.clue == null and not cave.opened and cave.rock.shut, "a new game has a shut chamber")
 	check(Saving.read(game), "read back")
@@ -278,9 +280,9 @@ func save() -> void:
 
 func fight() -> void:
 	cave.guard.process_mode = Node.PROCESS_MODE_INHERIT
-	game.bears.killed.erase(GreatBear.NAME)
 	cave.restore({})
 	player.health = 100.0
+	player.gain("torch")
 	put(cave.places.passage[5])
 	await wait(1.0)
 	check(not cave.fighting(), "it sleeps while one stays in the passage")
@@ -293,6 +295,7 @@ func fight() -> void:
 
 ## Pictures from outside and inside, each with the mean time of the graphics card.
 func see() -> void:
+	cave.guard.process_mode = Node.PROCESS_MODE_INHERIT
 	game.playing = false
 	game.hud.visible = false
 	player.visible = false
@@ -311,13 +314,13 @@ func see() -> void:
 		await _shot("out-far-%s" % hour[0], over.call(mouth - way * 28.0 + side * 9.0, 3.0), mouth + up * 2.0, hour[1], false)
 		await _shot("out-near-%s" % hour[0], over.call(mouth - way * 9.0 + side * 2.0, 1.7), mouth + up * 1.6 + way * 2.0, hour[1], hour[0] == "night")
 		await _shot("sill-%s" % hour[0], mouth - way * 1.5 + side * 1.0 + up * 1.7, passage[2] + up * 1.4, hour[1], true)
-		await _shot("look-out-%s" % hour[0], passage[1] + way * 5.0 + side * -1.5 + up * 1.6, mouth + up * 1.6, hour[1], false)
+		await _shot("look-out-%s" % hour[0], passage[1].lerp(passage[2], 0.6) + up * 1.5, mouth + up * 1.8, hour[1], false)
 	var day := fair(10.0)
 	await _shot("bend", passage[2] + up * 1.7, passage[3] + up * 1.2, day, true)
 	await _shot("bend-2", passage[4] + up * 1.7, passage[5] + up * 1.3, day, true)
 	await _shot("hall", passage[6] + up * 1.7, hall + up * 2.0, day, true)
 	await _shot("hall-dark", passage[6] + up * 1.7, hall + up * 2.0, day, false)
-	await _shot("hall-wall", hall + up * 1.7, hall + side * 14.0 + up * 2.0, day, true)
+	await _shot("hall-wall", hall + side * 4.0 - way * 3.0 + up * 1.7, hall + side * 14.0 + up * 2.0, day, true)
 	await _shot("hall-lit", hall - way * 12.0 + side * 3.0 + up * 3.5, hall + way * 6.0 + up * 1.0, day, true, 60.0)
 	await _shot("heap", hall + (side * 0.62 + way * 0.36) * 10.5 + up * 1.8, hall + (side * 0.86 + way * 0.5) * 10.5, day, true)
 

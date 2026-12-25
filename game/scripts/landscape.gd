@@ -185,6 +185,14 @@ func rock_material() -> Material:
 	return _materials["rock"]
 
 
+## The same rock, of boulders on the hill.
+func boulder_material() -> Material:
+	if not _materials.has("boulder"):
+		_materials["boulder"] = rock_material().duplicate()
+		_materials["boulder"].set_shader_parameter("loose", true)
+	return _materials["boulder"]
+
+
 func _picture(path: String) -> Texture2D:
 	var image := Image.load_from_file("%s/%s.png" % [_data, path])
 	image.generate_mipmaps()

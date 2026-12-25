@@ -34,12 +34,11 @@ func _arena() -> void:
 		_middle = clearing(15.0)
 	game.sky.speed = 0.0
 	game.sky.hours = floorf(game.sky.hours / 24.0) * 24.0 + 11.0
-	game.bears.killed.erase(GreatBear.NAME)
-	var pillars: Array[Dictionary] = []
+	var pillars: Array[Vector3] = []
 	for k in 4:
 		var at := _middle + Vector3(cos(k * TAU / 4 + 0.5), 0, sin(k * TAU / 4 + 0.5)) * 7.5
 		at.y = game.world.height(at.x, at.z)
-		pillars.append({at = at, radius = 0.8})
+		pillars.append(Vector3(at.x, 0.8, at.z))
 		var stone := MeshInstance3D.new()
 		stone.mesh = CylinderMesh.new()
 		stone.mesh.top_radius = 0.7
@@ -150,7 +149,7 @@ func _careful() -> void:
 		# The far side of the pillar that is closest.
 		var best := Vector3.ZERO
 		for p in _great.pillars:
-			var behind: Vector3 = p.at + ((p.at - _great.at) * Vector3(1, 0, 1)).normalized() * 1.7
+			var behind: Vector3 = p + ((p - _great.at) * Vector3(1, 0, 1)).normalized() * 1.7
 			if best == Vector3.ZERO or behind.distance_to(player.position) < best.distance_to(player.position):
 				best = behind
 		_keys((best - player.position) * Vector3(1, 0, 1), true)
@@ -228,24 +227,19 @@ func leaves() -> void:
 
 func stays() -> void:
 	_arena()
+	var deaths := [0]
+	_great.died.connect(func() -> void: deaths[0] += 1)
+	check(not _great.awake and not _great.dead, "it sleeps")
 	for blow in 80:
 		_great.bear.struck(22.0, game.player.position)
 		if _great.mood == "dead":
 			break
-	check(_great.mood == "dead", "it dies")
+	check(_great.dead and deaths[0] == 1, "it dies, and says so once")
 	await wait(3.0)
-	var copy := "user://great-%d.json" % OS.get_process_id()
-	check(Saving.write(game, copy), "saved")
-	game.bears.killed = {}
-	Saving.read(game, copy)
-	var pillars := _great.pillars
-	_great.queue_free()
-	_great = GreatBear.new()
-	game.add_child(_great)
-	_great.setup(game.landscape, game.player, _middle, 13.0, pillars)
+	_again()
 	stand(_middle + Vector3(0, 0, 2.6))
 	await wait(0.5)
-	check(_great.mood == "dead", "it is dead in the game read back")
+	check(_great.dead, "it is dead in the game read back")
 	look_at_point(_great.at + Vector3(0, 0.6, 0))
 	await picture("dead")
 	var offer: Dictionary = game.player.offer()
@@ -253,12 +247,17 @@ func stays() -> void:
 	if offer.has("act"):
 		offer.act.call()
 	check(game.player.has("great_claw") and game.player.has("hide", 6) and game.player.has("bear_fat"), "it leaves hides, fat and a claw")
-	Saving.write(game, copy)
-	game.bears.killed = {}
-	Saving.read(game, copy)
+	_again()
+	await wait(0.3)
+	check(_great.dead and _great.bear == null, "and nothing is left of it once taken")
+
+
+## Puts another in its place, from what is saved of it.
+func _again() -> void:
+	var state: Dictionary = JSON.parse_string(JSON.stringify(_great.written()))
+	var pillars := _great.pillars
+	_great.queue_free()
 	_great = GreatBear.new()
 	game.add_child(_great)
 	_great.setup(game.landscape, game.player, _middle, 13.0, pillars)
-	await wait(0.3)
-	check(_great.bear == null, "and nothing is left of it once taken")
-	DirAccess.remove_absolute(copy)
+	_great.restore(state)

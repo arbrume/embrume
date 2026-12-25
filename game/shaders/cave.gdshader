@@ -4,6 +4,9 @@ render_mode cull_back, diffuse_burley;
 #include "res://shaders/land.gdshaderinc"
 #include "res://shaders/covers.gdshaderinc"
 
+// A boulder that lies on the ground of the hill.
+uniform bool loose = false;
+
 varying vec3 world;
 varying vec3 facing;
 
@@ -16,7 +19,7 @@ void vertex() {
 void fragment() {
 	float open = min(COLOR.r, daylight(world));
 	// What stands out over the ground of the hill is not there.
-	if (open > 0.02 && world.y > land_height(world.xz) + 0.04) {
+	if (!loose && open > 0.02 && world.y > land_height(world.xz) + 0.04) {
 		discard;
 	}
 	float away = distance(CAMERA_POSITION_WORLD, world);
@@ -42,9 +45,13 @@ void fragment() {
 	}
 	// Broken stone and dirt on the floor.
 	float level = smoothstep(0.62, 0.86, n.y + 0.25 * (fine - 0.5));
+	if (loose) {
+		s.color = mix(s.color * mix(0.62, 0.9, broad), vec3(0.09, 0.11, 0.045), level * smoothstep(0.35, 0.65, fine) * 0.75);
+		level = 0.0;
+	}
 	if (level > 0.0) {
 		Surface dirt = read_layer(MUD, world.xz, away);
-		dirt.color *= vec3(0.62, 0.58, 0.54);
+		dirt.color = mix(dirt.color, vec3(dot(dirt.color, vec3(0.33))), 0.55) * 0.75;
 		dirt = over(dirt, read_layer(SCREE, world.xz, away), smoothstep(0.35, 0.62, fractal(world.xz / 3.1 + 9.0)));
 		s = over(s, dirt, level);
 	}

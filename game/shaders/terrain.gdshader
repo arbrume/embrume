@@ -86,7 +86,7 @@ void fragment() {
 	}
 	// Rock where the soil slides off, scree below it.
 	float bare = smoothstep(0.20, 0.34, slope + (patchy - 0.5) * 0.18);
-	bare = max(bare, smoothstep(2.6, 0.7, rim + 2.2 * (patchy - 0.5)));
+	bare = max(bare, smoothstep(1.9, 0.5, rim + 3.0 * (patchy - 0.5) + 1.2 * (fine - 0.5)));
 	float stones = smoothstep(0.13, 0.22, slope + (fine - 0.5) * 0.12) * (1.0 - bare) * (1.0 - 0.6 * shade);
 	if (stones > 0.0) {
 		s = over(s, read_layer(SCREE, here.xz, away), stones * 0.8);
@@ -108,6 +108,8 @@ void fragment() {
 		r.color *= mix(0.72, 1.12, strata);
 		// Lichen and moss on wet rock.
 		r.color = mix(r.color, vec3(0.10, 0.12, 0.05), smoothstep(0.5, 0.9, moist) * smoothstep(0.45, 0.75, fine) * 0.6);
+		// Old rock about the mouth of the cave, stained by what grows on it.
+		r.color *= mix(0.55, 1.0, smoothstep(0.0, 4.0, rim + 2.0 * (fine - 0.5)));
 		s = over(s, r, bare);
 	}
 	// Snow lies where the air stays cold.

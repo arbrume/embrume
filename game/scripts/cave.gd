@@ -23,7 +23,7 @@ var places := {}
 ## Whether the way to the chamber is open, and the island that the table tells of, once it was read.
 var opened := false
 var clue: Variant = null
-## The great bear of the hall. That it was killed is known to `Bears`.
+## The great bear of the hall.
 var guard: GreatBear
 
 var _player: Player
@@ -59,6 +59,7 @@ func setup(land: Landscape, top: Vector3, beach: Vector3) -> void:
 	walls.mesh = rock.mesh()
 	walls.material_override = land.rock_material()
 	add_child(walls)
+	_frame_mouth()
 	_furnish()
 	_scratch()
 	_shut_chamber()
@@ -113,6 +114,20 @@ func _aside() -> Vector3:
 
 
 # What lies about.
+
+
+func _frame_mouth() -> void:
+	var kit := Kit.new()
+	var stone := _landscape.boulder_material()
+	var k := 0
+	for b: Vector4 in rock.boulders():
+		k += 1
+		var flat := 0.85 + 0.5 * fposmod(k * 0.618, 1.0)
+		var turn := Basis.from_euler(Vector3(0.3 * sin(k * 1.7), k * 2.4, 0.3 * cos(k * 2.9)))
+		kit.add(Shapes.stone(b.w, k, 24), Transform3D(turn.scaled_local(Vector3(1.0, flat, 0.8)), Vector3(b.x, b.y, b.z)), [stone])
+	var stones := MeshInstance3D.new()
+	stones.mesh = kit.mesh()
+	add_child(stones)
 
 
 func _bone(kit: Kit, at: Transform3D, long: float, thick: float, pale: Material) -> void:
@@ -204,7 +219,7 @@ func _claws() -> Array[ImageTexture]:
 func _scratch() -> void:
 	var pictures := _claws()
 	var passage: PackedVector3Array = places.passage
-	for k: Array in [[1, 1.0, 1.9], [2, -1.0, 2.1], [3, 1.0, 2.2], [4, -1.0, 2.4], [4, 1.0, 1.7], [5, -1.0, 2.2]]:
+	for k: Array in [[1, 1.0, 1.2], [2, -1.0, 2.1], [3, 1.0, 2.2], [4, -1.0, 2.4], [4, 1.0, 1.7], [5, -1.0, 2.2]]:
 		var from: Vector3 = passage[k[0]] + Vector3(0, k[2], 0)
 		var along := passage[mini(k[0] + 1, 6)] - passage[k[0] - 1]
 		var way: Vector3 = along.cross(Vector3.UP).normalized() * k[1]
@@ -401,41 +416,33 @@ func populate(player: Player) -> void:
 	if guard:
 		guard.free()
 	guard = GreatBear.new()
-	guard.ground = rock
 	add_child(guard)
-	var stones: Array[Dictionary] = []
-	for p: Vector3 in places.pillars:
-		stones.append({at = Vector3(p.x, rock.height(p.x, p.z), p.z), radius = p.y})
-	guard.setup(_landscape, player, places.hall, places.arena, stones)
-	guard.changed.connect(func(mood: String, _phase: int) -> void:
-		if mood == "dead":
-			open())
+	guard.setup(_landscape, player, places.hall, places.arena, places.pillars)
+	guard.died.connect(open)
 	for voice in guard.find_children("*", "AudioStreamPlayer3D", true, false):
 		voice.bus = BUS
 
 
-func _killed() -> bool:
-	return _player != null and _player.bears != null and _player.bears.killed.has(GreatBear.NAME)
-
-
 ## Whether the fight goes on, for the music.
 func fighting() -> bool:
-	return guard != null and not guard.mood in ["asleep", "returns", "dead"]
+	return guard != null and guard.awake
 
 
 func written() -> Dictionary:
-	return {opened = opened, clue = null if clue == null else [clue.x, clue.y, clue.z]}
+	return {opened = opened, clue = null if clue == null else [clue.x, clue.y, clue.z], guard = guard.written() if guard else {}}
 
 
-## Takes back what `written` gave, after the list of dead bears was read.
+## Takes back what `written` gave.
 func restore(saved: Dictionary) -> void:
 	if not there:
 		return
-	opened = saved.get("opened", false) or _killed()
+	opened = saved.get("opened", false)
 	_sunk = float(opened)
 	rock.shut = not opened
 	_place_slab()
 	var at: Variant = saved.get("clue")
 	clue = null if at == null else Vector3(at[0], at[1], at[2])
-	if guard and guard.mood == "dead" and not _killed():
+	if guard and guard.dead:
 		populate(_player)
+	if guard:
+		guard.restore(saved.get("guard", {}))

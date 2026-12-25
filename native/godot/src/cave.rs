@@ -1,8 +1,9 @@
 //! The cave of the first island for the scripts: its walls, its floor and its light.
 use std::sync::Arc;
 
-use embrume_world::cave::{ARENA, CELL, CELLS, CHAMBER, Cave, DOOR, HALL, LIGHT_CELL, LIGHTS, LOW};
+use embrume_world::cave::{ARENA, CELL, CELLS, CHAMBER, Cave, DOOR, HALL, LIGHT_CELL, LIGHTS, LOW, hash3};
 use embrume_world::climate::Biome;
+use embrume_world::grid::smoothstep;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, Image, image};
 use godot::prelude::*;
@@ -17,6 +18,8 @@ const BODY: [f32; 3] = [0.62, 1.1, 1.6];
 struct Site {
     land: Arc<Land>,
     cave: Cave,
+    /// Boulders about the mouth, on the ground of the hill: x, y, z and radius.
+    boulders: Vec<Vector4>,
 }
 
 impl Site {
@@ -77,7 +80,8 @@ impl EmbrumeCave {
         let trees = |x: f32, z: f32| near.iter().filter(|t| (t[0] - x).hypot(t[1] - z) < 6.0).count();
         let Some((at, inward, side)) = Cave::find(height, wet, trees, [top.x, top.z]) else { return false };
         let cave = Cave::new(height, at, inward, side);
-        let site = Site { land: land.clone(), cave };
+        let mut site = Site { land: land.clone(), cave, boulders: Vec::new() };
+        site.boulders = site.frame_mouth();
         let mouth = Vector3::from_array(site.cave.mouth);
         let in_way: Vec<i64> = world
             .bind()
@@ -154,6 +158,13 @@ impl EmbrumeCave {
         let mut place = at;
         for _ in 0..12 {
             let mut push = Vector3::ZERO;
+            for b in &s.boulders {
+                let off = Vector3::new(place.x - b.x, 0.0, place.z - b.z);
+                let room = 0.8 * b.w + 0.27 - off.length();
+                if room > 0.0 && off.length() > 0.01 && (place.y - b.y).abs() < 0.8 * b.w && !s.holds(place) {
+                    push += off.normalized() * room.min(0.3);
+                }
+            }
             for up in BODY {
                 let p = place + Vector3::UP * up;
                 let room = s.clearance(p, self.shut);
@@ -310,6 +321,12 @@ impl EmbrumeCave {
         Image::create_from_data(n as i32, m as i32, false, image::Format::RF, &PackedByteArray::from(bytemuck::cast_slice::<f32, u8>(&rims)))
     }
 
+    /// Boulders that stand about the mouth: x, y, z and radius of each.
+    #[func]
+    fn boulders(&self) -> PackedVector4Array {
+        self.site.iter().flat_map(|s| s.boulders.iter().copied()).collect()
+    }
+
     /// The nearest large island of the cool woods from a place, or the nearest large one.
     #[func]
     fn next_island(world: Gd<EmbrumeWorld>, from: Vector3) -> Vector3 {
@@ -377,6 +394,26 @@ impl Clearing {
 }
 
 impl Site {
+    /// Boulders along the edge of the mouth, the large ones over its brow, none in the way in.
+    fn frame_mouth(&self) -> Vec<Vector4> {
+        let mut out: Vec<Vector4> = Vec::new();
+        for k in 0..900 {
+            let r = |d: i32| hash3(k, d, 7, 911);
+            let p = [-2.5 + 13.5 * r(0), 16.0 * (r(1) - 0.5), 0.0];
+            let brow = smoothstep(1.0, 4.5, p[0]);
+            // The first come large, the others fill in between.
+            let radius = if k < 300 { 0.75 + 0.35 * r(2) + brow * (0.55 + 0.7 * r(3)) } else { 0.2 + 0.5 * r(2) * r(3) };
+            let w = self.world(p);
+            let rim = self.rim(w.x, w.z);
+            let clear = out.iter().all(|b| (b.x - w.x).hypot(b.z - w.z) > 0.62 * (b.w + radius));
+            let sill = p[0] < 0.8 && p[1].abs() < 3.4;
+            if (0.5 * radius..0.5 * radius + if k < 300 { 0.6 } else { 1.8 }).contains(&rim) && clear && !sill {
+                out.push(Vector4::new(w.x, self.land.height(w.x, w.z) - 0.05 * radius, w.z, radius));
+            }
+        }
+        out
+    }
+
     fn clearing(&self) -> Clearing {
         Clearing { mouth: [self.cave.mouth[0], self.cave.mouth[2]], inward: self.cave.inward }
     }
