@@ -12,7 +12,9 @@ use crate::spring::{Fading, Following, exp, log, share, smooth};
 /// Seconds between two searches when the way to go stays the same.
 const LOOK: f32 = 0.15;
 /// Seconds after which half the difference between two joined movements is gone.
-const JOIN: f32 = 0.09;
+pub const JOIN: f32 = 0.07;
+/// The same for a deed that cuts short another one.
+const CUT: f32 = 0.09;
 /// How much faster or slower than captured a movement may be played, and its strides be.
 const HASTE: [f32; 2] = [0.8, 1.3];
 const STRIDE: [f32; 2] = [0.35, 1.6];
@@ -429,10 +431,10 @@ impl Mover {
         let going = self.library.sample(d.clip, d.at, &mut done);
         self.build.fit(&mut done);
         for (k, f) in self.rests.iter_mut().enumerate() {
-            f.advance(JOIN, dt);
+            f.advance(CUT, dt);
             done.turns[k] = exp(f.at) * done.turns[k];
         }
-        self.drop.advance(JOIN, dt);
+        self.drop.advance(CUT, dt);
         done.hips += self.drop.at;
         self.done = done.clone();
         // A smaller person makes up in the air for what the steps are shorter.

@@ -5,15 +5,17 @@
 use glam::{Vec2, Vec3};
 
 use crate::library::Library;
+use crate::mover::JOIN;
 
-/// Numbers that describe a moment: both feet and their speeds, speed of the hips, then the path
-/// and the heading at three moments to come, and how much of what comes at once is poor.
-pub const WIDE: usize = 28;
+/// Numbers that describe a moment: how both feet join, speed of the hips, how much of what comes
+/// at once is poor, then the path and the heading at three moments to come; the rest is empty.
+pub const WIDE: usize = 24;
+const BAD: usize = 9;
+const TO_COME: usize = 10;
 /// Moments ahead at which the path is compared, in seconds.
 pub const AHEAD: [f32; 3] = [0.2, 0.45, 0.8];
 /// Weight of each group of numbers.
-const FEET: f32 = 0.75;
-const SWING: f32 = 1.0;
+const FEET: f32 = 1.5;
 const HIPS: f32 = 1.0;
 const PATH: f32 = 1.4;
 const HEADING: f32 = 1.2;
@@ -76,19 +78,18 @@ impl Index {
                 for (j, at) in places[k].iter().enumerate() {
                     let root = Vec3::new(pace.x, 0.0, pace.y) + pace.z * Vec3::Y.cross(*at);
                     let speed = (places[next][j] - *at) * library.rate + root;
-                    if j < 2 {
-                        put(&mut m, 6 * j, &at.to_array());
-                        put(&mut m, 6 * j + 3, &speed.to_array());
-                    } else {
-                        put(&mut m, 12, &speed.to_array());
-                    }
+                    // How far a foot drifts while a join fades out, after D. Holden,
+                    // Inertialization Transition Cost (2022): one number for its place and speed.
+                    let y = 2.0 * std::f32::consts::LN_2 / JOIN;
+                    let v = if j < 2 { *at * 2.0 / y + speed / (y * y) } else { speed };
+                    put(&mut m, 3 * j, &v.to_array());
                 }
                 for (j, s) in AHEAD.iter().enumerate() {
                     let (at, heading) = onward(library, c, clip.first + k, *s);
-                    put(&mut m, 15 + 4 * j, &[at.x, at.y, heading.x, heading.y]);
+                    put(&mut m, TO_COME + 4 * j, &[at.x, at.y, heading.x, heading.y]);
                 }
                 let soon = k..(k + SOON).min(clip.count);
-                m[27] = soon.filter(|j| library.poor(clip.first + j)).count() as f32 / SOON as f32;
+                m[BAD] = soon.filter(|j| library.poor(clip.first + j)).count() as f32 / SOON as f32;
                 of_frame[clip.first + k] = moments.len() as u32;
                 moments.push(m);
                 frames.push(((clip.first + k) as u32, c as u16));
@@ -111,11 +112,11 @@ impl Index {
     /// The posture of a moment going another way.
     pub fn question(&self, posture: usize, way: &Way) -> Moment {
         let mut q = self.moments[posture];
-        q[27] = 0.0;
+        q[BAD] = 0.0;
         for j in 0..3 {
             let v = [way.at[j].x, way.at[j].y, way.heading[j].x, way.heading[j].y];
             for (i, x) in v.iter().enumerate() {
-                let k = 15 + 4 * j + i;
+                let k = TO_COME + 4 * j + i;
                 q[k] = (x - self.mean[k]) * self.scale[k];
             }
         }
@@ -173,15 +174,13 @@ fn measure(moments: &[Moment]) -> (Moment, Moment) {
             scale[*k] = weight / s;
         }
     };
-    for f in [0, 6] {
-        group(&[f, f + 1, f + 2], FEET);
-        group(&[f + 3, f + 4, f + 5], SWING);
-    }
-    group(&[12, 13, 14], HIPS);
-    for j in [15, 19, 23] {
+    group(&[0, 1, 2], FEET);
+    group(&[3, 4, 5], FEET);
+    group(&[6, 7, 8], HIPS);
+    for j in [TO_COME, TO_COME + 4, TO_COME + 8] {
         group(&[j, j + 1], PATH);
         group(&[j + 2, j + 3], HEADING);
     }
-    (mean[27], scale[27]) = (0.0, POOR);
+    (mean[BAD], scale[BAD]) = (0.0, POOR);
     (mean, scale)
 }
