@@ -24,6 +24,7 @@ var crafting: Crafting
 
 var angling: Angling
 var herds: Herds
+var bears: Bears
 var beacon: Beacon
 
 var bag := {}
@@ -529,6 +530,7 @@ func swing() -> void:
 	var tree: Variant = woods.aimed(_head, eye_forward())
 	if tree != null:
 		landscape.sounds.chop()
+		bears.noise(position, 25.0)
 		woods.strike(tree, position)
 
 
@@ -544,6 +546,8 @@ func offer() -> Dictionary:
 			body.act("take")
 			landscape.sounds.pick()}
 	var prey := herds.offer(sight(), ahead())
+	if prey.is_empty() and bears:
+		prey = bears.offer(sight(), ahead())
 	if not prey.is_empty():
 		return prey
 	var thing := crafting.thing(_head, eye_forward())
