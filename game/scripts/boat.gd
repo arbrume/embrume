@@ -171,6 +171,7 @@ func _physics_process(delta: float) -> void:
 	mass = _dry_mass + bilge + load_mass
 	apply_central_force(Vector3.DOWN * mass * GRAVITY)
 	var wet := _float(delta)
+	landscape.ice.stop(self)
 	_resist(wet)
 	_steer(wet)
 	_sail(delta)
@@ -184,7 +185,7 @@ func _float(delta: float) -> float:
 	for c in _columns:
 		var bottom: Vector3 = frame * (c.at as Vector3)
 		var ground := landscape.world.height(bottom.x, bottom.z)
-		var level := landscape.sea.height(bottom.x, bottom.z, maxf(-ground, 0.0), time)
+		var level := landscape.sea.height(bottom.x, bottom.z, landscape.world.felt_depth(bottom.x, bottom.z), time)
 		var arm := bottom - global_position
 		var speed := linear_velocity + angular_velocity.cross(arm)
 		var height: float = c.top - c.at.y

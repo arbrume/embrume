@@ -332,14 +332,15 @@ func _tread(pace: float) -> void:
 
 
 func _walk(delta: float) -> void:
-	var ground := landscape.world.height(position.x, position.z)
+	var floe := landscape.ice.top(position)
+	var ground := maxf(landscape.world.height(position.x, position.z), floe)
 	var sea := landscape.sea_height(position.x, position.z, time) if ground < 3.0 else -100.0
 	swimming = sea - maxf(ground, position.y) > 1.25 and sea - ground > 1.35
 	var input := Vector2.ZERO if busy else Input.get_vector("left", "right", "forward", "back")
 	var way := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var running := Input.is_action_pressed("run") and stamina > 2.0 and input != Vector2.ZERO
 	_working = running or (swimming and input != Vector2.ZERO)
-	var slope := Vector3.UP if crafting.building.under(position) else landscape.world.normal(position.x, position.z)
+	var slope := Vector3.UP if floe > -INF or crafting.building.under(position) else landscape.world.normal(position.x, position.z)
 	if swimming:
 		var pace := 1.5 if running else 0.9
 		velocity.x = lerpf(velocity.x, way.x * pace, 1.0 - exp(-3.0 * delta))
@@ -371,7 +372,7 @@ func _walk(delta: float) -> void:
 	var blow := 0.0
 	position += velocity * delta
 	# Low rocks and trunks are stepped on, the others stop the walker.
-	var rest: Vector3 = landscape.forest.stand(position)
+	var rest: Vector3 = landscape.ice.stand(landscape.forest.stand(position), position.y, delta)
 	position.x = rest.x
 	position.z = rest.z
 	ground = crafting.building.stand(position, rest.y)

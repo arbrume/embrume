@@ -15,9 +15,10 @@ It is a demo and test bed for Arbrume, not a finished game: fish and deer are th
 
 The world is made by simulation rather than painted:
 
-- **Land.** An archipelago with mountains on a map of 16 × 16 km, shaped by uplift and river erosion.
+- **Land.** Archipelagos with mountains on a round world of 33 × 16 km, shaped by uplift and river erosion:
+  sail east long enough and you come back from the west. Shelves of ice close it in the north and the south.
 - **Climate.** Temperature from latitude and height, rain from the prevailing winds and the
-  relief. The map squeezes 74° N to 11° N into its 16 km.
+  relief. The map squeezes 78° N to 78° S into its 16 km.
 - **Forests.** Arbrume's ecosystem model grows 28 real species for 250 years; they compete for
   light, water and warmth. A world holds more than three million trees, each with its own place,
   height and species, and each can be felled.
@@ -33,7 +34,7 @@ You need Rust, Godot 4.7, and Python with NumPy and Pillow. From the root:
 cargo build --release --manifest-path native/Cargo.toml
 mkdir -p game/bin && cp native/target/release/embrume_godot.dll game/bin/
 
-native/target/release/worldgen 21 WORLD            # 3 minutes
+native/target/release/worldgen 21 WORLD            # 6 minutes
 native/target/release/flora WORLD DATA/flora      # 5 minutes
 python tools/ground.py TEXTURES DATA/ground       # Poly Haven textures, see the script
 
@@ -50,6 +51,7 @@ cargo test --release --manifest-path native/Cargo.toml
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/play.gd  # plays by itself, two minutes; --parts=build,sail,save plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/mouse.gd  # the captured mouse, some seconds
 godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/sounds.gd  # steps on every ground, one minute; --record=FOLDER keeps what is heard
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/ice.gd  # boats against the ice, a swimmer on a floe; --parts=look,air --pictures=FOLDER takes pictures of the ice and the islands
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/floor.gd  # rocks, stumps, fallen trunks, mushrooms; --pictures=FOLDER shows each
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/plants.gd --pictures=FOLDER  # the small plants up close
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera

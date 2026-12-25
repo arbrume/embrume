@@ -195,6 +195,9 @@ impl Scenery {
         }
         let at = Land::cell(x, z);
         let (biome, wet) = (self.land.biome[at], f32::from(self.land.ground[at][3]) / 255.0);
+        if self.land.canopy[at][3] == u8::MAX {
+            return None;
+        }
         let n = self.slope(x, z);
         // Rocks gather on slopes, along streams and in fields some tens of meters wide.
         let field = (0.35 + 2.4 * (fbm(x, z, 34.0, 2, 953) + 0.15).max(0.0)).min(2.4);

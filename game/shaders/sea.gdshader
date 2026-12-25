@@ -18,12 +18,24 @@ uniform mat4 hull_frames[HULLS];
 uniform vec3 hull_sizes[HULLS];
 uniform int hull_count = 0;
 
+// Share of floes in the last channel.
+uniform sampler2D canopy_map : filter_linear, repeat_enable;
+
 varying vec2 rest;
 varying float lift;
 varying vec3 world;
 
 float floor_depth(vec2 xz) {
 	return -land_height_fast(xz);
+}
+
+float pack(vec2 xz) {
+	return textureLod(canopy_map, on_map(xz), 0.0).a * 1.275;
+}
+
+// Depth as the waves feel it: they die down among the floes (`Land::felt_depth`).
+float felt_depth(vec2 xz) {
+	return max(floor_depth(xz), 0.0) * (1.0 - 0.998 * smoothstep(0.15, 0.7, pack(xz)));
 }
 
 // The section of `Shapes.hull`.
@@ -56,7 +68,7 @@ float breaker(vec2 now, float depth) {
 
 void vertex() {
 	rest = clipmap(VERTEX, MODEL_MATRIX[3].xyz);
-	float depth = max(floor_depth(rest), 0.0);
+	float depth = felt_depth(rest);
 	float away = distance(CAMERA_POSITION_WORLD.xz, rest);
 	vec3 d = vec3(0.0);
 	for (int i = 0; i < WAVES; i++) {
@@ -87,6 +99,8 @@ void fragment() {
 	}
 	float away = distance(CAMERA_POSITION_WORLD, world);
 	float depth = floor_depth(rest);
+	float felt = felt_depth(rest);
+	float floes = pack(rest);
 	// Slope and folding of the surface from every wave the eye can separate.
 	vec2 slope = vec2(0.0);
 	float fold = 1.0;
@@ -95,7 +109,7 @@ void fragment() {
 	for (int i = 0; i < WAVES; i++) {
 		vec4 w = waves[i];
 		float k = length(w.xy);
-		float a = w.z * tanh(k * max(depth, 0.0) * 1.6);
+		float a = w.z * tanh(k * felt * 1.6);
 		float seen = smoothstep(0.32, 0.10, k * texel / 6.2832);
 		float angle = dot(w.xy, rest) + w.w;
 		slope -= w.xy * a * sin(angle) * seen;
@@ -110,6 +124,7 @@ void fragment() {
 	float near = exp(-away / 160.0);
 	vec2 r4 = texture(ripples, rest.yx / 71.0 - wind_drift.wz * 0.03 + 0.61).xy * 2.0 - 1.0;
 	slope += ((r1 + r2) * 0.24 * near + r3 * 0.20 * exp(-away / 420.0) + r4 * 0.12 * exp(-away / 1100.0)) * breeze;
+	slope *= 1.0 - 0.75 * smoothstep(0.1, 0.6, floes);
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	bool below = !FRONT_FACING;
@@ -163,6 +178,12 @@ void fragment() {
 	float foam = smoothstep(0.72, 0.92, lace + max(break_line, shore) * 0.45) * smoothstep(0.0, 0.35, break_line + shore);
 	foam = clamp(foam + smoothstep(0.05, 0.0, behind) * 0.3, 0.0, 1.0);
 	foam *= exp(-away / 2500.0);
+	if (floes > 0.0) {
+		// Crumbs of ice and slush between the floes, which are not drawn from afar.
+		float crumbs = smoothstep(0.60, 0.70, lace + 0.13 * min(floes, 1.0)) * smoothstep(0.02, 0.3, floes);
+		float slush = 0.10 * smoothstep(0.3, 0.8, floes);
+		foam = max(foam, mix(max(0.8 * crumbs, slush), min(1.25 * floes, 1.0), smoothstep(5000.0, 6000.0, away)));
+	}
 
 	float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(view, below ? -n : n), 0.0, 1.0), 5.0);
 	vec3 through = (bottom * passed + body * (1.0 - passed)) * (1.0 - f);
@@ -174,7 +195,7 @@ void fragment() {
 		through = bottom * crossed + scattered * day * 6.0 * (1.0 - crossed);
 		SPECULAR = 0.0;
 	}
-	ALBEDO = vec3(0.82, 0.86, 0.88) * foam;
+	ALBEDO = mix(vec3(0.82, 0.86, 0.88), vec3(0.50, 0.55, 0.60), clamp(2.0 * floes, 0.0, 1.0)) * foam;
 	EMISSION = through * (1.0 - foam);
 	ROUGHNESS = mix(ROUGHNESS, 0.9, foam);
 	// The first centimeters of water fade in, so that no hard line cuts the sand.

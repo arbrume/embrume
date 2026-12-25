@@ -1,5 +1,5 @@
 //! `worldgen SEED OUT_DIR`: generates a world, with maps to look at. `YEARS` in the
-//! environment sets the age of the forests; with 0 it stops at the map of the biomes.
+//! environment sets the age of the forests; with 0 it stops at the heights and the map of the biomes.
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -28,6 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     draw_biomes(&small, &climate, &water, &out)?;
     let years = std::env::var("YEARS").map_or(250, |y| y.parse().unwrap_or(250));
     if years == 0 {
+        std::fs::write(out.join("heights.bin"), bytemuck::cast_slice(&heights.v))?;
         return Ok(());
     }
     let forests = forest::grow(&heights, &climate, &water, years, &mut |w, n| {

@@ -29,7 +29,7 @@ func _field(side: int, spacing: float, reach: Vector2, blades: int) -> void:
 	node.multimesh = multi
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-9000, -500, -9000), Vector3(18000, 2500, 18000))
+	node.custom_aabb = AABB(Vector3(-40000, -500, -9000), Vector3(80000, 2500, 18000))
 	add_child(node)
 
 
