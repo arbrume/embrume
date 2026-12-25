@@ -101,6 +101,7 @@ func fight() -> void:
 	stand(clearing(8.0))
 	player.bag["axe"] = 1
 	player.yaw = 0.0
+	player._facing = 0.0
 	await wait(1.0)
 	for deed: String in ["strike", "dodge", "dodge_left", "dodge_right", "dodge_back", "block", "stagger", "fall", "rise"]:
 		var from := player.position

@@ -44,7 +44,7 @@ const DEEDS := {
 ## Movements of the whole body that go on, and the second at which they begin.
 const STATES := {swim = 0.0, float = 0.0, sit = 0.0, fall = 0.0, jump = 0.13, paddle = 0.0, steer = 0.0, hoist = 0.0}
 ## What the left hand holds too, and where on the handle: the axe and the rod.
-const PAIRED := {axe = -0.25, rod = 0.21}
+const PAIRED := {axe = -0.25, rod = -0.20}
 
 static var _movements: Movements
 
@@ -267,7 +267,7 @@ func walk(delta: float, velocity: Vector3, wanted: Vector3, facing: float, airbo
 
 ## The left hand comes to the handle while the tool is used.
 func _both_hands() -> void:
-	var used := acting() and PAIRED.has(_tools_shown) and _deed in ["chop", "cast", "reel"]
+	var used := acting() and PAIRED.has(_tools_shown) and _deed in ["chop", "cast", "angle", "reel"]
 	_share = move_toward(_share, float(used), 0.12)
 	if _tool:
 		var held := (_tool.get_child(0) as Node3D).transform
