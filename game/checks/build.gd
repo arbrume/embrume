@@ -229,6 +229,15 @@ func furnish() -> void:
 			player.gain(item, made[2][item])
 		game.crafting.make(recipe(made[1]))
 		check(player.has(made[1]), "%s made at the %s" % [made[1], made[0]])
+	game.sky.hours = floorf(game.sky.hours / 24.0) * 24.0 + 22.0
+	var rest: Dictionary = game.crafting.offer(place("bed"))
+	check(rest.text.begins_with("Sleep") and rest.has("act"), "one can sleep in the bed: %s" % rest.text)
+	rest.act.call()
+	await wait(0.5)
+	check(game.player.lying != null and game.player.busy, "the castaway lies down")
+	await wait(Resting.OPEN + 0.5)
+	check(game.player.lying == null and not game.player.busy, "and is up again")
+	check(absf(fposmod(game.sky.hours, 24.0) - 7.0) < 0.5, "in the morning: %.1f h" % fposmod(game.sky.hours, 24.0))
 
 
 func place(kind: String) -> Dictionary:
