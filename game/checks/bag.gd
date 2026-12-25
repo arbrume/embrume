@@ -46,16 +46,25 @@ func fibre() -> void:
 	close.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(home) < b.at.distance_to(home))
 	print("      the closest is %.0f m away" % close[0].at.distance_to(home))
 	var got := 0
-	for t: Dictionary in close.slice(0, 8):
+	var tried := 0
+	for t: Dictionary in close:
+		if tried == 8:
+			break
 		stand(t.at + Vector3(0.9, 0, 0.6))
 		look_at_point(t.at + Vector3(0, t.height * 0.35, 0))
 		await wait(0.1)
 		if got == 0:
 			await picture("tuft")
 		var offer := player.offer()
+		# A stone beside the tuft goes before it.
+		if offer.get("text", "").begins_with("Take"):
+			continue
+		tried += 1
 		if offer.has("act") and offer.text.begins_with("Pluck"):
 			offer.act.call()
 			got += 1
+		else:
+			print("      not plucked at %s: %s" % [t.at, offer.get("text", "nothing in reach")])
 	check(got >= 7 and player.bag.get("fibre", 0) >= got, "plucked %d of 8 tufts: %s" % [got, player.bag])
 	check(game.landscape.forest.tufts(home, 60.0).size() == close.size() - got, "what is plucked is gone")
 	var file := OS.get_user_data_dir() + "/bag-check.json"

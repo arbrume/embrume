@@ -10,7 +10,7 @@ extends Node3D
 static var restarted := false
 
 var data := "C:/embrume/data-4"
-var folder := "C:/embrume/worlds/w21r"
+var folder := "C:/embrume/night/world/w21s"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()
@@ -323,13 +323,13 @@ func first_beach() -> Vector3:
 	var best := Vector3(0, -INF, 0)
 	var score := -INF
 	for k in 60000:
-		var at := Vector2(random.randf_range(-2700, 500), random.randf_range(-4900, -3700))
+		var at := Vector2(random.randf_range(-2700, 500), random.randf_range(-4300, -2950))
 		var y := world.height(at.x, at.y)
 		if y < 1.2 or y > 2.2:
 			continue
 		var flat := world.normal(at.x, at.y).y
 		var ground := world.ground(at.x, at.y)
-		var worth := flat * 30.0 + minf(ground.y, 0.6)
+		var worth := flat * 30.0 + minf(ground.y, 0.6) - (0.0 if landscape.footing(Vector3(at.x, y, at.y)) == "sand" else 4.0)
 		# Water deep enough for a boat close by.
 		for a in 8:
 			var d := -world.height(at.x + cos(a * PI / 4) * 32.0, at.y + sin(a * PI / 4) * 32.0)

@@ -5,6 +5,7 @@ mod air;
 mod edges;
 mod forest;
 mod ice;
+mod landmark;
 mod models;
 mod people;
 mod placing;

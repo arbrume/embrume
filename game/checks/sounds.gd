@@ -43,7 +43,9 @@ func run(main: Node) -> void:
 		var at := Vector3(random.randf_range(-12900, 12900), 0, random.randf_range(-7000, 7000))
 		if main.world.height(at.x, at.z) > 0.4:
 			var ground: String = main.landscape.footing(at)
-			if not found.has(ground) and main.landscape.footing(at + Vector3(0, 0, -6)) == ground:
+			# Uphill a stride is shorter.
+			var level: bool = ground == "stone" or absf(main.world.height(at.x, at.z - 6.0) - main.world.height(at.x, at.z)) < 1.5
+			if not found.has(ground) and level and main.landscape.footing(at + Vector3(0, 0, -6)) == ground:
 				found[ground] = at
 	print("sounds: grounds found ", found.keys())
 	# In calm air, for a storm slows the walk.

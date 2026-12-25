@@ -31,12 +31,32 @@ func _stage(off: Vector3) -> Dictionary:
 	game.herds.deer.clear()
 	game.sky.speed = 0.0
 	game.sky.hours = floorf(game.sky.hours / 24.0) * 24.0 + 12.0
-	var middle := clearing(16.0)
+	var middle := _open()
 	stand(middle)
 	var one := bears.add(middle + off)
 	one.hunger = 0.9
 	one.wait = 1.0
 	return one
+
+
+## A place near the first beach with ground that a bear walks on for 30 m about it, and few trees.
+func _open() -> Vector3:
+	var best := Vector3.INF
+	var score := INF
+	for k in 8000:
+		var p: Vector3 = _ground(game.crafting.home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 12.0)
+		if p.y < 2.2 or game.world.normal(p.x, p.z).y < 0.98 or not game.herds._walkable(p.x, p.z):
+			continue
+		var bad := 0.0
+		for j in 48:
+			var q := p + Vector3(cos(j * TAU / 16), 0, sin(j * TAU / 16)) * (10.0 + 10.0 * (j / 16))
+			bad += 5.0 * float(not game.herds._walkable(q.x, q.z)) + 0.05 * absf(game.world.height(q.x, q.z) - p.y)
+		if bad < score:
+			bad += 3.0 * game.world.trees_near(p.x, p.z, 8.0).size() + 0.5 * game.world.trees_near(p.x, p.z, 27.0).size()
+		if bad < score:
+			score = bad
+			best = p
+	return best
 
 
 func _ground(at: Vector3) -> Vector3:
