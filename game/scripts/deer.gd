@@ -35,6 +35,8 @@ static var _coats := {}
 
 var kind := ""
 var stag := false
+## Tells the herd of a blow: its amount, and the place it came from.
+var answer := Callable()
 
 var _skeleton: Skeleton3D
 var _bones := {}
@@ -74,6 +76,19 @@ func setup(which: String, male: bool) -> void:
 	# Hinds are a little smaller than stags.
 	scale = Vector3.ONE * look.size / TALL * (1.0 if male else 0.88)
 	pose(0.0, 0.0, "stand")
+
+
+func struck(amount: float, from: Vector3) -> void:
+	answer.call(amount, from)
+
+
+## The middle of the chest, and its radius.
+func middle() -> Vector3:
+	return global_position + Vector3(0, 0.95 * scale.y, 0)
+
+
+func girth() -> float:
+	return 0.42 * scale.y
 
 
 static func _coat(which: String) -> ShaderMaterial:

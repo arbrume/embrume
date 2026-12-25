@@ -114,6 +114,20 @@ func chop() -> void:
 	_play("chop", -4.0)
 
 
+## A blow on a body.
+func hit(volume := -4.0) -> void:
+	_play("hit", volume, 0.1)
+
+
+## Wood that gives way, and cloth that tears.
+func crack(volume := -6.0) -> void:
+	_play("crack", volume, 0.15)
+
+
+func tear(volume := -5.0) -> void:
+	_play("tear", volume, 0.1)
+
+
 func pick() -> void:
 	_play("step_grass", -12.0)
 

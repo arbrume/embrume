@@ -271,6 +271,8 @@ func use(key: String) -> void:
 		player.eat(key)
 	elif key in Player.TOOLS:
 		player.take_tool(Player.TOOLS.find(key))
+	elif key == "bandage":
+		player.fighting.bandage()
 	fill()
 
 

@@ -61,6 +61,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutorial.gd  # the tutorial, step by step
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/opening.gd  # the waking, the voice, the music, the light at night; --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/dying.gd  # what a death leaves on land and at sea, and where one wakes; --parts=ashore,asea,awkward,beds,kept plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/blows.gd  # blows given and taken, wounds, falls; --parts=rules,taken,wounds,given,deer,falls,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 godot --path game --write-movie FILM.avi --fixed-fps 60 -- --world=WORLD --data=DATA --new --script=res://checks/film.gd --who=man --takes=raft,sailing  # films staged shots, and prints the frames of each; --stills=FOLDER saves pictures of them instead
 ```
@@ -93,7 +94,8 @@ colours, the cut of the boots and the badges of the jacket, from:
 
 The deer in `game/animals` are made by `tools/deer.py` alone: `python tools/deer.py game/animals/deer.glb`.
 
-The icons in `game/icons` are cut out of painted sheets by `tools/icons.py`.
+The icons in `game/icons` are cut out of painted sheets by `tools/icons.py`; `tools/bound_icons.py`
+puts those of the bandage and the anchor stone together from them.
 
 The sounds in `game/sounds` are made by `tools/sounds.py`, which cuts, filters and mixes these recordings;
 wind, leaves, rain and surf are made by the script alone. RECORDINGS is the folder it reads, with the

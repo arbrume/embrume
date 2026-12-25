@@ -11,6 +11,7 @@ var _shown := -1
 var _place := Vector3.ZERO
 var _was := {}
 var _steps: Array[Dictionary] = []
+var _guarded := false
 
 
 func setup(game: Node) -> void:
@@ -31,6 +32,10 @@ func setup(game: Node) -> void:
 			done = func() -> bool: return player.meals > _was.meals},
 		{title = "Light a fire", text = func() -> String: return "Press B to build, 2 for the fires, and click where it should stand. The wheel changes what you build, R turns it.\n%s,  %s" % [count.call("stick", 8), count.call("stone", 6)],
 			done = func() -> bool: return crafting.places.any(func(p: Dictionary) -> bool: return p.get("fuel", 0.0) > 0.0)},
+		{title = "Guard yourself", text = func() -> String: return "Not everything here runs away. Take the axe with 1, hold the right button to raise it against a blow, and leap aside with Q. Wounds close with food, warmth and sleep, or with a bandage made of cloth.\n" + ("Now leap." if _guarded else "Raise the axe."),
+			done = func() -> bool:
+				_guarded = _guarded or player.fighting.guard
+				return _guarded and player.fighting.dodging()},
 		{title = "Catch a fish", text = func() -> String: return "Make a fishing rod of two sticks and a rope, and pick it with 2. Look at the water and click to cast. When the float goes under, click, then hold the button to reel in, and let go when the line strains.",
 			done = func() -> bool: return game.angling.landed > _was.landed},
 		{title = "Cook it", text = func() -> String: return "Stand by the fire and open the bag: fish, mussels and meat can be cooked there. Cooked food fills far better.",
@@ -47,6 +52,7 @@ func setup(game: Node) -> void:
 
 func start() -> void:
 	step = 0
+	_guarded = false
 	_shown = -1
 
 

@@ -7,7 +7,7 @@ boat takes you between islands.
 
 A new game asks who washes ashore, a man or a woman; the saved game keeps the answer, and
 **Change castaway** in the pause menu asks again. **Teach me the basics**, off unless you tick it there,
-starts a tutorial of ten short steps, from the first walk to the first night slept under a roof.
+starts a tutorial of eleven short steps, from the first walk to the first night slept under a roof.
 **Tutorial** in the pause menu starts or stops it at any time, and N skips a step.
 
 | Key | Action |
@@ -15,8 +15,11 @@ starts a tutorial of ten short steps, from the first walk to the first night sle
 | W A S D, mouse | walk, swim, look; paddle and steer aboard |
 | Shift, Space | run, jump |
 | E | take, open, feed a fire, turn a door, board or leave a boat, sleep |
-| Left button | use what is in the hand: strike with the axe, cast the line, throw the spear |
+| Left button | use what is in the hand: strike with the axe, cast the line, throw the spear or thrust it at what is close |
+| Right button, held | raise the axe, the spear or bare arms against a blow |
+| Q | leap aside, where W A S D point, or back |
 | 1, 2, 3 | take the axe, the fishing rod, the spear |
+| 4 | tie on a bandage |
 | B | build, and back |
 | N | skip a step of the tutorial |
 | Tab | bag and crafting |
@@ -59,6 +62,9 @@ dawn, crickets on warm nights and cicadas in the heat.
   mushrooms under trees, coconuts on warm beaches. Only the single brown mushrooms can be
   picked: the groups that grow in the woods are there to be looked at.
 - **Stamina** goes in running, swimming, chopping and paddling: a rested swimmer has 130 m in them.
+- **Wounds** of blows and falls take a dark piece off the health gauge, which does not fill until they close:
+  slowly while you are fed and warm, three times faster at rest by a fire, most of it in a night's sleep, or a
+  good part at once with a bandage, made of woven cloth. A meal gives some health back.
 - Dying brings you back to the last lean-to built or bed slept in that still stands, or to the first beach, with
   an empty bag.
 
@@ -119,8 +125,16 @@ need a boat. You can see them swim.
 
 Red and roe deer live in temperate and boreal woods, fallow deer around dry open woods, white-tailed deer in
 the savanna and the dry tropical forest, reindeer in the north. They see you move, hear you run and smell
-you downwind: come slowly, against the wind. A thrown spear brings one down; E takes meat and hide, and the
+you downwind: come slowly, against the wind. A thrown spear brings one down, an axe takes two or three
+blows; E takes meat and hide, and the
 spear back. A herd grows back four days after the last kill.
+
+## Blows
+
+Red at an edge of the picture tells where a blow came from. A hard one staggers you, a harder one throws you to
+the ground. A raised axe or spear holds back three quarters of a blow from the front, bare arms a third, and costs
+stamina; when you are too tired, the guard gives way. During a leap with Q nothing touches you. Falls hurt from
+about three meters.
 
 ## Boats
 

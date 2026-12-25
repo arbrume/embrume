@@ -32,6 +32,7 @@ var builder: Builder
 var fallen: Fallen
 ## Marks on the map: where bundles lie.
 var _marks := Control.new()
+var _wounds := ColorRect.new()
 ## What helps or ails the castaway.
 var _state := Label.new()
 var _bar := PanelContainer.new()
@@ -96,6 +97,11 @@ func _build_gauges(root: Control) -> void:
 		row.add_child(label)
 		row.add_child(bar)
 		column.add_child(row)
+		if g[0] == "health":
+			# What wounds take away is struck out from the right.
+			_wounds.color = Color(0.20, 0.03, 0.03, 0.85)
+			_wounds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.add_child(_wounds)
 		_gauges[g[0]] = bar
 
 
@@ -204,12 +210,12 @@ func _build_bar(root: Control) -> void:
 	_bar.offset_bottom = -26
 	_state = _label(15)
 	_state.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_state.position = Vector2(28, -290)
+	_state.position = Vector2(28, -304)
 	_state.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_state)
 	_tools = _label(15)
 	_tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_tools.position = Vector2(28, -262)
+	_tools.position = Vector2(28, -276)
 	_tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_tools)
 
@@ -255,6 +261,16 @@ func _build_map(root: Control) -> void:
 	_map.add_child(_marks)
 	_map.add_child(_marker)
 	root.add_child(_map)
+
+
+## What helps or ails the castaway now, in some words each.
+func _states() -> Array[String]:
+	var out: Array[String] = []
+	if player.fighting.wounds > 5.0:
+		out.append("Wounded" + ("   [4] bandage" if player.has("bandage") else ""))
+	if player.heart > 0.0:
+		out.append("Heartened, %d min" % ceili(player.heart / 60.0))
+	return out
 
 
 ## Where a place of the world is on the map.
@@ -372,7 +388,10 @@ func advance(delta: float) -> void:
 			_boat.text += "\nWater in the hull: %d kg" % roundi(boat.bilge)
 	else:
 		_boat.text = ""
-	_state.text = "" if player.heart <= 0.0 else "Heartened, %d min" % ceili(player.heart / 60.0)
+	var room: Vector2 = _gauges.health.size
+	_wounds.size = Vector2(room.x * player.fighting.wounds / 100.0, room.y)
+	_wounds.position = Vector2(room.x - _wounds.size.x, 0)
+	_state.text = "   ".join(_states())
 	_dial.queue_redraw()
 	_explore()
 	if map_open:

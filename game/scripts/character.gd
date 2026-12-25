@@ -119,6 +119,11 @@ func carry(pack: bool) -> void:
 				mesh.set_surface_override_material(k, _material(from) if pack else none)
 
 
+## Whether a movement to do once is known by this name.
+func knows(deed: String) -> bool:
+	return DEEDS.has(deed)
+
+
 ## Does something once, unless the legs are busy.
 func act(deed: String) -> void:
 	var part: Array = DEEDS[deed]

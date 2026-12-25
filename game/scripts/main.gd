@@ -97,7 +97,7 @@ func _bind_keys() -> void:
 	var keys := {
 		forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, run = KEY_SHIFT, use = KEY_E,
 		hoist = KEY_R, lower = KEY_F, bag = KEY_TAB, map = KEY_M, save = KEY_F5, faster = KEY_T,
-		view = KEY_V, build = KEY_B, remove = KEY_X, skip = KEY_N,
+		view = KEY_V, build = KEY_B, remove = KEY_X, skip = KEY_N, dodge = KEY_Q,
 	}
 	for action: String in keys:
 		if InputMap.has_action(action):
@@ -367,6 +367,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
 			player.swing()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		player.fighting.raise(event.pressed and not hud.bag_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	elif event.is_action_pressed("dodge"):
+		player.fighting.dodge()
 	elif event.is_action_pressed("use"):
 		var offer := player.offer()
 		if offer.has("act"):
@@ -384,6 +388,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		tutorial.skip()
 	elif event is InputEventKey and event.pressed and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_3:
 		player.take_tool(event.physical_keycode - KEY_1)
+	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_4:
+		player.fighting.bandage()
 	elif event.is_action_pressed("map"):
 		hud.open_map(not hud.map_open)
 	elif event.is_action_pressed("save"):

@@ -412,7 +412,8 @@ func sleep() -> void:
 	sky.hours += slept
 	sky.settle(player.position)
 	player.food = maxf(player.food - slept * 1.6, 5.0)
-	player.health = minf(player.health + 30.0, 100.0)
+	player.fighting.rest(minf(slept * 0.08, 0.75))
+	player.health = minf(player.health + 30.0, player.fighting.most())
 	player.stamina = 100.0
 	player.warmth = maxf(player.warmth, 55.0)
 	player.soaked = 0.0
