@@ -94,12 +94,16 @@ static func look(kind: String, land: Landscape) -> ArrayMesh:
 			var copper := kind == "copper_ore"
 			var rock := Landscape.plain(Color(0.25, 0.20, 0.16) if copper else Color(0.42, 0.39, 0.35))
 			var vein := Landscape.plain(Color(0.10, 0.42, 0.33) if copper else Color(0.05, 0.05, 0.06), 0.35 if not copper else 0.7)
-			kit.stone(Vector3(0, 0.12, 0), 0.62, 51 if copper else 52, rock).stone(Vector3(0.45, 0.05, 0.25), 0.36, 53, rock)
-			for k in 44:
-				var a := k * 2.4
-				var up := 0.05 + 0.90 * fposmod(k * 0.755, 1.0)
-				var r := sqrt(1.0 - up * up)
-				kit.add(Shapes.stone((0.075 if copper else 0.045) * (0.6 + 0.8 * fposmod(k * 0.43, 1.0)), 60 + k, 8), Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.4, 0.6, 1.0)), Vector3(cos(a) * r * 0.56, 0.12 + up * 0.36, sin(a) * r * 0.56)), [vein])
+			var which := 51 if copper else 52
+			kit.stone(Vector3(0, 0.12, 0), 0.62, which, rock).stone(Vector3(0.45, 0.05, 0.25), 0.36, 53, rock)
+			# The ore shows where the rock comes to the light, in patches.
+			var face: PackedVector3Array = Shapes.stone(0.62, which, 12).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for k in 60:
+				var at := face[(k * 37) % face.size()]
+				if at.y < -0.05 or sin(at.x * 7.0) + cos(at.z * 8.0 + at.y * 5.0) < -0.3:
+					continue
+				var size := (0.10 if copper else 0.05) * (0.6 + 0.8 * fposmod(k * 0.43, 1.0))
+				kit.add(Shapes.stone(size, 60 + k, 8), Transform3D(Basis(Vector3.UP, which * 2.4) * Basis(Quaternion(Vector3.UP, at.normalized())).scaled(Vector3(1.3, 0.35, 1.0)), Basis(Vector3.UP, which * 2.4) * at + Vector3(0, 0.12, 0)), [vein])
 		"cotton":
 			kit.add(_shrub(11, 0.75, 90, 0.05, Color(0.22, 0.28, 0.09)), Transform3D(), [Landscape.painted(0.8)])
 			var white := Landscape.plain(Color(0.93, 0.92, 0.87))

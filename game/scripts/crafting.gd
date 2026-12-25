@@ -43,8 +43,8 @@ func can_make(recipe: Dictionary) -> String:
 		return "missing: " + recipe.any
 	if recipe.has("tool") and not player.has(recipe.tool):
 		return "needs a " + Items.ALL[recipe.tool].name.to_lower()
-	if recipe.has("on") and Fitting.fits(recipe, self) == null:
-		return "needs a boat close by that has none yet: " + " or ".join(recipe.on.map(func(k: String) -> String: return Boat.KINDS[k].name.to_lower()))
+	if recipe.has("boats") and Fitting.fits(recipe, self) == null:
+		return "needs a boat close by that has none yet: " + " or ".join(recipe.boats.map(func(k: String) -> String: return Boat.KINDS[k].name.to_lower()))
 	if recipe.has("hours"):
 		return stations.problem(recipe.by, player.position)
 	if recipe.has("by") and not workshop(recipe.by):
@@ -88,9 +88,9 @@ func needs_of(recipe: Dictionary, times := 1) -> Array[Dictionary]:
 		out.append({icon = "timber", name = "Felled trunks nearby", have = "%.1f / %.1f m³" % [sum, recipe.timber], met = sum >= recipe.timber})
 	if recipe.has("tool"):
 		out.append(_counted(recipe.tool, Items.ALL[recipe.tool].name + ", kept", player.bag.get(recipe.tool, 0), 1))
-	if recipe.has("on"):
+	if recipe.has("boats"):
 		var there := Fitting.fits(recipe, self) != null
-		out.append({icon = recipe.on[-1], name = "A boat close by, without one", have = "yes" if there else "no", met = there})
+		out.append({icon = recipe.boats[-1], name = "A boat close by, without one", have = "yes" if there else "no", met = there})
 	if recipe.has("by"):
 		var near := stations.problem(recipe.by, player.position) == "" if recipe.has("hours") else workshop(recipe.by)
 		out.append({icon = recipe.by, name = Items.work(recipe.by) + (", ready" if recipe.has("hours") else " nearby"), have = "yes" if near else "no", met = near})
@@ -111,7 +111,7 @@ static func _counted(key: String, name: String, have: int, need: int) -> Diction
 func most(recipe: Dictionary) -> int:
 	if can_make(recipe) != "":
 		return 0
-	if recipe.has("place") or recipe.has("on"):
+	if recipe.has("place") or recipe.has("boats"):
 		return 1
 	var count := _sum(recipe.any) if recipe.has("any") else 999
 	if recipe.has("hours"):
@@ -167,7 +167,7 @@ func _make_one(recipe: Dictionary) -> int:
 		count += 1
 	for key: String in recipe.needs:
 		player.gain(key, -recipe.needs[key])
-	if recipe.has("on"):
+	if recipe.has("boats"):
 		Fitting.fit(Fitting.fits(recipe, self), recipe.key)
 		return 1
 	match recipe.get("place", ""):

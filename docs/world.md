@@ -105,7 +105,7 @@ the rules of `Graph.FOUND`: biomes, a belt of latitudes, a kind of place (the we
 wood, a beach, the trunk of a tree) and a share of the cells there. The shares are chosen by eye.
 
 Each station stands on its island at the site that `world.json` gives for its climate (`sites`), or else on the
-nearest level and open ground to the middle of the island. Its state (`Stations.all`) is kept apart from its look
+nearest level and open ground to the middle of the island, in the biomes of its raw things. Its state (`Stations.all`) is kept apart from its look
 (`ruins.gd`), and its load is done at an hour of the clock, near or far.
 
 ## Weather and sky (`weather.rs`, `sky.gdshader`, `clouds.gdshader`)

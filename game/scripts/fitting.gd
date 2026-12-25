@@ -13,7 +13,7 @@ const CLOSER := 7.0
 ## The boat close by that a recipe would improve, or null.
 static func fits(recipe: Dictionary, crafting: Crafting) -> Boat:
 	for boat in crafting.boats:
-		if boat.kind in recipe.on and not boat.fits.has(recipe.key) and boat.global_position.distance_to(crafting.player.position) < Boat.KINDS[boat.kind].length * 0.5 + 4.0:
+		if boat.kind in recipe.boats and not boat.fits.has(recipe.key) and boat.global_position.distance_to(crafting.player.position) < Boat.KINDS[boat.kind].length * 0.5 + 4.0:
 			return boat
 	return null
 

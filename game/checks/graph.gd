@@ -54,7 +54,7 @@ func _met(r: Dictionary, have: Dictionary) -> bool:
 		return false
 	if r.has("any") and not Graph.THINGS.keys().any(func(k: String) -> bool: return Graph.THINGS[k].get("sort", "") == r.any and have.has(k)):
 		return false
-	return not r.has("on") or r.on.any(func(k: String) -> bool: return have.has(k))
+	return not r.has("boats") or r.boats.any(func(k: String) -> bool: return have.has(k))
 
 
 ## Every name in the graph is that of something, with a picture and words.
@@ -73,7 +73,7 @@ func whole() -> void:
 			wrong.append("%s: made by %s" % [r.key, r.get("by", "")])
 		if r.has("after") and not Graph.THINGS.has(r.after):
 			wrong.append("%s: after %s" % [r.key, r.after])
-		if not Graph.THINGS.has(r.key) and not r.has("place") and not r.has("on"):
+		if not Graph.THINGS.has(r.key) and not r.has("place") and not r.has("boats"):
 			wrong.append("%s: made, but no thing" % r.key)
 	for kind: String in Graph.STATIONS:
 		names.call(kind, Graph.STATIONS[kind].mended)

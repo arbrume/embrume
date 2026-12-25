@@ -30,8 +30,8 @@ static func land_of(kind: String) -> Dictionary:
 	return Graph.LANDS.filter(func(l: Dictionary) -> bool: return l.key == Graph.STATIONS[kind].land)[0]
 
 
-## The place of a station: the site that the world has for its island, or else the nearest level and
-## open ground to the middle of it.
+## The place of a station: the site that the world has for its island, or else level and open ground
+## near the middle of it, in the country where its raw things are found.
 func _spot(kind: String, sites: Array) -> Dictionary:
 	var land := land_of(kind)
 	for site: Dictionary in sites:
@@ -40,6 +40,10 @@ func _spot(kind: String, sites: Array) -> Dictionary:
 			var place := Vector3(at[0], 0, at[-1])
 			place.y = landscape.world.height(place.x, place.z)
 			return {at = place, yaw = float(site.get("yaw", 0.0))}
+	var country := []
+	for rule: Dictionary in Graph.FOUND.values():
+		if rule.land == land.key and rule.has("biomes"):
+			country.append_array(rule.biomes.filter(func(b: int) -> bool: return b != 1))
 	var best := Vector3(land.about.x, 0, land.about.y)
 	var score := INF
 	for k in 9000:
@@ -47,7 +51,7 @@ func _spot(kind: String, sites: Array) -> Dictionary:
 		at.y = landscape.world.height(at.x, at.z)
 		if at.y < 4.0 or at.y > 60.0:
 			continue
-		var worth := _rough(at) * 200.0 + sqrt(k) * 0.4
+		var worth := _rough(at) * 200.0 + sqrt(k) * 0.4 + (0.0 if landscape.world.biome(at.x, at.z) in country else 60.0)
 		if worth < score and landscape.world.trees_near(at.x, at.z, 5.0).is_empty() and landscape.world.ground(at.x, at.z).w < 9.0:
 			score = worth
 			best = at

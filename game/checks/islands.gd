@@ -102,6 +102,10 @@ func work(kind: String) -> void:
 	await picture(kind + "_night")
 	var walked: Vector3 = game.stations.push_out(s.at + Vector3(0.2, 0, 0))
 	check(walked.distance_to(s.at) > what.room - 0.01, "nobody walks through it")
+	s.node.queue_free()
+	var before := Time.get_ticks_usec()
+	game.stations._build(kind)
+	print("      built in %.0f ms, once, from %.0f m" % [(Time.get_ticks_usec() - before) / 1000.0, Stations.NEAR])
 
 
 ## The closest of a raw thing to its station.
@@ -140,11 +144,11 @@ func seams() -> void:
 			offer = player.offer()
 			if offer.get("text", "").contains(Items.ALL[kind].name):
 				break
-		player.third = false
+		game.menu.values.third = false
 		await wait(1.0)
 		look_at_point(found.at + Vector3(0, 0.3, 0))
 		await picture("raw_" + kind)
-		player.third = true
+		game.menu.values.third = true
 		if rule.has("tool"):
 			check(not offer.has("act") and offer.get("text", "").contains("needs"), "%s: %s" % [kind, offer.get("text", "no offer")])
 			player.gain(rule.tool)
@@ -173,9 +177,9 @@ func tools() -> void:
 		dummy.got.clear()
 		dummy.global_position = player.position + Basis(Vector3.UP, player.yaw) * Vector3(0, 0, -1.8)
 		look_at_point(dummy.middle())
-		player.third = false
+		game.menu.values.third = false
 		await picture("bronze_" + weapon[1])
-		player.third = true
+		game.menu.values.third = true
 		player.swing()
 		await wait(1.1)
 		check(dummy.got.size() == 1 and is_equal_approx(dummy.got[0], weapon[2] * Blows.BRONZE), "and strikes harder: %s" % [dummy.got])

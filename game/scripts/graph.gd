@@ -218,7 +218,7 @@ const FOUND := {
 ## diameter of a single trunk, `floats` the heaviest green wood in kg/m³. `place` puts a thing in
 ## the world instead of the bag; those of the land are built from the build menu. `any` takes one
 ## item of a sort, `tool` is needed but kept, `by` a workshop or a station close by, `hours` how long
-## a station takes, `on` the boats that a recipe improves, `after` the thing that gives the idea.
+## a station takes, `boats` those that a recipe improves, `after` the thing that gives the idea.
 const RECIPES := [
 	{key = "rope", name = "Rope", group = "Materials", needs = {"fibre": 4}, makes = 1},
 	{key = "cloth", name = "Woven cloth", group = "Materials", needs = {"fibre": 10}, makes = 1},
@@ -249,7 +249,7 @@ const RECIPES := [
 	{key = "charcoal", name = "Charcoal", group = "Materials", needs = {"stick": 6}, makes = 4, by = "kiln", hours = 3.0, after = "pine_root"},
 	{key = "crucible", name = "Crucible", group = "Materials", needs = {"clay": 2}, makes = 1, by = "kiln", hours = 2.0, after = "clay"},
 	{key = "salve", name = "Salve", group = "Tools", needs = {"tar": 1, "fat": 2}, makes = 2, fire = true, after = "tar"},
-	{key = "tar_hull", name = "Tarred hull", group = "Boats", needs = {"tar": 8, "rope": 4}, on = ["karve"], after = "tar"},
+	{key = "tar_hull", name = "Tarred hull", group = "Boats", needs = {"tar": 8, "rope": 4}, boats = ["karve"], after = "tar"},
 	{key = "copper", name = "Copper", group = "Materials", needs = {"copper_ore": 3, "crucible": 1}, makes = 2, by = "furnace", hours = 2.0, after = "copper_ore"},
 	{key = "bronze", name = "Bronze", group = "Materials", needs = {"copper_ore": 3, "tin_ore": 1, "crucible": 1}, makes = 3, by = "furnace", hours = 2.0, after = "tin_ore"},
 	{key = "pot", name = "Copper pot", group = "Tools", needs = {"copper": 2}, makes = 1, by = "workbench", after = "copper"},
@@ -260,7 +260,7 @@ const RECIPES := [
 	{key = "draught", name = "Bitter draught", group = "Tools", needs = {"bark": 2, "coconut": 1}, makes = 1, fire = true, after = "bark"},
 	{key = "proofed", name = "Proofed cloth", group = "Materials", needs = {"sailcloth": 1, "resin": 2}, makes = 1, by = "resin_works", hours = 2.0, after = "resin"},
 	{key = "dye", name = "Red dye", group = "Materials", needs = {"dyewood": 2}, makes = 2, by = "resin_works", hours = 2.0, after = "dyewood"},
-	{key = "storm_sail", name = "Storm sail", group = "Boats", needs = {"proofed": 5, "rope": 4}, on = ["karve"], after = "proofed"},
-	{key = "pennant", name = "Red pennant", group = "Boats", needs = {"cloth": 1, "dye": 1, "stick": 1}, on = ["raft", "dugout", "karve"], after = "dye"},
+	{key = "storm_sail", name = "Storm sail", group = "Boats", needs = {"proofed": 5, "rope": 4}, boats = ["karve"], after = "proofed"},
+	{key = "pennant", name = "Red pennant", group = "Boats", needs = {"cloth": 1, "dye": 1, "stick": 1}, boats = ["raft", "dugout", "karve"], after = "dye"},
 	{key = "lamp", name = "Storm lamp", group = "Tools", needs = {"bronze": 2, "amber": 2, "whale_bone": 2}, makes = 1, by = "ice_workshop", hours = 3.0, after = "whale_bone"},
 ]
