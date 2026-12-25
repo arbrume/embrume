@@ -5,20 +5,24 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 
 ## Land (`terrain.rs`, `water.rs`)
 
-1. Blocks of crust rise: one large island off the centre, middle ones on a ring, small ones.
+1. Blocks of crust rise (`islands.rs`): a large island in each belt of climate with small ones
+   about it, middle ones far from the first, and stepping stones. The ocean stays open for 3.4 km
+   on either side of the seam, where the east of the map meets the west.
 2. Rivers erode them by the stream power law, solved implicitly (Braun and Willett 2013) on the
    drainage of a priority flood (Barnes et al. 2014), as Cordonnier et al. (2016) do.
 3. The land is drowned to its share of the map, which leaves rias, straits and skerries.
 4. Slopes are brought under what their rock holds, from about 30° in soft rock to 57° in cliffs.
 5. Streams, valley floors and beaches are cut into the final map of 4 m samples.
+6. Shelves of ice are laid over both ends (`ice.rs`).
 
 ## Climate (`climate.rs`)
 
-The latitude goes from 74° N to 11° N down the map. Temperature falls with latitude and height.
-West winds in the north and trades in the south bring rain, which relief wrings out on one side
-and withholds on the other. Biomes follow Whittaker's diagram, with the tree line of Köppen.
+The latitude goes from 78° N to 78° S down the map: slowly over the belts with large islands, fast
+over the straits between them. The south has the climates of the north, mirrored, and both are in
+late spring. Temperature falls with latitude and height. West winds in the middle latitudes and
+trades near the equator bring rain, which relief wrings out on one side and withholds on the other. Biomes follow Whittaker's diagram, with the tree line of Köppen.
 
-This squeeze is the one great liberty: 16 km stand for 7 000, and heights cool the air as if
+This squeeze is the one great liberty: 16 km stand for 17 000, and heights cool the air as if
 they were a little over twice as great, so that summits reach the tree line and the snow.
 
 ## Forests (`forest.rs`, `species.rs`)
@@ -100,6 +104,14 @@ Stockdon and others (2006) for a beach of 1 in 12. Only the drawing knows of it:
 do not feel it.
 
 A boat is cut into columns, each pushed up by the water it displaces (`game/scripts/boat.gd`).
+
+## Ice (`ice.rs`, `berg.rs`, `game/scripts/ice.gd`)
+
+Both ends of the world are shelves of ice that no boat passes. They end in cliffs of about 25 m and
+rise inland, with crevasses along the front. Before them the sea freezes: scattered floes, then a
+close pack with lanes of open water, and icebergs that broke off. The waves die down among the
+floes, as they do in shallows, and floes ride what is left of them. A swimmer climbs a floe and
+walks on it; hulls are pushed out of floes, icebergs and the cliff. The sizes are chosen by eye.
 
 ## The curved horizon (`horizon.gd`, `horizon.gdshaderinc`)
 

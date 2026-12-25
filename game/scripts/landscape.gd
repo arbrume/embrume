@@ -12,6 +12,9 @@ var ground := Clipmap.new()
 var water := Clipmap.new()
 var water_material := ShaderMaterial.new()
 var sounds := Sounds.new()
+var ice := Ice.new()
+## Time of the waves that are drawn.
+var sea_time := 0.0
 
 var _ground_material := ShaderMaterial.new()
 var _materials := {}
@@ -40,7 +43,9 @@ func setup(loaded: EmbrumeWorld, data: String) -> bool:
 	add_child(water)
 	add_child(Grass.new())
 	add_child(sounds)
+	add_child(ice)
 	_add_streams()
+	ice.setup(self)
 	ground.setup(_ground_material, 10, 0.5, true)
 	water.setup(water_material, 11, 0.25, false)
 	return true
@@ -108,6 +113,7 @@ func _setup_ground(folder: String) -> bool:
 	var canopy := ImageTexture.create_from_image(world.canopy_image())
 	material.set_shader_parameter("canopy_map", canopy)
 	material.set_shader_parameter("species_map", canopy)
+	water_material.set_shader_parameter("canopy_map", canopy)
 	return true
 
 
@@ -210,6 +216,8 @@ func footing(at: Vector3) -> String:
 	# No sheet is of steps on wood: those on stone, as hard, stand for stumps and trunks too.
 	if forest.under(at) != "":
 		return "stone"
+	if ice.top(at) > -INF:
+		return "snow"
 	var y := world.height(at.x, at.z)
 	if y < 0.02:
 		return "water"
@@ -292,7 +300,7 @@ func depth(x: float, z: float) -> float:
 
 
 func sea_height(x: float, z: float, time: float) -> float:
-	return sea.height(x, z, maxf(depth(x, z), 0.0), time)
+	return sea.height(x, z, world.felt_depth(x, z), time)
 
 
 ## Keeps the sea out of the nearest hulls (`HULLS` of the shader).
@@ -315,6 +323,8 @@ func follow(camera: Camera3D, time: float) -> void:
 	ground.follow(eye)
 	water.follow(eye)
 	forest.follow(eye, -camera.global_basis.z)
+	sea_time = time
+	ice.follow(eye, time)
 	water_material.set_shader_parameter("waves", sea.waves(time))
 	water_material.set_shader_parameter("significant", sea.significant_height())
 	# Close to the run-up of Stockdon and others (2006) on a beach of 1 in 12, with a little swell.

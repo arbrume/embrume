@@ -4,29 +4,34 @@ The game reads these folders. None is kept in git.
 
 | Folder | Made by | Size |
 |---|---|---|
-| world | `worldgen SEED FOLDER` | about 150 MB |
+| world | `worldgen SEED FOLDER` | about 250 MB |
 | `DATA/flora` | `flora WORLD DATA/flora` | about 2.3 GB |
 | `DATA/ground`, `DATA/wood` | `python tools/ground.py TEXTURES DATA/ground` | about 100 MB |
 | `DATA/music`, `DATA/voices` | recorded apart, optional: without them the game has no music, and the castaway's words are only written | about 60 MB |
 
 All numbers are little-endian. x points east, z south and y up; the origin is the middle of
-the map, a square of 16 384 m, and the sea lies at height 0. Rows run from north to south.
+the map, and the sea lies at height 0. Rows run from north to south.
+
+The world is 32 768 m wide and 16 384 m deep, and it is round: x repeats, so the last column of
+every map lies beside the first, while z stops at the poles. `wrap` and `gap` of `grid.rs`, also
+in `EmbrumeWorld` for the scripts and in `land.gdshaderinc` for the shaders, bring a place into the
+map and give the shortest way between two.
 
 ## World
 
 | File | Content |
 |---|---|
 | `world.json` | seed, sizes, number of trees, species, streams; written last |
-| `heights.bin` | 4096 × 4096 `f32`, meters |
-| `ground.bin` | 2048 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20; 255 marks the bed of a stream) |
-| `biome.bin` | 2048 × 2048 bytes, the order of `Biome` in `climate.rs` |
-| `canopy.bin` | 2048 × 2048 × 4 bytes: height of the canopy in 0.25 m, cover, most common species + 1, unused |
+| `heights.bin` | 8192 × 4096 `f32`, meters |
+| `ground.bin` | 4096 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20; 255 marks the bed of a stream) |
+| `biome.bin` | 4096 × 2048 bytes, the order of `Biome` in `climate.rs` |
+| `canopy.bin` | 4096 × 2048 × 4 bytes: height of the canopy in 0.25 m, cover, most common species + 1, ice: the share of the sea under floes × 200, and 255 on a shelf |
 | `trees.bin` | see below |
 
 Heights between the samples follow a Catmull-Rom surface. `Grid::sample_cubic` in Rust and
 `land_height` in the shaders must agree, or things float above the ground.
 
-`trees.bin` starts with 64 × 64 + 1 `u32`, the index of the first tree of each tile of 256 m,
+`trees.bin` starts with 128 × 64 + 1 `u32`, the index of the first tree of each tile of 256 m,
 then holds trees of 8 bytes, the tallest of a tile first:
 
 | Field | Type | Unit |
@@ -42,6 +47,22 @@ only fits the world it was made in, and its file is named after a hash of the la
 `world.json` gives each species its height and diameter when grown, and the density of its
 wood, green and dry, in kg/m³. Rafts float on the first and hulls on the second. A stream is a
 list of `[x, level, z, width]`.
+
+### Floating ice
+
+No file lists the floes and the icebergs: `native/world/src/ice.rs` makes them from the place
+alone, the same at every visit and for everybody.
+
+- The shelves are ground, in `heights.bin`, with the biome `Ice`. `inside(x, z)` tells how far a
+  place lies behind their front, and `pack(x, z)` the share of the sea under floes.
+- Floes: the sea is cut into cells of 26 m, with one floe at most in each, more often and larger
+  where the pack is close. A floe is a polygon of nine corners with a height over the water
+  (`Floe::of`).
+- Icebergs: the same in cells of 420 m, up to about 3 km before the front, where the sea is deep
+  enough (`Berg::of`). Each has one of six shapes, which `berg.rs` makes, a radius, a height and a
+  turn.
+- `EmbrumeIce` gives them to the game: `floes` and `bergs` to draw a strip of the map, `floe` for
+  what lies under a place, `touch` for what stops a hull or a swimmer.
 
 ## Plants
 

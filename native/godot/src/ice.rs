@@ -1,5 +1,6 @@
 //! The floating ice for the scripts: what it looks like and what it stops.
 use std::f32::consts::TAU;
+use std::sync::Arc;
 
 use embrume_world::berg;
 use embrume_world::grid::{DEPTH, WIDTH, gap};
@@ -9,13 +10,28 @@ use godot::classes::mesh::{ArrayCustomFormat, ArrayFormat, ArrayType, PrimitiveT
 use godot::obj::EngineBitfield;
 use godot::prelude::*;
 
+use crate::world::{EmbrumeWorld, Land};
+
 /// Lowest part of a floe that is drawn, under the water, in meters.
 const KEEL: f32 = -0.7;
 
-/// The floes and icebergs, which follow from the place alone.
+/// The floes and icebergs, which follow from the place alone, and stand where the sea is deep.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
-pub struct EmbrumeIce {}
+pub struct EmbrumeIce {
+    land: Arc<Land>,
+}
+
+impl EmbrumeIce {
+    /// Whether an iceberg has enough water: the others would have run aground farther out.
+    fn afloat(&self, b: &Berg) -> bool {
+        (0..5).all(|k| {
+            let (s, c) = (k as f32 * TAU / 4.0).sin_cos();
+            let r = if k == 4 { 0.0 } else { b.radius };
+            self.land.height(b.at[0] + c * r, b.at[1] + s * r) < -0.6 * b.height
+        })
+    }
+}
 
 /// Points, normals, middles and triangles of a mesh of floes.
 #[derive(Default)]
@@ -89,10 +105,17 @@ impl Plates {
 
 #[godot_api]
 impl EmbrumeIce {
+    /// The ice of a loaded world.
+    #[func]
+    fn of(world: Gd<EmbrumeWorld>) -> Option<Gd<Self>> {
+        let land = world.bind().land()?;
+        Some(Gd::from_object(Self { land }))
+    }
+
     /// The floes of the column of the map from `x` on, `wide` meters, in the north or the
     /// south; their points count from `(x, 0)`. From afar they are plates without sides.
     #[func]
-    fn floes(x: f32, wide: f32, south: bool, fine: bool) -> Option<Gd<ArrayMesh>> {
+    fn floes(&self, x: f32, wide: f32, south: bool, fine: bool) -> Option<Gd<ArrayMesh>> {
         let side = WIDTH / ice::columns(FLOE) as f32;
         let (first, last) = (((x + 0.5 * WIDTH) / side).ceil() as i32, ((x + wide + 0.5 * WIDTH) / side).ceil() as i32);
         let rows = (DEPTH / side) as i32;
@@ -100,7 +123,7 @@ impl EmbrumeIce {
         let mut out = Plates::default();
         for j in if south { rows - near_pole..rows } else { 0..near_pole } {
             for i in first..last {
-                if let Some(f) = Floe::of(i, j) {
+                if let Some(f) = Floe::of(i, j).filter(|f| self.land.height(f.at[0], f.at[1]) < -0.8) {
                     out.add(&f, [x, 0.0], fine);
                 }
             }
@@ -110,13 +133,13 @@ impl EmbrumeIce {
 
     /// Icebergs of the same column: x and z, the shape, the turn, the radius and the height.
     #[func]
-    fn bergs(x: f32, wide: f32, south: bool) -> PackedVector4Array {
+    fn bergs(&self, x: f32, wide: f32, south: bool) -> PackedVector4Array {
         let side = WIDTH / ice::columns(BERG) as f32;
         let (first, last) = (((x + 0.5 * WIDTH) / side).ceil() as i32, ((x + wide + 0.5 * WIDTH) / side).ceil() as i32);
         let rows = (DEPTH / side) as i32;
         let mut out = PackedVector4Array::new();
         for j in if south { rows - 10..rows } else { 0..10 } {
-            for b in (first..last).filter_map(|i| Berg::of(i, j)) {
+            for b in (first..last).filter_map(|i| Berg::of(i, j)).filter(|b| self.afloat(b)) {
                 out.push(Vector4::new(b.at[0], b.at[1], b.shape as f32, b.turn));
                 out.push(Vector4::new(b.radius, b.height, 0.0, 0.0));
             }
@@ -153,14 +176,14 @@ impl EmbrumeIce {
     /// What a round body runs into: the way out in x and z, and in y how deep it is in the ice;
     /// zero where the water is free. Swimmers climb the floes, so only the rest stops them.
     #[func]
-    fn touch(x: f32, z: f32, radius: f32, floes: bool) -> Vector3 {
-        ice::touch(x, z, radius, !floes).map_or(Vector3::ZERO, |(deep, out)| Vector3::new(out[0], deep, out[1]))
+    fn touch(&self, x: f32, z: f32, radius: f32, floes: bool) -> Vector3 {
+        ice::touch(x, z, radius, floes, |b| self.afloat(b)).map_or(Vector3::ZERO, |(deep, out)| Vector3::new(out[0], deep, out[1]))
     }
 
     /// The floe under a place: x and z of its middle, its radius and its freeboard; zero for none.
     #[func]
-    fn floe(x: f32, z: f32) -> Vector4 {
-        ice::floe_at(x, z).map_or(Vector4::ZERO, |f| Vector4::new(f.at[0], f.at[1], f.radius(), f.free))
+    fn floe(&self, x: f32, z: f32) -> Vector4 {
+        ice::floe_at(x, z).filter(|f| self.land.height(f.at[0], f.at[1]) < -0.8).map_or(Vector4::ZERO, |f| Vector4::new(f.at[0], f.at[1], f.radius(), f.free))
     }
 
     /// Meters from the front of the nearest shelf, positive on the ice.

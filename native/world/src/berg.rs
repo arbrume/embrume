@@ -19,9 +19,9 @@ pub fn mesh(shape: usize) -> Vec<[[f32; 3]; 3]> {
             let b = (a + 1) % AROUND;
             let (p, q, s, t) = (points[r][a], points[r][b], points[r + 1][a], points[r + 1][b]);
             if r > 0 {
-                out.push([p, q, s]);
+                out.push([p, s, q]);
             }
-            out.push([q, t, s]);
+            out.push([q, s, t]);
         }
     }
     out

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley;
 #include "res://shaders/land.gdshaderinc"
 #include "res://shaders/clipmap.gdshaderinc"
+#include "res://shaders/ice.gdshaderinc"
 
 uniform sampler2DArray ground_a : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray ground_b : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -158,6 +159,18 @@ void fragment() {
 		s.normal *= 1.0 - crowns;
 		s.rough = mix(s.rough, 1.0, crowns);
 		s.ao = mix(s.ao, 0.8, crowns);
+	}
+
+	// The shelves of ice (`embrume_world::ice`): snow on top, bare ice in the cliffs and clefts.
+	float shelf = smoothstep(0.86, 0.92, canopy.a);
+	if (shelf > 0.0) {
+		Surface ice = read_layer(SNOW, world.xz, away);
+		ice.color *= vec3(0.60, 0.62, 0.66) * mix(0.80, 1.05, fractal(world.xz * vec2(0.006, 0.02)));
+		float face = smoothstep(0.10, 0.40, slope + 0.1 * (fine - 0.5));
+		ice.color = mix(ice.color, bare_ice(world, n), face);
+		ice.normal *= 1.0 - face;
+		ice.rough = mix(ice.rough, 0.45, face);
+		s = over(s, ice, shelf);
 	}
 
 	vec3 t = normalize(vec3(n.y, -n.x, 0.0)), b = normalize(cross(t, n));

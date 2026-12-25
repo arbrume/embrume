@@ -104,8 +104,8 @@ func advance(sky: Sky3D) -> void:
 	_lamp.position.y = 2.2 - Horizon.sinking_at(position)
 
 
-## Whether the ground leaves the view free from a place to the light, trees aside.
-func in_sight(eye: Vector3, above := 300.0) -> bool:
+## Whether the ground leaves the view free to the light, trees aside: up to 480 m it has its full strength.
+func in_sight(eye: Vector3, above := 480.0) -> bool:
 	var to := position + Vector3(0, above, 0)
 	for k in range(1, 64):
 		var at := Horizon.between(eye, to, k / 64.0)

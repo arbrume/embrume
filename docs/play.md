@@ -3,7 +3,9 @@
 You wake on a beach of the temperate zone, with no memory of how you came there; any key or click gets
 you on your feet at once. What the castaway says to themselves is worth hearing. Look out for the hill
 of the first island at night. Cold lies north, the tropics lie south, and only a
-boat takes you between islands.
+boat takes you between islands. Beyond the tropics it grows cold again. Ice closes the sea at both
+ends: no boat gets through it, but you can climb the floes. East and west have no end: sail on and
+you come back.
 
 A new game asks who washes ashore, a man or a woman; the saved game keeps the answer, and
 **Change castaway** in the pause menu asks again. **Teach me the basics**, off unless you tick it there,

@@ -93,13 +93,18 @@ impl Floe {
         let i = i.rem_euclid(columns(FLOE));
         let side = WIDTH / columns(FLOE) as f32;
         let dice = |c: u32| draw(i, j, 1750 + c);
-        let at = [(i as f32 + 0.5 + 0.28 * (dice(0) - 0.5)) * side - 0.5 * WIDTH, (j as f32 + 0.5 + 0.28 * (dice(1) - 0.5)) * side - 0.5 * DEPTH];
+        // Every other row is shifted, or the rows would show from the air.
+        let row = 0.5 * (j.rem_euclid(2)) as f32;
+        let at = [
+            wrap((i as f32 + 0.5 + row + 0.75 * (dice(0) - 0.5)) * side - 0.5 * WIDTH),
+            (j as f32 + 0.5 + 0.75 * (dice(1) - 0.5)) * side - 0.5 * DEPTH,
+        ];
         let share = pack(at[0], at[1]);
         if share <= 0.02 || dice(2) > 1.25 * share + 0.05 || inside(at[0], at[1]) > -0.4 * side {
             return None;
         }
-        // Where the ice is close the plates are large and nearly touch.
-        let size = side * (0.20 + 0.40 * share) * (0.8 + 0.35 * dice(3));
+        // Where the ice is close the plates are large, and some have slid over others.
+        let size = side * (0.20 + 0.36 * share) * (0.55 + 0.80 * dice(3).powf(1.5));
         let reach = std::array::from_fn(|k| size * (0.82 + 0.36 * dice(10 + k as u32)));
         Some(Self { at, reach, turn: dice(4) * TAU, free: 0.22 + 0.45 * dice(5) * dice(5) + 0.1 * share })
     }
@@ -206,9 +211,9 @@ pub fn cells(x: f32, z: f32, reach: f32, side: f32) -> impl Iterator<Item = (i32
 }
 
 /// What a round body of `radius` at a place runs into: how deep it is in the ice, and the way
-/// out. `bergs_only` leaves out the floes, which a swimmer climbs.
+/// out. `floes` is false for a swimmer, who climbs them; `afloat` tells which bergs are there.
 #[must_use]
-pub fn touch(x: f32, z: f32, radius: f32, bergs_only: bool) -> Option<(f32, [f32; 2])> {
+pub fn touch(x: f32, z: f32, radius: f32, floes: bool, afloat: impl Fn(&Berg) -> bool) -> Option<(f32, [f32; 2])> {
     if z.abs() < FRONT - 3700.0 {
         return None;
     }
@@ -226,10 +231,10 @@ pub fn touch(x: f32, z: f32, radius: f32, bergs_only: bool) -> Option<(f32, [f32
         meet((d - 6.0, [-slope[0] / l, -slope[1] / l]));
     }
     for (i, j) in cells(x, z, 75.0 + radius, BERG) {
-        Berg::of(i, j).into_iter().for_each(|b| meet(b.edge(x, z)));
+        Berg::of(i, j).into_iter().filter(&afloat).for_each(|b| meet(b.edge(x, z)));
     }
-    if !bergs_only {
-        for (i, j) in cells(x, z, 20.0 + radius, FLOE) {
+    if floes {
+        for (i, j) in cells(x, z, 32.0 + radius, FLOE) {
             Floe::of(i, j).into_iter().for_each(|f| meet(f.edge(x, z)));
         }
     }
@@ -242,7 +247,7 @@ pub fn floe_at(x: f32, z: f32) -> Option<Floe> {
     if pack(x, z) <= 0.0 && z.abs() < FRONT - 1700.0 {
         return None;
     }
-    cells(x, z, 20.0, FLOE).filter_map(|(i, j)| Floe::of(i, j)).find(|f| f.edge(x, z).0 < 0.0)
+    cells(x, z, 32.0, FLOE).filter_map(|(i, j)| Floe::of(i, j)).find(|f| f.edge(x, z).0 < 0.0)
 }
 
 /// Whether a place in the world lies on a shelf.
@@ -292,7 +297,7 @@ mod tests {
                     // Tries to get round by slanting one way, then the other.
                     x += if step / 900 % 2 == 0 { 0.25 } else { -0.25 };
                     z += south * 0.5;
-                    if let Some((deep, out)) = touch(x, z, 1.2, false) {
+                    if let Some((deep, out)) = touch(x, z, 1.2, true, |_| true) {
                         x += out[0] * deep;
                         z += out[1] * deep;
                     }
