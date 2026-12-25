@@ -254,7 +254,7 @@ impl Cave {
                 }
                 let inward = [up[0] / long, up[1] / long];
                 let best = [1.0, -1.0].into_iter().filter_map(|side| Some((Self::fits(&land, &wet, at, inward, side)?, side))).min_by(|a, b| a.0.total_cmp(&b.0))?;
-                let worth = best.0 + far / 160.0 + 0.8 * trees(at[0] - inward[0] * 2.0, at[1] - inward[1] * 2.0) as f32;
+                let worth = best.0 + far / 80.0 + 0.8 * trees(at[0] - inward[0] * 2.0, at[1] - inward[1] * 2.0) as f32;
                 Some((worth, k, at, inward, best.1))
             })
             .collect();

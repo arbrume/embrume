@@ -81,7 +81,7 @@ impl EmbrumeCave {
         let mouth = Vector3::from_array(site.cave.mouth);
         let in_way: Vec<i64> = world
             .bind()
-            .trees_near(mouth.x, mouth.z, 14.0)
+            .trees_near(mouth.x, mouth.z, 34.0)
             .as_slice()
             .iter()
             .filter(|t| site.rim(t.x, t.y) < 1.6 || site.before(t.x, t.y))
@@ -262,8 +262,8 @@ impl EmbrumeCave {
         arrays.set(ArrayType::VERTEX.ord() as usize, &points.iter().map(|p| s.world(*p)).collect::<PackedVector3Array>().to_variant());
         arrays.set(ArrayType::NORMAL.ord() as usize, &normals.to_variant());
         arrays.set(ArrayType::COLOR.ord() as usize, &colors.to_variant());
-        // The frame turns the triangles as Godot wants its fronts; a mirrored one turns them back.
-        let plain = s.cave.side > 0.0;
+        // From (along, aside, up) to (x, y, z) triangles turn over, and once more in a mirrored cave.
+        let plain = s.cave.side < 0.0;
         let index: PackedInt32Array = triangles.iter().flat_map(|t| if plain { [t[0], t[1], t[2]] } else { [t[0], t[2], t[1]] }).map(|k| k as i32).collect();
         arrays.set(ArrayType::INDEX.ord() as usize, &index.to_variant());
         let mut mesh = ArrayMesh::new_gd();
@@ -381,7 +381,9 @@ impl Site {
         Clearing { mouth: [self.cave.mouth[0], self.cave.mouth[2]], inward: self.cave.inward }
     }
 
+    /// Whether a tree at a place would hide the mouth from below the slope.
     fn before(&self, x: f32, z: f32) -> bool {
-        self.clearing().holds(x, z)
+        let p = self.local(Vector3::new(x, 0.0, z));
+        (-30.0..8.5).contains(&p[0]) && p[1].abs() < 4.5 + 0.22 * (-p[0]).max(0.0)
     }
 }

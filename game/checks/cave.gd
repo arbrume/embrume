@@ -23,6 +23,8 @@ func run(main: Node) -> void:
 		print("FAIL  no cave in this world")
 		get_tree().quit(1)
 		return
+	# Only its own part of the check wakes the bear.
+	cave.guard.process_mode = Node.PROCESS_MODE_DISABLED
 	super.run(main)
 
 
@@ -275,6 +277,7 @@ func save() -> void:
 
 
 func fight() -> void:
+	cave.guard.process_mode = Node.PROCESS_MODE_INHERIT
 	game.bears.killed.erase(GreatBear.NAME)
 	cave.restore({})
 	player.health = 100.0
