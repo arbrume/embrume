@@ -47,6 +47,8 @@ const ALL := {
 	"smoked_venison": {name = "Smoked meat", mass = 0.25, food = 34.0},
 	"hide": {name = "Hide", mass = 2.5},
 	"leather": {name = "Leather", mass = 1.5},
+	"bear_fat": {name = "Bear fat", mass = 0.5, food = 16.0},
+	"great_claw": {name = "Great claw", mass = 0.3},
 	"coat": {name = "Leather coat", mass = 2.6},
 	"anchor": {name = "Anchor stone", mass = 6.0},
 }
@@ -67,6 +69,8 @@ const ABOUT := {
 	"rod": "Look at the water and click to cast.",
 	"spear": "Click to strike what is close with it, or to throw it at what is not.",
 	"bandage": "Closes a good part of the wounds. 4 ties one on.",
+	"bear_fat": "Heavy food for cold days.",
+	"great_claw": "As long as a hand. Nobody will doubt the story.",
 	"coat": "Keeps the cold out as long as it is dry.",
 	"hide": "Of deer and bears. A tanning frame turns it into leather.",
 	"leather": "Two make a coat, at a workbench.",
