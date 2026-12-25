@@ -5,10 +5,46 @@ class_name Ruins
 ## Stones of a radius of 1 m, by number and sides: a station has hundreds of them.
 static var _shapes := {}
 
+## Paving stones about a station.
+const PAVED := 58
+## Where the fire of a station burns, and its size.
+const FIRES := {
+	"kiln": [Vector3(0, 1.95, 0), 0.22],
+	"furnace": [Vector3(0, 2.75, 0), 0.24],
+	"resin_works": [Vector3(0, 0.30, 0.35), 0.16],
+	"ice_workshop": [Vector3(1.75, 0.10, 0), 0.13],
+}
 
-static func build(kind: String, node: Node3D, land: Landscape) -> void:
-	var cut := land.wood_material("cut")
-	var bark := land.bark_material(Pieces.OAK)
+
+static func _paving(kind: String, k: int) -> Vector3:
+	var r := (3.0 if kind == "ice_workshop" else 3.4) * sqrt((k + 0.5) / PAVED)
+	return Vector3(cos(k * 2.4) * r, 0, sin(k * 2.4) * r)
+
+
+## All that the shapes take from the world, which only the main thread may ask.
+static func survey(kind: String, frame: Transform3D, land: Landscape) -> Dictionary:
+	var ground := PackedFloat32Array()
+	for k in PAVED:
+		var place := frame * _paving(kind, k)
+		ground.append(clampf(land.world.height(place.x, place.z) - frame.origin.y, -1.5, 0.6))
+	return {ground = ground, cut = land.wood_material("cut"), bark = land.bark_material(Pieces.OAK)}
+
+
+## Puts the shapes of a station under its node.
+static func raise(kind: String, node: Node3D, land: Landscape, shapes: Dictionary) -> void:
+	for part: String in shapes:
+		var body := MeshInstance3D.new()
+		body.name = part
+		body.mesh = shapes[part]
+		node.add_child(body)
+	if FIRES.has(kind):
+		Furniture._flames(node, land, FIRES[kind][0], FIRES[kind][1], 14.0, true)
+
+
+## Makes the shapes of a station into `out`, by name. It takes a second or so: a thread of its own does it.
+static func shape(kind: String, facts: Dictionary, out: Dictionary) -> void:
+	var cut: Material = facts.cut
+	var bark: Material = facts.bark
 	var old := Landscape.plain(Color(0.33, 0.29, 0.25), 0.9)
 	var grey := Landscape.plain(Color(0.40, 0.39, 0.36))
 	var moss := Landscape.plain(Color(0.21, 0.27, 0.10))
@@ -18,7 +54,7 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 	var fallen := Kit.new()
 	var mended := Kit.new()
 	var loaded := Kit.new()
-	_floor(stands, 3.4 if kind != "ice_workshop" else 3.0, grey, moss, node.global_transform, land.world)
+	_floor(stands, kind, facts.ground, grey, moss)
 	match kind:
 		"kiln":
 			var clay := Landscape.plain(Color(0.46, 0.31, 0.22))
@@ -32,7 +68,6 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 				stands.pole(Vector3(-1.9 + 0.17 * (k % 3), 0.10 + 0.17 * (k / 3), 1.2), Vector3(-2.3 + 0.17 * (k % 3), 0.10 + 0.17 * (k / 3), 2.2), 0.085, bark, cut)
 			for k in 5:
 				loaded.pole(Vector3(-0.2 + 0.1 * k, 0.12, 1.15), Vector3(-0.22 + 0.11 * k, 0.2, 1.42), 0.045, bark, cut)
-			_fire(node, land, Vector3(0, 1.95, 0), 0.22)
 		"furnace":
 			var burnt := Landscape.plain(Color(0.30, 0.20, 0.15))
 			for j in 11:
@@ -56,7 +91,6 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 			for k in 3:
 				_bowl(stands, Vector3(-1.5 + 0.12 * k, 0.0, 1.5 - 0.35 * k), 0.15, 0.2, burnt)
 			loaded.add(_disc(0.20, 0.02), Transform3D(Basis(), Vector3(0, 0.12, 1.05)), [_glow(Color(1.0, 0.42, 0.08), 3.0)])
-			_fire(node, land, Vector3(0, 2.75, 0), 0.24)
 		"great_loom":
 			for x: float in [-1.75, 1.75]:
 				stands.pole(Vector3(x, -0.3, 0), Vector3(x * 0.98, 3.1, 0), 0.16, bark, old)
@@ -103,7 +137,6 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 				var x := -1.3 + 0.62 * k
 				var long := 0.7 + 0.45 * absf(sin(k * 1.9))
 				stands.board(Vector3(x, 1.97, -1.7), Vector3(x + 0.05, 1.97 - long, -1.68), Vector2(0.42, 0.01), Vector3.BACK, Landscape.plain(cloths[k % 3]))
-			_fire(node, land, Vector3(0, 0.30, 0.35), 0.16)
 		"ice_workshop":
 			var bone := Landscape.plain(Color(0.76, 0.73, 0.65), 0.7)
 			var ice := Landscape.plain(Color(0.62, 0.76, 0.84), 0.25)
@@ -130,12 +163,8 @@ static func build(kind: String, node: Node3D, land: Landscape) -> void:
 				var a := k * TAU / 8
 				_stone(stands, Vector3(1.75 + cos(a) * 0.36, 0.08, sin(a) * 0.36), 0.15, k + 40, grey)
 			loaded.stone(Vector3(0.05, 0.78, 0.05), 0.07, 8, Landscape.plain(Color(0.90, 0.48, 0.06), 0.1))
-			_fire(node, land, Vector3(1.75, 0.10, 0), 0.13)
 	for part: Array in [["stands", stands], ["fallen", fallen], ["mended", mended], ["loaded", loaded]]:
-		var body := MeshInstance3D.new()
-		body.name = part[0]
-		body.mesh = part[1].mesh()
-		node.add_child(body)
+		out[part[0]] = part[1].mesh()
 
 
 static func _rock(radius: float, which: int, sides: int) -> Array:
@@ -148,23 +177,16 @@ static func _rock(radius: float, which: int, sides: int) -> Array:
 	return [_shapes[key], Basis().scaled(Vector3.ONE * radius)]
 
 
-static func _fire(node: Node3D, land: Landscape, at: Vector3, size: float) -> void:
-	Furniture._flames(node, land, at, size, 14.0, true)
-	node.get_node("burning").visible = false
-
-
 ## Old paving on the ground as it lies, with moss between, and stones under what stands over a dip.
-static func _floor(kit: Kit, radius: float, grey: Material, moss: Material, frame: Transform3D, world: EmbrumeWorld) -> void:
-	for k in 58:
-		var r := radius * sqrt((k + 0.5) / 58.0)
-		var a := k * 2.4
+static func _floor(kit: Kit, kind: String, ground: PackedFloat32Array, grey: Material, moss: Material) -> void:
+	for k in PAVED:
+		var at := _paving(kind, k)
+		var r := at.length()
 		var size := 0.30 + 0.09 * sin(k * 1.7)
-		var at := Vector3(cos(a) * r, 0, sin(a) * r)
-		var place := frame * at
-		at.y = clampf(world.height(place.x, place.z) - frame.origin.y, -1.5, 0.6)
+		at.y = ground[k]
 		while true:
 			var rock := _rock(size, k % 9, 10)
-			kit.add(rock[0], Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.0, 0.45, 1.0)) * rock[1], at - Vector3(0, 0.05, 0)), [moss if k % 5 == 0 else grey])
+			kit.add(rock[0], Transform3D(Basis(Vector3.UP, k * 2.4).scaled(Vector3(1.0, 0.45, 1.0)) * rock[1], at - Vector3(0, 0.05, 0)), [moss if k % 5 == 0 else grey])
 			at.y += 0.2
 			if r > 2.2 or at.y > 0.05:
 				break

@@ -18,6 +18,10 @@ var sky: Sky3D
 var all := {}
 
 var _wait := 0.0
+## The station whose shapes a thread makes, the thread's task, and the shapes.
+var _making := ""
+var _task := -1
+var _shapes := {}
 
 
 func setup(land: Landscape, air: Sky3D, sites: Array) -> void:
@@ -74,13 +78,15 @@ func _rough(at: Vector3) -> float:
 
 func advance(eye: Vector3, delta: float) -> void:
 	_wait -= delta
+	if _making != "" and WorkerThreadPool.is_task_completed(_task):
+		_raise()
 	if _wait > 0.0:
 		return
 	_wait = 0.5
 	for kind: String in all:
 		var s: Dictionary = all[kind]
 		var away := Crossing.nearest(s.at, eye).distance_to(eye)
-		if away < NEAR and s.node == null:
+		if away < NEAR and s.node == null and _making == "":
 			_build(kind)
 		elif away > NEAR * 1.2 and s.node:
 			s.node.queue_free()
@@ -93,12 +99,27 @@ func advance(eye: Vector3, delta: float) -> void:
 
 
 func _build(kind: String) -> void:
-	var s: Dictionary = all[kind]
+	var facts := Ruins.survey(kind, Transform3D(Basis(Vector3.UP, all[kind].yaw), all[kind].at), landscape)
+	_making = kind
+	_shapes = {}
+	_task = WorkerThreadPool.add_task(Ruins.shape.bind(kind, facts, _shapes))
+
+
+## Stands the station whose shapes are done.
+func _raise() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	var s: Dictionary = all[_making]
 	s.node = Node3D.new()
 	add_child(s.node)
 	s.node.global_transform = Transform3D(Basis(Vector3.UP, s.yaw), s.at)
-	Ruins.build(kind, s.node, landscape)
+	Ruins.raise(_making, s.node, landscape, _shapes)
+	_making = ""
 	_show(s)
+
+
+func _exit_tree() -> void:
+	if _making != "":
+		WorkerThreadPool.wait_for_task_completion(_task)
 
 
 func _show(s: Dictionary) -> void:

@@ -39,6 +39,8 @@ func go_to(kind: String, off := 3.0) -> void:
 	stand(s.at + Basis(Vector3.UP, s.yaw) * Vector3(0.5, 0, Graph.STATIONS[kind].room + off))
 	look_at_point(s.at + Vector3(0, Graph.STATIONS[kind].tall, 0))
 	await wait(1.2)
+	while s.node == null:
+		await get_tree().process_frame
 	look_at_point(s.at + Vector3(0, Graph.STATIONS[kind].tall, 0))
 
 
@@ -102,10 +104,25 @@ func work(kind: String) -> void:
 	await picture(kind + "_night")
 	var walked: Vector3 = game.stations.push_out(s.at + Vector3(0.2, 0, 0))
 	check(walked.distance_to(s.at) > what.room - 0.01, "nobody walks through it")
+	# The game must not stop while a thread makes the shapes.
+	var usual := await longest_frame(func() -> bool: return true)
 	s.node.queue_free()
-	var before := Time.get_ticks_usec()
-	game.stations._build(kind)
-	print("      built in %.0f ms, once, from %.0f m" % [(Time.get_ticks_usec() - before) / 1000.0, Stations.NEAR])
+	s.node = null
+	var begun := Time.get_ticks_msec()
+	var worst_frame := await longest_frame(func() -> bool: return s.node != null)
+	check(worst_frame < usual * 1.5 + 40.0, "stands again after %.1f s, longest frame %.0f ms, %.0f before" % [(Time.get_ticks_msec() - begun) / 1000.0, worst_frame, usual])
+
+
+## The longest frame in milliseconds, over a second at least and until something is done.
+func longest_frame(done: Callable) -> float:
+	var out := 0
+	var begun := Time.get_ticks_usec()
+	var last := begun
+	while last - begun < 1000000 or not done.call():
+		await get_tree().process_frame
+		out = maxi(out, Time.get_ticks_usec() - last)
+		last = Time.get_ticks_usec()
+	return out / 1000.0
 
 
 ## The closest of a raw thing to its station.

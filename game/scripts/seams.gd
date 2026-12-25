@@ -56,8 +56,8 @@ static func _spot(land: Landscape, where: String, place: Vector3, ground: Vector
 				if t.z > 12.0:
 					var trunk := Vector2(t.x, t.y)
 					var side := Vector2(place.x, place.z) - trunk
-					# About as thick as a tree of this height is at the breast.
-					side = (side.normalized() if side.length() > 0.01 else Vector2.RIGHT) * (0.10 + t.z * 0.009)
+					var thick: float = land.forest.look(int(t.w)).get("trunk", 0.10 + t.z * 0.009)
+					side = (side.normalized() if side.length() > 0.01 else Vector2.RIGHT) * thick
 					return Vector3(trunk.x + side.x, land.world.height(trunk.x, trunk.y) + 1.15, trunk.y + side.y)
 	return null
 
@@ -103,7 +103,7 @@ static func look(kind: String, land: Landscape) -> ArrayMesh:
 				if at.y < -0.05 or sin(at.x * 7.0) + cos(at.z * 8.0 + at.y * 5.0) < -0.3:
 					continue
 				var size := (0.10 if copper else 0.05) * (0.6 + 0.8 * fposmod(k * 0.43, 1.0))
-				kit.add(Shapes.stone(size, 60 + k, 8), Transform3D(Basis(Vector3.UP, which * 2.4) * Basis(Quaternion(Vector3.UP, at.normalized())).scaled(Vector3(1.3, 0.35, 1.0)), Basis(Vector3.UP, which * 2.4) * at + Vector3(0, 0.12, 0)), [vein])
+				kit.add(Shapes.stone(size, 60 + k, 8), Transform3D(Basis(Vector3.UP, which * 2.4) * Basis(Quaternion(Vector3.UP, at.normalized())).scaled(Vector3(1.4, 0.25, 1.0)), Basis(Vector3.UP, which * 2.4) * at + Vector3(0, 0.12, 0)), [vein])
 		"cotton":
 			kit.add(_shrub(11, 0.75, 90, 0.05, Color(0.22, 0.28, 0.09)), Transform3D(), [Landscape.painted(0.8)])
 			var white := Landscape.plain(Color(0.93, 0.92, 0.87))
@@ -123,7 +123,7 @@ static func look(kind: String, land: Landscape) -> ArrayMesh:
 					_leaf(tool, foot * 1.15 + Vector3(0, tall - 0.05, 0), k * 0.7 + j * 1.05, 1.7 - 0.12 * k, 0.24, 0.9)
 			kit.add(tool.commit(), Transform3D(), [Landscape.painted(0.5)])
 		"bark":
-			kit.add(_shrub(12, 1.25, 120, 0.11, Color(0.10, 0.24, 0.07)), Transform3D(), [Landscape.painted(0.6)])
+			kit.add(_shrub(12, 1.25, 170, 0.085, Color(0.09, 0.20, 0.04)), Transform3D(), [Landscape.painted(0.9)])
 			var pale := Landscape.plain(Color(0.62, 0.36, 0.20))
 			for k in 5:
 				var a := k * 1.35
@@ -155,10 +155,10 @@ static func look(kind: String, land: Landscape) -> ArrayMesh:
 ## A rib that rises from a spine along x and bends back over it.
 static func rib(kit: Kit, foot: Vector3, side: float, tall: float, thick: float, bone: Material) -> void:
 	var was := foot
-	for j in range(1, 7):
-		var t := j / 6.0
-		var next := foot + Vector3(0.10 * t, tall * sin(t * 1.75) / sin(1.75), side * tall * 0.62 * sin(t * 2.5))
-		kit.pole(was, next, thick * (1.1 - 0.6 * t), bone)
+	for j in range(1, 11):
+		var t := j / 10.0
+		var next := foot + Vector3(0.10 * t, tall * sin(t * 1.5), side * tall * 0.62 * sin(t * 2.3))
+		kit.pole(was, next, thick * (1.1 - 0.8 * t), bone, null, 0.93)
 		was = next
 
 
