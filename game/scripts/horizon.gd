@@ -11,8 +11,9 @@ const FAR := 6000.0
 
 
 static func follow(to: Vector3) -> void:
+	var passing := absf(to.x - eye.x) > 0.5 * EmbrumeWorld.size().x
 	eye = to
-	RenderingServer.global_shader_parameter_set("horizon", Vector4(eye.x, eye.y, eye.z, 0.5 / radius))
+	RenderingServer.global_shader_parameter_set("horizon", Vector4(eye.x, float(passing), eye.z, 0.5 / radius))
 
 
 ## How much lower a place is drawn at some meters from the eye.

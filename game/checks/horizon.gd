@@ -138,8 +138,8 @@ func islands() -> void:
 func summit() -> void:
 	var top := Vector3.ZERO
 	for j in 512:
-		for i in 512:
-			var x := (i - 255.5) * 32.0
+		for i in 1024:
+			var x := (i - 511.5) * 32.0
 			var z := (j - 255.5) * 32.0
 			var y: float = game.world.height(x, z)
 			if y > top.y:
@@ -147,6 +147,8 @@ func summit() -> void:
 	print("summit at %.0f m" % top.y)
 	var eye := top + Vector3(0, 45, 0)
 	await see("summit", eye, eye + Vector3(-top.x, -top.length() * 0.12, -top.z), fair(eye, 10.0), 75.0)
+	# Over the seam, where the ground is drawn farther than half the world away.
+	await see("summit-seam", eye, eye + Vector3(signf(top.x), -0.05, 0) * 1000.0, fair(eye, 10.0), 75.0)
 
 
 ## The light at night, from the beach and from the sea.

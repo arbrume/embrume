@@ -2,7 +2,8 @@
 #ifndef HORIZON
 #define HORIZON
 
-// The eye of the player, in every pass, then one over twice the radius (`Horizon`).
+// x and z of the eye of the player, in every pass, and in w one over twice the radius (`Horizon`);
+// y is 1 in the frame in which the eye passes the seam.
 global uniform vec4 horizon;
 
 // Way around the world, which repeats in x, and from north to south (`embrume_world::grid`).
@@ -19,9 +20,10 @@ vec2 gap(vec2 a, vec2 b) {
 	return vec2(wrap(b.x - a.x), b.y - a.y);
 }
 
-// How much lower than on a flat world a place is drawn, in meters.
+// How much lower than on a flat world a place is drawn, in meters. With `gap`, ground that is drawn
+// more than half the world away would rise again; only the places before a jump need it (motion).
 float sinking(vec2 xz) {
-	vec2 way = gap(horizon.xz, xz);
+	vec2 way = horizon.y > 0.5 ? gap(horizon.xz, xz) : xz - horizon.xz;
 	return dot(way, way) * horizon.w;
 }
 
