@@ -646,8 +646,8 @@ func _attack(one: Dictionary, away: float, reachable: bool) -> void:
 ## A blow on the castaway, where the game knows blows that come from a place.
 func _blow(amount: float, from: Vector3) -> void:
 	for method in player.get_method_list():
-		if method.name == "hurt" and method.args.size() > 1 and method.args[1].type != TYPE_STRING:
-			player.call("hurt", amount, from)
+		if method.name == "hurt" and method.args.size() > 2 and method.args[1].type != TYPE_STRING:
+			player.call("hurt", amount, from, "a bear")
 
 
 func _move(one: Dictionary, delta: float) -> void:
