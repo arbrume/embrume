@@ -36,7 +36,7 @@ func run(main: Node) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 3
 	for k in 60000:
-		var at := Vector3(random.randf_range(-7000, 7000), 0, random.randf_range(-7000, 7000))
+		var at := Vector3(random.randf_range(-12900, 12900), 0, random.randf_range(-7000, 7000))
 		if main.world.height(at.x, at.z) > 0.4:
 			var ground: String = main.landscape.footing(at)
 			if not found.has(ground) and main.landscape.footing(at + Vector3(0, 0, -6)) == ground:
@@ -78,7 +78,7 @@ func _shores(main: Node) -> void:
 	random.seed = 5
 	var heard := {}
 	for k in 60000:
-		var at := Vector3(random.randf_range(-7000, 7000), 0, random.randf_range(-7000, 7000))
+		var at := Vector3(random.randf_range(-12900, 12900), 0, random.randf_range(-7000, 7000))
 		at.y = main.world.height(at.x, at.z)
 		var ground: Vector4 = main.world.ground(at.x, at.z)
 		if at.y > 0.3 and at.y < 1.6 and main.world.normal(at.x, at.z).y > 0.9 and ground.w < 12.0 and ground.x > 1.0:
@@ -94,7 +94,7 @@ func _things(main: Node) -> void:
 	random.seed = 6
 	var left: Array[String] = ["boulder", "stump", "log"]
 	for k in 4000:
-		var x := random.randf_range(-7000, 7000)
+		var x := random.randf_range(-12900, 12900)
 		var z := random.randf_range(-7000, 7000)
 		var y: float = main.world.height(x, z)
 		if left.is_empty():

@@ -117,6 +117,27 @@ Whoever adds a shader calls `sinking()` as `object.gdshader` does. `Horizon.give
 box of every node added to the game, so that nothing is left out of the picture where it is drawn
 below its true place. A line of sight over some hundreds of meters goes through `Horizon.between`.
 
+## Around the world (`crossing.gd`, `horizon.gdshaderinc`)
+
+The world repeats from west to east. The place of a thing is true when its x lies in
+[-WIDTH / 2, WIDTH / 2). Every distance and direction in x goes through `wrap` and `gap`, which
+exist in Rust (`grid.rs`), in scripts (`EmbrumeWorld`) and in shaders.
+
+What stands is drawn at its copy nearest to the eye: the ground, the trees and the maps do it by
+themselves. When the player is two meters past the seam, `Crossing` moves everything that belongs
+there by one WIDTH between two frames: the player, the camera, the boats, their crews and loads.
+- Nodes in the group `adrift` are kept at their copy nearest to the player.
+- Nodes in the group `crossers` get `cross(by)`, to move the places that they remember.
+
+The waves, the ripples, the weather and the noises of the sea and the clouds fit a whole number of
+times around the world, or blend into their other end, so nothing shows at the seam. A new pattern
+of the sea or the sky uses `fractal_around` or a texture laid a whole number of times.
+
+For several players, a true place is what is saved and sent. Each machine then keeps every other
+player, boat and animal at the copy nearest to its own player (`Crossing.nearest`), so two boats on
+either side of the seam lie beside each other on both. `Contacts` works from the gap between two
+hulls and gives them opposite forces, the same wherever they are.
+
 ## Drawing the forest (`native/godot`)
 
 A worker thread sorts the trees around the camera into one multimesh per model and level: three

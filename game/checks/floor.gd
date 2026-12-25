@@ -45,7 +45,7 @@ func _find() -> Dictionary:
 	random.seed = 6
 	var found := {}
 	for k in 700:
-		var x := random.randf_range(-7000, 7000)
+		var x := random.randf_range(-12900, 12900)
 		var z := random.randf_range(-7000, 7000)
 		if _main.world.height(x, z) < 1.0:
 			continue

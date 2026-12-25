@@ -69,10 +69,11 @@ func setup(world_seed: int) -> void:
 	add_child(sun)
 
 
-## Direction to the sun: latitude of the place, a day of late spring.
+## Direction to the sun: latitude of the place, positive in the north, on a day of late spring in both
+## halves of the world. About the equator the one season turns into the other.
 func sun_direction(latitude: float, at: float) -> Vector3:
 	var hour_angle := (at / 24.0 - 0.5) * TAU
-	var tilt := deg_to_rad(17.0)
+	var tilt := deg_to_rad(17.0 * clampf(latitude / 20.0, -1.0, 1.0))
 	var lat := deg_to_rad(latitude)
 	var up := sin(lat) * sin(tilt) + cos(lat) * cos(tilt) * cos(hour_angle)
 	var east := -cos(tilt) * sin(hour_angle)

@@ -68,6 +68,7 @@ var _facing := 0.0
 
 func setup(land: Landscape, air: Sky3D, eye: Camera3D) -> void:
 	landscape = land
+	add_to_group(Crossing.CROSSERS)
 	sky = air
 	camera = eye
 	_build_hand()
@@ -89,6 +90,13 @@ func become(who: String) -> void:
 	body.stepped.connect(_tread)
 	body.hold(_tools())
 	_facing = yaw
+
+
+## Goes on at the other side of the seam, the camera too; a boat follows as what is adrift does.
+func cross(by: Vector3) -> void:
+	position += by
+	_head += by
+	camera.global_position += by
 
 
 ## Nothing in the hand while the camera films something else.

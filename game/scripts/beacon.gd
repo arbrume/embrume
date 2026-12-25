@@ -19,6 +19,7 @@ var _stones: Array[Vector3] = []
 
 func setup(world: EmbrumeWorld, beach: Vector3) -> void:
 	_world = world
+	add_to_group(Crossing.ADRIFT)
 	position = _site(summit(island(beach)))
 	var quad := QuadMesh.new()
 	quad.custom_aabb = AABB(Vector3(-400, -3000, -400), Vector3(800, HEIGHT + 3000, 800))

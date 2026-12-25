@@ -124,5 +124,8 @@ spear back. A herd grows back four days after the last kill.
 | Dugout | one trunk 55 cm thick, 1.2 m³, 4 stones | paddled, quick, rolls in a swell |
 | Sailing boat | 5 m³ of trunks, 14 rope, 12 cloth | square sail, up to about 60° from the wind |
 
+The world curves: from a deck you see the top of a far island first, and from a hill you see much
+farther. It is also round from west to east: sail on, and you come home from the other side.
+
 Blue on the compass is where the wind blows to. The sail braces itself; steer with A and D.
 A steep sea fills a hull; the crew bails it slowly.

@@ -17,7 +17,7 @@ func waters() -> void:
 	var found := {"stream": {}, "sea": {}}
 	var empty := {"stream": 0, "sea": 0}
 	for k in 3000:
-		var at := Vector2(random.randf_range(-7000, 7000), random.randf_range(-7000, 7000))
+		var at := Vector2(random.randf_range(-12900, 12900), random.randf_range(-7000, 7000))
 		if k % 3 == 0:
 			var line: PackedVector4Array = shoals._lines[random.randi() % shoals._lines.size()]
 			var p := line[random.randi() % line.size()]

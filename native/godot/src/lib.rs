@@ -4,6 +4,7 @@ use godot::prelude::*;
 mod air;
 mod edges;
 mod forest;
+mod ice;
 mod models;
 mod placing;
 mod scenery;

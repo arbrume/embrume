@@ -42,7 +42,7 @@ func setup(who: Player, air: Sky3D, land: Landscape, craft: Crafting) -> void:
 	sky = air
 	landscape = land
 	crafting = craft
-	explored = Image.create(128, 128, false, Image.FORMAT_L8)
+	explored = Image.create(256, 128, false, Image.FORMAT_L8)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -229,8 +229,8 @@ func teach(title: String, text: String) -> void:
 
 func _build_map(root: Control) -> void:
 	_map.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_map.size = Vector2(960, 960)
-	_map.position += Vector2(-480, -480)
+	_map.size = Vector2(1840, 920)
+	_map.position += Vector2(-920, -460)
 	_map.texture = ImageTexture.create_from_image(landscape.world.map_image())
 	_map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var material := ShaderMaterial.new()
@@ -289,15 +289,22 @@ func open_map(open: bool) -> void:
 		_explored_texture.update(explored)
 
 
+## Where the player is on the chart, from its north-west corner to `(1, 1)`.
+func _on_map() -> Vector2:
+	return Vector2(EmbrumeWorld.wrap(player.position.x), player.position.z) / EmbrumeWorld.size() + Vector2(0.5, 0.5)
+
+
 func _explore() -> void:
-	var at := Vector2(player.position.x, player.position.z) / 16384.0 * 128.0 + Vector2(64, 64)
+	var at := _on_map() * Vector2(256, 128)
 	# From a height one sees farther.
 	var reach := 5.0 + clampf(player.position.y / 60.0, 0.0, 9.0)
 	for j in range(maxi(int(at.y - reach), 0), mini(int(at.y + reach) + 1, 128)):
-		for i in range(maxi(int(at.x - reach), 0), mini(int(at.x + reach) + 1, 128)):
+		for i in range(int(at.x - reach), int(at.x + reach) + 1):
 			var share := 1.0 - smoothstep(reach * 0.6, reach, at.distance_to(Vector2(i + 0.5, j + 0.5)))
-			if share > explored.get_pixel(i, j).r:
-				explored.set_pixel(i, j, Color(share, share, share))
+			# The chart goes around the world.
+			var column := posmod(i, 256)
+			if share > explored.get_pixel(column, j).r:
+				explored.set_pixel(column, j, Color(share, share, share))
 
 
 func advance(delta: float) -> void:
@@ -343,7 +350,7 @@ func advance(delta: float) -> void:
 	_dial.queue_redraw()
 	_explore()
 	if map_open:
-		_marker.position = (Vector2(player.position.x, player.position.z) / 16384.0 + Vector2(0.5, 0.5)) * _map.size
+		_marker.position = _on_map() * _map.size
 		_marker.rotation = -player.camera.global_rotation.y
 
 

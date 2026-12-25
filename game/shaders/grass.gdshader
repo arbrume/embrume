@@ -21,7 +21,7 @@ void vertex() {
 	vec2 dice = vec2(hash12(own + 0.5), hash12(own + 91.7));
 	vec2 xz = (own + dice) * spacing;
 	float away = distance(CAMERA_POSITION_WORLD.xz, xz);
-	vec4 ground = textureLod(ground_map, xz / WORLD + 0.5, 0.0);
+	vec4 ground = textureLod(ground_map, on_map(xz), 0.0);
 	float temperature = -15.0 + 45.0 * ground.r, moist = ground.g, light = ground.b;
 	float low = land_height_fast(xz);
 	// Cells beside or behind the view, with room for the width of a tuft.

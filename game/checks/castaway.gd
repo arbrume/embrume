@@ -150,7 +150,7 @@ func clearance() -> void:
 	game.menu.values.third = true
 	player.third = true
 	while count < 1500:
-		var at := Vector3(random.randf_range(-7000, 7000), 0, random.randf_range(-7000, 7000))
+		var at := Vector3(random.randf_range(-12900, 12900), 0, random.randf_range(-7000, 7000))
 		at.y = game.world.height(at.x, at.z)
 		if at.y < -3.0:
 			continue

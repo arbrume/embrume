@@ -38,6 +38,8 @@ var _dry_mass := 0.0
 func setup(which: String, wood: int, land: Landscape, air: Sky3D) -> void:
 	kind = which
 	species = wood
+	add_to_group(Crossing.ADRIFT)
+	add_to_group("boats")
 	landscape = land
 	sky = air
 	var k: Dictionary = KINDS[kind]
@@ -173,6 +175,10 @@ func _physics_process(delta: float) -> void:
 	var wet := _float(delta)
 	_resist(wet)
 	_steer(wet)
+	for other: Boat in get_tree().get_nodes_in_group("boats"):
+		var touch := Contacts.between(self, other) if other != self else {}
+		if not touch.is_empty():
+			apply_force(touch.force, touch.arm)
 	_sail(delta)
 
 

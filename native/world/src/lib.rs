@@ -1,6 +1,9 @@
 //! World generator of Embrume.
 pub mod grid;
+pub mod berg;
+pub mod ice;
 pub mod image;
+pub mod islands;
 pub mod forest;
 pub mod species;
 pub mod terrain;

@@ -22,9 +22,13 @@ varying vec2 rest;
 varying float lift;
 varying vec3 world;
 
+// Tiles per meter of a texture that is laid a whole number of times around the world.
+float around(float times) {
+	return times / WORLD_WIDTH;
+}
+
 float floor_depth(vec2 xz) {
-	vec2 a = abs(xz);
-	return max(a.x, a.y) > WORLD * 0.5 ? 150.0 : -land_height_fast(xz);
+	return -land_height_fast(xz);
 }
 
 // The section of `Shapes.hull`.
@@ -108,12 +112,12 @@ void fragment() {
 		unseen += 0.5 * k * k * a * a * (1.0 - seen);
 	}
 	// Ripples too short for the spectrum, stronger in the wind.
-	float breeze = clamp(wind.z / 9.0, 0.12, 1.2) * mix(0.55, 1.15, fractal(rest / 140.0 - wind_drift.zw * 0.03));
-	vec2 r1 = texture(ripples, rest / 2.7 - wind_drift.zw * 0.22).xy * 2.0 - 1.0;
-	vec2 r2 = texture(ripples, rest.yx / 6.1 - wind_drift.wz * 0.13 + 0.37).xy * 2.0 - 1.0;
-	vec2 r3 = texture(ripples, rest / 23.0 - wind_drift.zw * 0.05).xy * 2.0 - 1.0;
+	float breeze = clamp(wind.z / 9.0, 0.12, 1.2) * mix(0.55, 1.15, fractal_around(rest, 140.0, -wind_drift.zw * 0.03));
+	vec2 r1 = texture(ripples, rest * around(12136.0) - wind_drift.zw * 0.22).xy * 2.0 - 1.0;
+	vec2 r2 = texture(ripples, rest.yx * around(5372.0) - wind_drift.wz * 0.13 + 0.37).xy * 2.0 - 1.0;
+	vec2 r3 = texture(ripples, rest * around(1425.0) - wind_drift.zw * 0.05).xy * 2.0 - 1.0;
 	float near = exp(-away / 160.0);
-	vec2 r4 = texture(ripples, rest.yx / 71.0 - wind_drift.wz * 0.03 + 0.61).xy * 2.0 - 1.0;
+	vec2 r4 = texture(ripples, rest.yx * around(462.0) - wind_drift.wz * 0.03 + 0.61).xy * 2.0 - 1.0;
 	slope += ((r1 + r2) * 0.24 * near + r3 * 0.20 * exp(-away / 420.0) + r4 * 0.12 * exp(-away / 1100.0)) * breeze;
 	vec3 n = normalize(vec3(lean.x - slope.x, 1.0, lean.y - slope.y));
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -138,7 +142,7 @@ void fragment() {
 		way = behind;
 	}
 	way = max(way, 0.0);
-	float warm = smoothstep(16.0, 25.0, -15.0 + 45.0 * texture(ground_map, world.xz / WORLD + 0.5).r);
+	float warm = smoothstep(16.0, 25.0, -15.0 + 45.0 * texture(ground_map, on_map(world.xz)).r);
 	vec3 absorbed = mix(vec3(0.46, 0.105, 0.115), vec3(0.36, 0.05, 0.032), warm);
 	vec3 scattered = mix(vec3(0.004, 0.022, 0.026), vec3(0.003, 0.034, 0.046), warm);
 	float down = max(way * view.y, 0.0);
@@ -151,7 +155,7 @@ void fragment() {
 	vec3 body = scattered * (1.0 + 1.6 * glow) * day * 6.0;
 
 	// Foam where crests fold over and where the waves run up the shore.
-	float lace = fractal(rest / 1.7 + r3 * 0.5) * 0.6 + fractal(rest / 0.42 - wind_drift.zw * 0.1) * 0.4;
+	float lace = fractal_around(rest, 1.7, r3 * 0.5) * 0.6 + fractal_around(rest, 0.42, -wind_drift.zw * 0.1) * 0.4;
 	float break_line = smoothstep(0.88, 0.55, fold) * smoothstep(6.0, 17.0, wind.z);
 	float shore = 0.0;
 	if (depth < 4.0) {

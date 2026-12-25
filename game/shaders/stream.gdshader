@@ -28,7 +28,7 @@ void fragment() {
 	ROUGHNESS = mix(0.08, 0.8, white);
 	SPECULAR = 0.25;
 	ALPHA = smoothstep(0.0, 0.06, way);
-	float roof = texture(ground_map, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz / WORLD + 0.5).b;
+	float roof = texture(ground_map, on_map((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz)).b;
 	AO = 0.15 + 0.85 * roof * roof;
 	AO_LIGHT_AFFECT = 0.0;
 }
