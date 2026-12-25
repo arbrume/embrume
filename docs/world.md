@@ -64,7 +64,7 @@ at most, if it is clear of the trees and of what already lies there:
 
 The same shapes stop a walker, or carry one up a low step. Every share is chosen by eye.
 
-## Fish and deer (`fish.gd`, `shoals.gd`, `deer.gd`, `herds.gd`)
+## Fish, deer and bears (`fish.gd`, `shoals.gd`, `deer.gd`, `herds.gd`, `bear.gd`, `bears.gd`, `four_legs.gd`)
 
 Each kind of fish has a range of mean temperature, and of depth in the sea or of width in the streams;
 what a place holds follows from these. The game keeps up to 34 fish within 30 m of you, all made
@@ -72,8 +72,22 @@ from one body with other proportions, fins and patterns.
 
 The map is cut into cells of 220 m. A little over half of those in a biome with deer have a herd,
 whose kind, number and place follow from the cell alone. The five species share one body and
-skeleton (`tools/deer.py`), scaled and coloured; the gaits are computed, not recorded. The ranges
-come from what is commonly known of the species; they, the numbers and the senses are set by hand.
+skeleton (`tools/deer.py`), scaled and coloured. The ranges come from what is commonly known of the
+species; they, the numbers and the senses are set by hand.
+
+Deer and bears move by one rule, `FourLegs`: nothing is recorded. A gait says when in the stride each
+foot lands, how long a stride takes at a speed and which share of it a foot stands; times grow with the
+root of the size. A foot that stands keeps its place in the world until its share is over or the leg
+can no longer reach, and the legs are bent to fit. Body, neck and tail follow the slope, the turn and
+the stride. `checks/gaits.gd` measures how far standing feet slide. Walk, running walk and canter
+of the bears follow measurements of grizzly bears by C. L. Shine (thesis, 2015); bears do not trot. The other
+gaits are set by eye. A new animal is a model with the same names of bones, and its list of gaits.
+
+The homes of the two bears follow from the seed: open to walk, 150 to 420 m from the first beach. What
+smells (`Bears.smells`) has a reach that grows with the root of its weight and with the wind; the strongest
+draws the bear, which looks for a way through open doors a meter at a time. The reaches, the patience and
+the blows are set by hand. Their fur is up to 18 thin layers over the skin (`pelt.gdshader`), fewer
+with the distance and none beyond 38 m.
 
 ## Weather and sky (`weather.rs`, `sky.gdshader`, `clouds.gdshader`)
 
