@@ -526,7 +526,8 @@ impl Mover {
                 y = y.max(ahead.min(y + 0.3));
             }
             let most = if firm { (3.0 + pace.length().min(12.0)) * dt } else { 8.0 * dt };
-            f.ground += (y - f.ground).clamp(-most, most);
+            // Quicker up than down: a foot that comes down on the edge of a step gets onto it at once.
+            f.ground += (y - f.ground).clamp(-most, most.max(9.0 * dt));
             f.up = f.up.lerp(up, share(0.04, dt)).normalize_or(Vec3::Y);
             f.at = at.with_y(f.ground);
             let tilt = shortest(Vec3::Y, Vec3::Y.lerp(f.up, 1.0 - smooth((lift + rise) / 0.18)));
