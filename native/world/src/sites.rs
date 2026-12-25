@@ -252,11 +252,6 @@ fn views(small: &Grid, sea: &[bool], foot: [f32; 2], tall: f32) -> (f32, [f32; 2
     (each.iter().sum(), bearing(best))
 }
 
-fn unit(v: [f32; 2]) -> [f32; 2] {
-    let l = v[0].hypot(v[1]).max(1e-4);
-    [v[0] / l, v[1] / l]
-}
-
 /// Height of the landmark of a form over its foot.
 fn tall(form: &str) -> f32 {
     if form == "crater" { RIM } else { Form::named(form).map_or(0.0, Form::tall) }
