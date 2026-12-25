@@ -192,10 +192,10 @@ of foam from it.
 
 `Cave` describes the hollow by a distance: negative in the air, positive in the rock, in a frame of its own
 (along the way in, aside, up). Everything asks that one description: the mesh, the walls that stop people and
-the camera, the floor, the daylight. A world with sites (`docs/data.md`) tells
-the threshold, and `Cave::find_at` fits the mouth close to it. In an older one `Cave::find` looks on the slope below the beacon for a place where
-the ground fits the mouth, enough rock covers the hall, and no water and few trees are in the way, so every
-world gets its own.
+the camera, the floor, the daylight. A world with sites (`docs/data.md`) tells the
+threshold, and `Cave::find_at` fits the mouth close to it. In an older one `Cave::find` looks on the slope below
+the beacon for a place where the ground fits the mouth, enough rock covers the hall, and no water and few trees
+are in the way.
 
 - **The ground** stays a height map. `terrain.gdshader` leaves out what `cave_rim` calls open, in the
   shadows too, and `cave.gdshader` leaves out the rock that would stand above the ground.

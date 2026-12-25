@@ -409,10 +409,16 @@ impl Site {
             let radius = if k < 300 { 0.75 + 0.35 * r(2) + brow * (0.55 + 0.7 * r(3)) } else { 0.2 + 0.5 * r(2) * r(3) };
             let w = self.world(p);
             let rim = self.rim(w.x, w.z);
+            // On a steep face only small ones hold, sunk into it.
+            let g = |dx: f32, dz: f32| self.land.height(w.x + dx, w.z + dz) - self.land.height(w.x - dx, w.z - dz);
+            let steep = g(1.5, 0.0).hypot(g(0.0, 1.5)) / 3.0;
+            if steep * radius > 1.0 {
+                continue;
+            }
             let clear = out.iter().all(|b| (b.x - w.x).hypot(b.z - w.z) > 0.62 * (b.w + radius));
             let sill = p[0] < 0.8 && p[1].abs() < 3.4;
             if (0.5 * radius..0.5 * radius + if k < 300 { 0.6 } else { 1.8 }).contains(&rim) && clear && !sill {
-                out.push(Vector4::new(w.x, self.land.height(w.x, w.z) - 0.05 * radius, w.z, radius));
+                out.push(Vector4::new(w.x, self.land.height(w.x, w.z) - (0.05 + 0.45 * steep.min(1.2)) * radius, w.z, radius));
             }
         }
         out
