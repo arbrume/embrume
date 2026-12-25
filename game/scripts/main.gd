@@ -2,6 +2,7 @@
 ##
 ## Options after `--`: `--world=FOLDER`, `--data=FOLDER`, `--new` to ignore the saved game,
 ## `--who=man` or `--who=woman` to pick the castaway, `--live` for the debug mode,
+## `--waking` to begin a check with the castaway waking up,
 ## `--script=res://FILE.gd` to run a script of `checks/`, which gets this node.
 extends Node3D
 
@@ -26,6 +27,9 @@ var shoals := Shoals.new()
 var angling := Angling.new()
 var herds := Herds.new()
 var tutorial := Tutorial.new()
+var beacon := Beacon.new()
+var music := Music.new()
+var thoughts := Thoughts.new()
 var time := 0.0
 var playing := false
 var ready_to_run := false
@@ -33,10 +37,13 @@ var _fresh := false
 var _check := ""
 var _who := ""
 var _choice: Choice
+var _waking: Waking
 var _beach := Vector3.ZERO
 ## The hour of the game while the choice shows its morning.
 var _hours := 0.0
 var _live := false
+## Whether the game begins with the castaway waking up.
+var _wakes := false
 ## Where the game that this one takes over from looks.
 var _resume := ""
 
@@ -50,6 +57,7 @@ func _ready() -> void:
 			"--new": _fresh = true
 			"--who": _who = parts[1]
 			"--live": _live = true
+			"--waking": _wakes = true
 			"--resume": _resume = parts[1]
 			"--script": _check = parts[1]
 	if _resume != "" and not restarted:
@@ -138,6 +146,10 @@ func _start_game() -> void:
 		source.said.connect(hud.say)
 	add_child(tutorial)
 	tutorial.setup(self)
+	add_child(music)
+	music.setup(data + "/music")
+	add_child(thoughts)
+	thoughts.setup(self)
 	add_child(menu)
 	menu.setup(landscape)
 	menu.save_asked.connect(_save)
@@ -157,6 +169,9 @@ func _start_game() -> void:
 	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
 		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
 	_beach = first_beach()
+	add_child(beacon)
+	beacon.setup(world, _beach)
+	player.beacon = beacon
 	crafting.home = _beach
 	player.position = crafting.home
 	player.yaw = PI
@@ -164,7 +179,7 @@ func _start_game() -> void:
 		Live.restore(self, taken)
 		hud.say("The new build goes on.")
 	elif _fresh or restarted or not Saving.read(self):
-		hud.say("Embrume. Gather sticks, flint and fibre; make an axe.")
+		_wakes = _wakes or _check == ""
 	sky.settle(player.position)
 	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
 	if _live:
@@ -178,6 +193,8 @@ func _start_game() -> void:
 	if player.body == null:
 		_choose()
 		return
+	if _wakes:
+		await _wake()
 	playing = true
 	if _check == "":
 		menu.open(taken.get("paused", false))
@@ -189,6 +206,28 @@ func _start_game() -> void:
 		var script: Node = source.new()
 		add_child(script)
 		script.run(self)
+
+
+## Lets the castaway come to on the beach.
+func _wake() -> void:
+	_wakes = false
+	playing = false
+	hud.gauges(false)
+	hud.visible = true
+	player.visible = false
+	player.put_away()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_waking = Waking.new()
+	add_child(_waking)
+	_waking.setup(camera, player.position, player.yaw)
+	music.begin("waking")
+	for key in Thoughts.WAKING:
+		thoughts.say(key)
+	await _waking.up
+	_waking.queue_free()
+	_waking = null
+	player.visible = true
+	hud.gauges(true)
 
 
 ## Asks which of the two to play, on the first beach and by the light of the morning.
@@ -230,6 +269,8 @@ func _choose() -> void:
 		boat.angular_velocity = pace[k][1]
 	hud.visible = true
 	player.visible = true
+	if _wakes:
+		await _wake()
 	playing = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -256,7 +297,30 @@ func first_beach() -> Vector3:
 		if worth > score:
 			score = worth
 			best = Vector3(at.x, y, at.y)
-	return best
+	return _sand_near(best)
+
+
+## The nearest level sand with water for a boat close by, or the place itself where there is none.
+func _sand_near(from: Vector3) -> Vector3:
+	for k in 40000:
+		var at := from + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 3.0
+		at.y = world.height(at.x, at.z)
+		if at.y > 1.2 and at.y < 2.0 and world.normal(at.x, at.z).y > 0.985 and _floats(at) and _all_sand(at):
+			return at
+	return from
+
+
+func _floats(at: Vector3) -> bool:
+	return range(8).any(func(a: int) -> bool: return world.height(at.x + cos(a * PI / 4) * 32.0, at.z + sin(a * PI / 4) * 32.0) < -1.0)
+
+
+func _all_sand(at: Vector3) -> bool:
+	for j in 6:
+		var beside := at + Vector3(cos(j * PI / 3), 0, sin(j * PI / 3)) * 4.0
+		beside.y = world.height(beside.x, beside.z)
+		if landscape.footing(beside) != "sand":
+			return false
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -354,6 +418,7 @@ func _process(delta: float) -> void:
 		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
 		herds.follow(player.position, delta)
 		tutorial.follow()
+		thoughts.notice(delta)
 		for boat in crafting.boats:
 			boat.time = time
 	var eye := camera.global_position
@@ -365,10 +430,23 @@ func _process(delta: float) -> void:
 		landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
 	landscape.dry(crafting.boats, eye)
+	beacon.advance(sky)
+	if playing or _waking:
+		_accompany(delta)
 	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
 	if playing:
 		hud.advance(delta)
 	landscape.listen(delta, eye, sky)
+
+
+## The voice of the castaway, and the music for the place and the weather.
+func _accompany(delta: float) -> void:
+	thoughts.advance(delta)
+	music.hushed = thoughts.speaking()
+	music.advance(delta, {
+		aboard = player.boat != null, wind = sky.wind.length(), rain = sky.here.rain, fog = sky.here.fog, day = sky.day_light(),
+		hour = fposmod(sky.hours, 24.0), light = thoughts.beacon_in_view(), landfall = music.landfall(player.boat, world, delta),
+	})
 
 
 ## Waits until everything in sight is loaded, then writes the picture.

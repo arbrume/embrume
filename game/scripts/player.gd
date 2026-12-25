@@ -24,6 +24,7 @@ var crafting: Crafting
 
 var angling: Angling
 var herds: Herds
+var beacon: Beacon
 
 var bag := {}
 ## The tool picked; `held` tells the one in the hand.
@@ -387,7 +388,7 @@ func _walk(delta: float) -> void:
 	if blow > 0.0:
 		hurt(blow, "a fall")
 	_push_out_of_trunks()
-	position = crafting.push_out(position)
+	position = beacon.push_out(crafting.push_out(position))
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
 	_head = position + Vector3(0, EYES + (0.0 if third else 0.035 * sin(_bob * 4.2)), 0)
 	_gaze = Basis.from_euler(Vector3(pitch, yaw, 0))

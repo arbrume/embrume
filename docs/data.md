@@ -1,12 +1,13 @@
 # Data files
 
-The game reads three folders. None is kept in git: all are generated.
+The game reads these folders. None is kept in git.
 
 | Folder | Made by | Size |
 |---|---|---|
 | world | `worldgen SEED FOLDER` | about 150 MB |
 | `DATA/flora` | `flora WORLD DATA/flora` | about 2.3 GB |
 | `DATA/ground`, `DATA/wood` | `python tools/ground.py TEXTURES DATA/ground` | about 100 MB |
+| `DATA/music`, `DATA/voices` | recorded apart, optional: without them the game has no music, and the castaway's words are only written | about 60 MB |
 
 All numbers are little-endian. x points east, z south and y up; the origin is the middle of
 the map, a square of 16 384 m, and the sea lies at height 0. Rows run from north to south.
@@ -67,3 +68,11 @@ finds by offset and length. The structures are in `native/world/src/flora.rs`.
 
 `ground.json` lists the layers in the order the terrain shader indexes them. `NAME_a.png` is
 colour and height; `NAME_b.png` is normal x and y, roughness and occlusion.
+
+## Music and voices
+
+MP3 files, read when they are first needed.
+
+- `music/NAME.mp3`: the pieces named in `PIECES` of `game/scripts/music.gd`, several for a mood if wished.
+- `voices/man/KEY.mp3` and `voices/woman/KEY.mp3`: the lines of `LINES` in `game/scripts/thoughts.gd`.
+  The words stay in the picture as long as the recording lasts.

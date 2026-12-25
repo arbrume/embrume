@@ -17,6 +17,10 @@ var _gauges := {}
 var _hint := Label.new()
 var _message := Label.new()
 var _message_time := 0.0
+## What `gauges` hid.
+var _set_aside: Array[Control] = []
+## What the castaway says.
+var _speech := Label.new()
 var _air := Label.new()
 var _boat := Label.new()
 var bag := Bag.new()
@@ -113,6 +117,13 @@ func _build_texts(root: Control) -> void:
 	_message.custom_minimum_size.x = 800
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_message)
+	_speech = _label(24)
+	_speech.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_speech.position += Vector2(-380, -190)
+	_speech.custom_minimum_size.x = 760
+	_speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_speech)
 	_air = _label(16)
 	_air.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_air.position += Vector2(-330, 24)
@@ -237,6 +248,24 @@ func _build_map(root: Control) -> void:
 func say(text: String) -> void:
 	_message.text = text
 	_message_time = 4.5
+
+
+## Shows what the castaway says, until it is called with nothing.
+func speak(text: String) -> void:
+	_speech.text = text
+
+
+## Shows or hides all but the words.
+func gauges(shown: bool) -> void:
+	if shown:
+		for part in _set_aside:
+			part.visible = true
+		_set_aside.clear()
+		return
+	for part: Control in _speech.get_parent().get_children():
+		if part != _speech and part.visible:
+			part.visible = false
+			_set_aside.append(part)
 
 
 ## Opens a store beside the bag; with an empty one, the bag alone.

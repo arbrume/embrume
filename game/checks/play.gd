@@ -60,8 +60,8 @@ func stand(at: Vector3) -> void:
 func clearing(room: float) -> Vector3:
 	var best := Vector3.INF
 	var score := INF
-	for k in 9000:
-		var p: Vector3 = game.crafting.home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 12.0
+	for k in 30000:
+		var p: Vector3 = game.crafting.home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 8.0
 		p.y = game.world.height(p.x, p.z)
 		if p.y < 2.2 or p.y > 80.0 or game.world.normal(p.x, p.z).y < 0.98 or game.world.ground(p.x, p.z).w > 8.0:
 			continue

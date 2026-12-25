@@ -137,9 +137,9 @@ func stream() -> void:
 
 func sea() -> void:
 	var here := Vector3.INF
-	for k in 4000:
+	for k in 40000:
 		var p: Vector3 = game.crafting.home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 3.0
-		if game.landscape.depth(p.x, p.z) > 1.0 and range(8).any(func(a: int) -> bool: return game.world.height(p.x + cos(a * PI / 4) * 9.0, p.z + sin(a * PI / 4) * 9.0) > 0.6):
+		if game.landscape.depth(p.x, p.z) > 1.0 and range(8).any(func(a: int) -> bool: return game.world.height(p.x + cos(a * PI / 4) * 12.0, p.z + sin(a * PI / 4) * 12.0) > 0.6):
 			here = Vector3(p.x, 0, p.z)
 			break
 	check(here != Vector3.INF, "deep water close to a shore")
