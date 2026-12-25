@@ -180,6 +180,7 @@ world gets its own.
 
 - **The ground** stays a height map. `terrain.gdshader` leaves out what `cave_rim` calls open, in the
   shadows too, and `cave.gdshader` leaves out the rock that would stand above the ground.
+  Boulders frame the edge, and the trees that would hide the mouth from below are left out.
 - **What stands where**: `Landscape.ground_at(place)` and `slant(place)` know the floor of the cave from the
   hill over it. `EmbrumeWorld.height(x, z)` always means the hill; `Landscape.land_at` gives the one of the
   two that an animal stands on.

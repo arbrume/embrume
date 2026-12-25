@@ -182,8 +182,7 @@ what it can reach.
 
 There is a cave in the hill under the beam of light. Daylight ends at the second bend: carry a **torch**, it
 burns inside by day as well. No rain, wind or snow comes in, and nothing can be built or lit there. Bones and
-marks of claws tell who lives in the hall. The
-great bear sleeps there.
+marks of claws tell who sleeps in the hall: the great bear.
 
 Behind the hall a slab of stone shuts a chamber until the bear is dead. Its stone table shows the world with
 one island marked in red. E at the table puts a **?** there on your own map.
