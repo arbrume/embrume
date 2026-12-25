@@ -90,6 +90,10 @@ func ways() -> void:
 func walls() -> void:
 	var marks: Landmarks = game.landscape.landmarks
 	check(marks.get_child_count() == 5, "five landmarks")
+	for form: String in marks._solids:
+		var before := Time.get_ticks_usec()
+		var mesh := EmbrumeLandmark.mesh(form, Landmarks.CELL)
+		print("      %s: %d triangles, cut out in %.0f ms" % [form, mesh.surface_get_array_index_len(0) / 3, (Time.get_ticks_usec() - before) / 1000.0])
 	for s: Dictionary in game.world.sites():
 		if s.form in ["cave", "crater"]:
 			continue

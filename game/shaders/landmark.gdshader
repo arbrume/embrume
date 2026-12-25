@@ -58,6 +58,7 @@ void fragment() {
 		// Weathered silver where the bark is gone, char within.
 		color = mix(color, vec3(0.27, 0.25, 0.225) * mix(0.6, 1.1, fine), smoothstep(0.50, 0.62, fractal(vec2(turn / 5.0, own.y / 24.0) + 9.0)) * 0.8);
 		color = mix(color, vec3(0.022, 0.019, 0.017), smoothstep(9.6, 8.4, r) * smoothstep(12.0, 18.0, own.y));
+		color *= 0.6;
 		rough = 0.95;
 		hollow = mix(0.55, 1.0, smoothstep(0.3, 0.6, grain));
 		n = normalize(n + (1.0 - smoothstep(20.0, 200.0, away)) * (fine - 0.5) * vec3(-own.z, 0.0, own.x) / max(r, 1.0));
