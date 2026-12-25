@@ -6,8 +6,8 @@ use std::sync::{Arc, RwLock};
 use godot::builtin::Vector3;
 use rayon::prelude::*;
 use embrume_world::climate::Biome;
-use embrume_world::grid::{draw, hash};
-use embrume_world::pack::{TILES, Tree};
+use embrume_world::grid::{draw, gap, hash};
+use embrume_world::pack::{TILE_COUNT, Tree};
 use embrume_world::floor::THINGS;
 use embrume_world::species::{PLANTS, UNDERGROWTH};
 
@@ -140,7 +140,7 @@ impl Placer {
 
     /// The impostors of a tile, the tallest trees first.
     pub fn tile(&self, tile: usize) -> Vec<f32> {
-        debug_assert!(tile < TILES * TILES);
+        debug_assert!(tile < TILE_COUNT);
         let mut trees = self.standing(tile);
         trees.sort_by_key(|(_, _, t)| u16::MAX - t.height);
         trees
@@ -177,7 +177,7 @@ impl Placer {
     }
 
     fn tree(&self, view: &View, lists: &mut Lists, (x, z): (f32, f32), t: &Tree) {
-        let flat = (x - view.eye.x).hypot(z - view.eye.z);
+        let flat = gap(view.eye.x, x).hypot(z - view.eye.z);
         if flat > LEVELS[2] * view.quality {
             return;
         }
@@ -309,7 +309,7 @@ impl Placer {
         let dice = draw(cell[0], cell[1], 907);
         let size = 0.7 + 0.6 * draw(cell[0], cell[1], 908);
         // Plants stand in patches some meters wide.
-        let patch = embrume_world::grid::fbm(x / 9.0, z / 9.0, 2, 909) + 0.5;
+        let patch = embrume_world::grid::fbm(x, z, 9.0, 2, 909) + 0.5;
         let (key, share, height) = if y < 0.0 {
             sea_plant(-y, temperature, dice, patch)?
         } else {
@@ -408,7 +408,7 @@ fn growing(biome: Biome, y: f32, [moisture, light]: [f32; 2]) -> (&'static [Choi
 fn land_plant(biome: u8, [x, y, z]: [f32; 3], ground: [f32; 2], cell: [i32; 2], patch: f32) -> Option<Pick> {
     let (choices, share) = growing(*Biome::ALL.get(usize::from(biome))?, y, ground);
     let score = |k: usize, (_, weight, _): &Choice| {
-        let drift = embrume_world::grid::fbm(x / 13.0, z / 13.0, 2, 920 + k as u32);
+        let drift = embrume_world::grid::fbm(x, z, 13.0, 2, 920 + k as u32);
         weight.ln() + 5.0 * drift + 0.8 * draw(cell[0], cell[1], 940 + k as u32)
     };
     let best = choices.iter().enumerate().map(|(k, c)| (score(k, c), c)).max_by(|a, b| a.0.total_cmp(&b.0))?.1;

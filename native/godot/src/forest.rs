@@ -9,7 +9,7 @@ use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, QuadMesh, ShaderMaterial};
 use godot::prelude::*;
 use embrume_world::floor::THINGS;
-use embrume_world::grid::SIZE;
+use embrume_world::grid::{DEPTH, WIDTH, gap};
 use embrume_world::pack::{TILE, TILES};
 
 use crate::models::Models;
@@ -335,8 +335,8 @@ impl EmbrumeForest {
             node.set_multimesh(&multimesh(&quad.upcast()));
             node.set_material_override(&material);
             node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-            let corner = |k: usize| k as f32 * TILE - SIZE * 0.5;
-            let at = Vector3::new(corner(tile % TILES) - 20.0, -10.0, corner(tile / TILES) - 20.0);
+            let corner = |k: usize| k as f32 * TILE - 20.0;
+            let at = Vector3::new(corner(tile % TILES) - WIDTH * 0.5, -10.0, corner(tile / TILES) - DEPTH * 0.5);
             node.set_custom_aabb(Aabb::new(at, Vector3::new(TILE + 40.0, 1100.0, TILE + 40.0)));
             self.base_mut().add_child(&node);
             self.tiles.insert(tile, Tile { node, count });
@@ -354,8 +354,8 @@ impl EmbrumeForest {
     /// far ones.
     fn stream(&mut self, eye: Vector3) {
         let Some(land) = self.world.as_ref().and_then(|w| w.bind().land()) else { return };
-        let center = |k: usize| (k as f32 + 0.5) * TILE - SIZE * 0.5;
-        let away = |t: usize| (center(t % TILES) - eye.x).hypot(center(t / TILES) - eye.z);
+        let center = |k: usize| (k as f32 + 0.5) * TILE;
+        let away = |t: usize| gap(eye.x, center(t % TILES) - WIDTH * 0.5).hypot(center(t / TILES) - DEPTH * 0.5 - eye.z);
         let far = FAR * self.quality.max(0.3);
         let mut wanted: Vec<(f32, usize)> = Land::tiles_near(eye.x, eye.z, far)
             .filter(|t| !self.tiles.contains_key(t) && !self.asked.contains(t) && !land.tile(*t).is_empty())

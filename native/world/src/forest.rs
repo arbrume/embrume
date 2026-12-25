@@ -12,12 +12,14 @@ use arbrume_forest::Terrain;
 use rayon::prelude::*;
 
 use crate::climate::{Climate, humidity, latitude, sea_temperature, seasonality};
-use crate::grid::{Grid, SIZE, draw, fbm, smoothstep, to_world};
+use crate::grid::{DEPTH, Grid, WIDTH, cell_of, draw, fbm, smoothstep};
 use crate::species::{PLANTS, Plant, ecosystem};
 use crate::water::Water;
 
 /// Side of a window, in meters: a simulation of 2 048 x 2 048 cells.
 const WINDOW: f32 = 4096.0;
+/// Bands of a window between the latitudes whose sun is computed.
+const BANDS: usize = 4;
 /// Side of a cell of the simulation.
 const CELL: f32 = 2.0;
 /// Degrees between the two climates the simulation interpolates.
@@ -25,7 +27,7 @@ const RANGE: f32 = 40.0;
 /// Height at which a plant takes a cell of its own, low enough for the shrubs.
 pub const LIMIT: f32 = 2.5;
 
-/// The plants of the world, with cells and positions counted from its north-west corner.
+/// The plants of the world, with cells and positions counted from its north-west corner, on the seam.
 #[derive(Debug, Default)]
 pub struct Forests {
     pub trees: Vec<TreeInfo>,
@@ -34,8 +36,8 @@ pub struct Forests {
     pub light: Vec<f32>,
 }
 
-/// Samples per side of [`Forests::light`].
-pub const LIGHT_SAMPLES: usize = 2048;
+/// Columns of [`Forests::light`].
+pub const LIGHT_SAMPLES: usize = 4096;
 
 /// The moisture index of the simulation: how much of the rain the climate leaves, and how
 /// much of it the relief brings to a place.
@@ -82,6 +84,39 @@ impl Window<'_> {
         Ok(())
     }
 
+    /// The maps of a terrain with the sun of its latitude. A place takes it from the two
+    /// closest of some latitudes, so that neighbouring windows agree on their common edge.
+    fn sun(&self, terrain: &Terrain) -> Result<ResourceData, EcosystemError> {
+        // The south is the north seen in a mirror: its slopes to the pole are turned to face
+        // north, and its summer falls in the same months.
+        let south = self.origin[1] >= 0.0;
+        let [columns, rows] = terrain.samples();
+        let turned: Vec<f32> = terrain.heights().chunks(columns).rev().flatten().copied().collect();
+        let mirror = Terrain::from_grid(self.origin, terrain.size(), columns, rows, turned).map_err(|e| EcosystemError::Environment(e.to_string()))?;
+        let at = |k: usize| latitude(self.origin[1] + WINDOW * k as f32 / BANDS as f32).abs();
+        let of = |k: usize| {
+            let site = Site { latitude: f64::from(at(k)), ..Site::default() };
+            ResourceData::from_terrain(if south { &mirror } else { terrain }, &site)
+        };
+        let all: Vec<ResourceData> = (0..=BANDS).into_par_iter().map(of).collect::<Result<_, _>>()?;
+        let mut maps = ResourceData::from_terrain(terrain, &Site::default())?;
+        for (month, map) in maps.sun_map.iter_mut().enumerate() {
+            let (n, high) = (map.nx, map.ny);
+            map.field.par_chunks_mut(n).enumerate().for_each(|(j, out)| {
+                let share = (j as f32 + 0.5) / high as f32;
+                let band = ((share * BANDS as f32) as usize).min(BANDS - 1);
+                let here = latitude(self.origin[1] + WINDOW * share).abs();
+                let t = ((here - at(band)) / (at(band + 1) - at(band))).clamp(0.0, 1.0);
+                let row = if south { high - 1 - j } else { j };
+                let read = |k: usize| &all[k].sun_map[month].field[row * n..(row + 1) * n];
+                for ((o, p), q) in out.iter_mut().zip(read(band)).zip(read(band + 1)) {
+                    *o = p + (q - p) * t;
+                }
+            });
+        }
+        Ok(maps)
+    }
+
     /// The abiotic maps, and the species that some of the land can bear.
     fn resources(&self) -> Result<(ResourceData, Vec<usize>), EcosystemError> {
         let samples = (WINDOW / 8.0) as usize + 1;
@@ -90,21 +125,7 @@ impl Window<'_> {
             .collect();
         let terrain = Terrain::from_grid(self.origin, [WINDOW, WINDOW], samples, samples, heights)
             .map_err(|e| EcosystemError::Environment(e.to_string()))?;
-        // The sun of a place lies between that of the two edges of the window, so that
-        // neighbouring windows agree on their common edge.
-        let sun = |z: f32| {
-            let site = Site { latitude: f64::from(latitude(z)), ..Site::default() };
-            ResourceData::from_terrain(&terrain, &site)
-        };
-        let mut maps = sun(self.origin[1])?;
-        let south = sun(self.origin[1] + WINDOW)?;
-        for (a, b) in maps.sun_map.iter_mut().zip(&south.sun_map) {
-            let rows = a.ny as f32;
-            a.field.par_chunks_mut(a.nx).zip(b.field.par_chunks(b.nx)).enumerate().for_each(|(j, (p, q))| {
-                let t = (j as f32 + 0.5) / rows;
-                p.iter_mut().zip(q).for_each(|(p, q)| *p += (q - *p) * t);
-            });
-        }
+        let mut maps = self.sun(&terrain)?;
         let warmth = |x: f32, z: f32| self.climate.temperature_at(z, self.heights.sample(x, z));
         maps.moist_map = self.field(|x, z| {
             moisture(warmth(x, z), self.climate.rain.sample(x, z), self.water.wetness.sample(x, z))
@@ -210,20 +231,20 @@ pub fn grow(
     report: &mut dyn FnMut(usize, usize),
 ) -> Result<Forests, EcosystemError> {
     let channel = channels(water);
-    let side = (SIZE / WINDOW) as usize;
+    let (columns, rows) = ((WIDTH / WINDOW) as usize, (DEPTH / WINDOW) as usize);
     let warmest = |x: f32, z: f32| climate.temperature_at(z, heights.sample(x, z)) + seasonality(latitude(z));
-    let mut out = Forests { light: vec![1.0; LIGHT_SAMPLES * LIGHT_SAMPLES], ..Forests::default() };
-    for w in 0..side * side {
-        let cell = [(w % side) as f32, (w / side) as f32];
+    let mut out = Forests { light: vec![1.0; LIGHT_SAMPLES * LIGHT_SAMPLES / 2], ..Forests::default() };
+    for w in 0..columns * rows {
+        let cell = [(w % columns) as f32, (w / columns) as f32];
         let window = Window {
-            origin: cell.map(|c| c * WINDOW - SIZE * 0.5),
+            origin: [cell[0] * WINDOW - WIDTH * 0.5, cell[1] * WINDOW - DEPTH * 0.5],
             heights,
             climate,
             water,
             channel: &channel,
         };
         let (maps, which) = window.resources()?;
-        report(w, side * side);
+        report(w, columns * rows);
         if which.is_empty() {
             continue;
         }
@@ -278,7 +299,7 @@ fn index(key: &str) -> Option<usize> {
 fn planted(s: usize, x: f32, z: f32, luck: f32) -> TreeInfo {
     let plant = &PLANTS[s];
     let h = plant.height * (0.3 + 0.6 * luck.powf(0.7));
-    let (x, y) = (x + SIZE * 0.5, z + SIZE * 0.5);
+    let (x, y) = (x + WIDTH * 0.5, z + DEPTH * 0.5);
     TreeInfo {
         s,
         h: f64::from(h),
@@ -296,16 +317,16 @@ fn planted(s: usize, x: f32, z: f32, luck: f32) -> TreeInfo {
 fn strand(heights: &Grid, climate: &Climate) -> Vec<TreeInfo> {
     const STEP: f32 = 6.0;
     let Some(palm) = index("coconut") else { return Vec::new() };
-    let n = (SIZE / STEP) as i32;
-    (0..n * n)
+    let (n, rows) = ((WIDTH / STEP) as i32, (DEPTH / STEP) as i32);
+    (0..n * rows)
         .into_par_iter()
         .filter_map(|k| {
             let (i, j) = (k % n, k / n);
-            let at = |c: i32, d: u32| (c as f32 + draw(i, j, d)) * STEP - SIZE * 0.5;
-            let (x, z) = (at(i, 61), at(j, 62));
+            let at = |c: i32, d: u32| (c as f32 + draw(i, j, d)) * STEP;
+            let (x, z) = (at(i, 61) - WIDTH * 0.5, at(j, 62) - DEPTH * 0.5);
             let y = heights.sample(x, z);
             let place = (1.4..7.0).contains(&y) && climate.temperature_at(z, y) > 23.0;
-            let share = 0.55 * smoothstep(-0.15, 0.35, fbm(x / 90.0, z / 90.0, 2, 63));
+            let share = 0.55 * smoothstep(-0.15, 0.35, fbm(x, z, 90.0, 2, 63));
             (place && draw(i, j, 64) < share).then(|| planted(palm, x, z, draw(i, j, 65)))
         })
         .collect()
@@ -340,8 +361,8 @@ fn collect(out: &mut Forests, state: &Buffers, (data, which): (&EcosystemData, &
     let trees = arbrume_ecosystem::ecosystem_simulation::compute_tree_instances(state, data);
     let wet = |t: &TreeInfo| moisture.field[t.cy as usize * moisture.nx + t.cx as usize];
     let warmth = |t: &TreeInfo| {
-        let at = |v: f64, k: usize| v as f32 + shift[k] as f32 * CELL - SIZE * 0.5;
-        warmest(at(t.x, 0), at(t.y, 1))
+        let at = |v: f64, k: usize| v as f32 + shift[k] as f32 * CELL;
+        warmest(at(t.x, 0) - WIDTH * 0.5, at(t.y, 1) - DEPTH * 0.5)
     };
     out.trees.extend(trees.into_iter().filter(|t| kept(t, wet(t), warmth(t))).map(|mut t| {
         t.s = which[t.s];
@@ -361,7 +382,7 @@ fn collect(out: &mut Forests, state: &Buffers, (data, which): (&EcosystemData, &
         p
     }));
     let n = state.dims.nx2 as usize;
-    let k = (SIZE / LIGHT_SAMPLES as f32 / CELL) as usize;
+    let k = (WIDTH / LIGHT_SAMPLES as f32 / CELL) as usize;
     for j in 0..n / k {
         for i in 0..n / k {
             let sum: f32 = (0..k * k).map(|d| state.lif[(j * k + d / k) * n + i * k + d % k]).sum();
@@ -373,18 +394,16 @@ fn collect(out: &mut Forests, state: &Buffers, (data, which): (&EcosystemData, &
 
 /// 1 on the cells of 4 m that a stream covers.
 fn channels(water: &Water) -> Grid {
-    let mut out = Grid::new(4096, 0.0);
-    let cell = out.cell();
+    let mut out = Grid::new(8192, 0.0);
     for pair in water.streams.iter().flat_map(|s| s.points.windows(2)) {
         let (a, b) = (pair[0], pair[1]);
         for s in 0..8 {
             let t = s as f32 / 8.0;
-            let at = |c: usize| (((a[c] + (b[c] - a[c]) * t + SIZE * 0.5) / cell) as usize).min(out.n - 1);
-            let k = at(2) * out.n + at(0);
+            let at = |c: usize| a[c] + (b[c] - a[c]) * t;
+            let k = cell_of(at(0), at(2), out.n);
             out.v[k] = 1.0;
         }
     }
-    debug_assert!(to_world(0, cell) < 0.0);
     out
 }
 

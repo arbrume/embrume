@@ -5,10 +5,10 @@ use std::time::Instant;
 
 use embrume_world::climate::{Biome, Climate};
 use embrume_world::forest::{self, Forests};
-use embrume_world::grid::{Grid, SIZE, to_world};
+use embrume_world::grid::{Grid, cell_of, to_x, to_z};
 use embrume_world::species::PLANTS;
 use embrume_world::water::{self, Water};
-use embrume_world::{image, pack, terrain};
+use embrume_world::{ice, image, pack, terrain};
 
 const USAGE: &str = "usage: worldgen SEED OUT_DIR";
 
@@ -21,6 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut heights = terrain::terrain(&terrain::TerrainOptions { seed, ..Default::default() });
     let climate = Climate::new(&heights, seed);
     let water = water::shape(&mut heights, &climate, seed);
+    ice::lay(&mut heights);
     eprintln!("terrain and water {:.1?}: {} reaches", start.elapsed(), water.streams.len());
     let small = heights.reduced(4);
     describe_land(&small);
@@ -61,13 +62,12 @@ fn describe_land(small: &Grid) {
 fn draw_biomes(small: &Grid, climate: &Climate, water: &Water, out: &std::path::Path) -> std::io::Result<()> {
     let cell = small.cell();
     let biome = |k: usize| {
-        let (x, z) = (to_world(k % small.n, cell), to_world(k / small.n, cell));
+        let (x, z) = (to_x(k % small.n, cell), to_z(k / small.n, cell));
         pack::biome_at(climate, x, z, small.v[k], water.wetness.sample(x, z), pack::slope(small, x, z))
     };
     let mut map = image::shaded(small, |k| biome(k).color());
     for p in water.streams.iter().flat_map(|s| &s.points) {
-        let at = |v: f32| (((v + SIZE * 0.5) / cell) as usize).min(small.n - 1);
-        map[at(p[2]) * small.n + at(p[0])] = [70, 130, 200];
+        map[cell_of(p[0], p[2], small.n)] = [70, 130, 200];
     }
     image::write_rgb(&out.join("biomes.png"), small.n, &map)?;
     let mut count = [0_usize; Biome::ALL.len()];

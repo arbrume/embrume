@@ -5,8 +5,8 @@ render_mode cull_back, diffuse_burley;
 
 uniform sampler2DArray ground_a : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray ground_b : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D canopy_map : filter_linear, repeat_disable;
-uniform sampler2D species_map : filter_nearest, repeat_disable;
+uniform sampler2D canopy_map : filter_linear, repeat_enable;
+uniform sampler2D species_map : filter_nearest, repeat_enable;
 uniform float tile_size[16];
 // Linear colour of the foliage by species.
 uniform vec3 foliage[48];
@@ -78,7 +78,7 @@ void fragment() {
 	float away = distance(CAMERA_POSITION_WORLD, world);
 	vec3 n = land_normal(world.xz, 3.0);
 	float slope = 1.0 - n.y;
-	vec4 ground = texture(ground_map, world.xz / WORLD + 0.5);
+	vec4 ground = texture(ground_map, on_map(world.xz));
 	float temperature = -15.0 + 45.0 * ground.r;
 	float moist = ground.g, light = ground.b, wet = ground.a * 20.0;
 	float broad = fractal(world.xz / 37.0), fine = fractal(world.xz / 6.3 + 40.0);
@@ -146,8 +146,8 @@ void fragment() {
 		s = over(s, read_layer(SNOW, world.xz, away), cold);
 	}
 	// Forests seen from afar: past the drawn trees the ground takes the colour of the crowns.
-	vec4 canopy = texture(canopy_map, world.xz / WORLD + 0.5);
-	int species = int(texture(species_map, world.xz / WORLD + 0.5 + (vec2(fine, broad) - 0.5) * 0.002).b * 255.0 + 0.5);
+	vec4 canopy = texture(canopy_map, on_map(world.xz));
+	int species = int(texture(species_map, on_map(world.xz) + (vec2(fine, broad) - 0.5) * vec2(0.001, 0.002)).b * 255.0 + 0.5);
 	float crowns = canopy.g * smoothstep(900.0, 2400.0, away);
 	if (species > 0 && crowns > 0.0) {
 		float texture_of_crowns = value_noise(world.xz / 5.0) * 0.6 + value_noise(world.xz / 13.0) * 0.4;

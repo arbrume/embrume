@@ -87,7 +87,7 @@ static func read(game: Node, copy := "") -> bool:
 	game.crafting.home = _vector(state.home)
 	if int(state.aboard) >= 0:
 		player.board(game.crafting.boats[int(state.aboard)])
-	game.hud.explored.set_data(128, 128, false, Image.FORMAT_L8, Marshalls.base64_to_raw(state.explored))
+	game.hud.explored.set_data(256, 128, false, Image.FORMAT_L8, Marshalls.base64_to_raw(state.explored))
 	return true
 
 

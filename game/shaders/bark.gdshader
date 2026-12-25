@@ -29,7 +29,7 @@ void vertex() {
 	vec3 foot = MODEL_MATRIX[3].xyz;
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	above = at.y - foot.y;
-	moist = smoothstep(0.38, 0.62, textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).g);
+	moist = smoothstep(0.38, 0.62, textureLod(ground_map, on_map(foot.xz), 0.0).g);
 	at = settle(at, MODEL_MATRIX);
 	vec3 rest = at - foot;
 	still = vec2(dot(rest.xz, vec2(1.7, 1.1)), rest.y) + 40.0 * hash12(foot.xz);
@@ -38,7 +38,7 @@ void vertex() {
 	if (!IN_SHADOW_PASS) {
 		sunny = cloud_light(foot);
 		// The light that reaches this height under the canopy.
-		float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
+		float roof = textureLod(ground_map, on_map(foot.xz), 0.0).b;
 		open_sky = mix(0.12 + 0.88 * roof * roof, 1.0, smoothstep(0.35, 0.95, CUSTOM0.x) * smoothstep(4.0, 14.0, at.y - foot.y));
 	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;

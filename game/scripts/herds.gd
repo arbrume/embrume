@@ -15,7 +15,7 @@ const SHARE := 0.55
 const REGROW := 4.0
 ## Names of `Biome::ALL`.
 const BIOMES: Array[String] = ["Sea", "Beach", "Tundra", "Boreal", "TemperateRainforest", "TemperateForest", "Mediterranean",
-	"Steppe", "Savanna", "TropicalDryForest", "TropicalRainforest", "Wetland", "Rock", "Snow"]
+	"Steppe", "Savanna", "TropicalDryForest", "TropicalRainforest", "Wetland", "Rock", "Snow", "Ice"]
 
 var landscape: Landscape
 var sky: Sky3D

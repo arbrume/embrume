@@ -23,8 +23,7 @@ varying float lift;
 varying vec3 world;
 
 float floor_depth(vec2 xz) {
-	vec2 a = abs(xz);
-	return max(a.x, a.y) > WORLD * 0.5 ? 150.0 : -land_height_fast(xz);
+	return -land_height_fast(xz);
 }
 
 // The section of `Shapes.hull`.
@@ -135,7 +134,7 @@ void fragment() {
 		way = behind;
 	}
 	way = max(way, 0.0);
-	float warm = smoothstep(16.0, 25.0, -15.0 + 45.0 * texture(ground_map, world.xz / WORLD + 0.5).r);
+	float warm = smoothstep(16.0, 25.0, -15.0 + 45.0 * texture(ground_map, on_map(world.xz)).r);
 	vec3 absorbed = mix(vec3(0.46, 0.105, 0.115), vec3(0.36, 0.05, 0.032), warm);
 	vec3 scattered = mix(vec3(0.004, 0.022, 0.026), vec3(0.003, 0.034, 0.046), warm);
 	float down = max(way * view.y, 0.0);

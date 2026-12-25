@@ -5,16 +5,16 @@
 //! The systems are scaled down with the map: a depression is some kilometers wide and
 //! crosses it in about a day.
 use crate::climate::{latitude, seasonality};
-use crate::grid::{SIZE, draw, fbm, smoothstep};
+use crate::grid::{DEPTH, WIDTH, draw, fbm, gap, smoothstep, wrap};
 
 /// Samples per side of the weather map.
 pub const SAMPLES: usize = 96;
 /// Side of the weather map, in meters: the clouds reach beyond the islands.
 pub const SPAN: f32 = 40_960.0;
-/// Lows and highs around the map at one time.
+/// Lows and highs around the world at one time.
 const SYSTEMS: i32 = 9;
-/// Way of a system before it starts again, in meters.
-const TRACK: f32 = 36_000.0;
+/// Way of a system from its birth to its death, in meters: once around the world.
+const TRACK: f32 = WIDTH;
 
 /// The weather at one place.
 #[derive(Debug, Clone, Copy, Default)]
@@ -40,6 +40,8 @@ struct System {
     at: [f32; 2],
     /// Pressure at its center: negative for a low.
     depth: f32,
+    /// 1 in the north, -1 in the south, where everything turns the other way.
+    side: f32,
     radius: f32,
 }
 
@@ -50,7 +52,12 @@ pub struct Weather {
 
 /// Speed of the systems towards the east, in meters per hour of the game.
 fn drift(lat: f32) -> f32 {
-    if lat > 30.0 { 1300.0 } else { -900.0 }
+    if lat.abs() > 30.0 { 1300.0 } else { -900.0 }
+}
+
+/// 1 in the north, -1 in the south, and in between about the equator.
+fn side(lat: f32) -> f32 {
+    2.0 * smoothstep(-8.0, 8.0, lat) - 1.0
 }
 
 impl Weather {
@@ -59,19 +66,21 @@ impl Weather {
         (0..SYSTEMS)
             .map(|k| {
                 let lane = |c: u32| draw(k, 7, self.seed ^ (300 + c));
-                let home = (k as f32 + 0.5) / SYSTEMS as f32 * 1.15 * SIZE - 0.575 * SIZE;
+                let home = (k as f32 + 0.5) / SYSTEMS as f32 * 1.15 * DEPTH - 0.575 * DEPTH;
                 let speed = drift(latitude(home)) * (0.75 + 0.5 * lane(0));
                 let way = lane(1) * TRACK + speed * hours;
                 let turn = (way / TRACK).floor();
                 let d = |c: u32| draw(k, turn as i32, self.seed ^ (320 + c));
                 let along = way - turn * TRACK;
-                // Born and dead out of sight.
+                // It comes and goes slowly, each time at another place around the world.
                 let life = smoothstep(0.0, 6000.0, along) * (1.0 - smoothstep(TRACK - 6000.0, TRACK, along));
-                let north = latitude(home) > 30.0;
+                let lat = latitude(home);
+                let east = way + WIDTH * draw(k, turn as i32, self.seed ^ 326);
                 let depth = if d(0) < 0.62 { -(6.0 + 26.0 * d(1) * d(1)) } else { 5.0 + 9.0 * d(1) };
                 System {
-                    at: [along - TRACK * 0.5, home + 2200.0 * (d(2) - 0.5) + 900.0 * (along / 5000.0 + 6.0 * d(3)).sin()],
-                    depth: depth * life * if north { 1.0 } else { 0.55 },
+                    at: [wrap(east), home + 2200.0 * (d(2) - 0.5) + 900.0 * (along / 5000.0 + 6.0 * d(3)).sin()],
+                    depth: depth * life * if lat.abs() > 30.0 { 1.0 } else { 0.55 },
+                    side: side(lat),
                     radius: 2600.0 + 2400.0 * d(4),
                 }
             })
@@ -85,32 +94,33 @@ impl Weather {
     }
 
     fn local(&self, systems: &[System], x: f32, z: f32, hours: f32) -> Local {
-        let lat = latitude(z);
-        // Westerlies, calm horse latitudes at 30 degrees, trades.
+        // Westerlies, calm horse latitudes at 30 degrees, trades; the south mirrors the north.
+        let (lat, half) = (latitude(z).abs(), side(latitude(z)));
         let belt = if lat > 30.0 { 5.0 * smoothstep(30.0, 45.0, lat) } else { -6.0 * smoothstep(30.0, 22.0, lat) };
-        let mut wind = [belt, if lat > 30.0 { -0.8 } else { 1.8 } * (belt / 6.0).abs()];
+        let mut wind = [belt, half * if lat > 30.0 { -0.8 } else { 1.8 } * (belt / 6.0).abs()];
         let (mut pressure, mut front) = (0.0_f32, 0.0_f32);
         for s in systems {
-            let (dx, dz) = (x - s.at[0], z - s.at[1]);
+            let (dx, dz) = (gap(s.at[0], x), z - s.at[1]);
             let r = dx.hypot(dz).max(1.0);
             let u = r / s.radius;
             let bell = (-u * u).exp();
             pressure += s.depth * bell;
-            // Around a low the air turns counter-clockwise (north of the equator) and a
-            // little inwards; the speed follows the pressure gradient.
+            // Around a low the air turns counter-clockwise in the north, clockwise in the
+            // south, and a little inwards; the speed follows the pressure gradient.
             let speed = -s.depth * 0.95 * u * bell;
             let (ex, ez) = (dx / r, dz / r);
             let inward = 0.35 * speed;
-            wind[0] += speed * ez - inward * ex;
-            wind[1] += -speed * ex - inward * ez;
+            wind[0] += s.side * speed * ez - inward * ex;
+            wind[1] += -s.side * speed * ex - inward * ez;
             if s.depth < 0.0 {
-                front = front.max(self.front(s, dx, dz, u) * smoothstep(3.0, 14.0, -s.depth));
+                front = front.max(self.front(s, dx, dz * s.side, u) * smoothstep(3.0, 14.0, -s.depth));
             }
         }
         self.sky(x, z, hours, (wind, pressure, front))
     }
 
-    /// The cold front of a low: a band that trails from its center to the equator.
+    /// The cold front of a low: a band that trails from its center to the equator, `dz` meters
+    /// that way.
     fn front(&self, s: &System, dx: f32, dz: f32, u: f32) -> f32 {
         let bend = -0.5 * dz - dz * dz.abs() / (6.0 * s.radius);
         let band = ((dx - bend) / 900.0).powi(2);
@@ -118,9 +128,9 @@ impl Weather {
     }
 
     fn sky(&self, x: f32, z: f32, hours: f32, (mut wind, pressure, front): ([f32; 2], f32, f32)) -> Local {
-        let lat = latitude(z);
-        let t = hours * 0.12;
-        let patchy = fbm(x / 7000.0 - t, z / 7000.0 + 0.3 * t, 4, self.seed ^ 351);
+        let lat = latitude(z).abs();
+        let t = hours * 840.0;
+        let patchy = fbm(x - t, z + 0.3 * t, 7000.0, 4, self.seed ^ 351);
         // Dry belt about 25 degrees, wet tropics and mid-latitudes.
         let moist = 0.42 - 0.24 * (-((lat - 28.0) / 7.0).powi(2)).exp();
         let lift = (-pressure / 14.0).clamp(-0.8, 1.0);
@@ -166,7 +176,7 @@ mod tests {
 
     fn weeks() -> Vec<Local> {
         let w = Weather { seed: 7 };
-        (0..2000).map(|k| w.at((k % 7) as f32 * 2000.0 - 6000.0, (k % 11) as f32 * 1500.0 - 7500.0, k as f32 * 0.7)).collect()
+        (0..2000).map(|k| w.at((k % 13) as f32 * 2500.0 - 15_000.0, (k % 11) as f32 * 1500.0 - 7500.0, k as f32 * 0.7)).collect()
     }
 
     #[test]
@@ -179,6 +189,30 @@ mod tests {
         assert!((0.15..0.7).contains(&share(|l| l.cover < 0.4)), "clear {}", share(|l| l.cover < 0.4));
         let gale = all.iter().filter(|l| speed(l) > 17.0).count() as f32 / all.len() as f32;
         assert!((0.002..0.15).contains(&gale), "gale {gale}");
+    }
+
+    #[test]
+    fn it_is_the_same_on_both_sides_of_the_seam() {
+        let w = Weather { seed: 7 };
+        for k in 0..400 {
+            let (z, h) = (k as f32 * 35.0 - 7000.0, k as f32 * 3.1);
+            let (a, b) = (w.at(WIDTH * 0.5 - 0.01, z, h), w.at(0.01 - WIDTH * 0.5, z, h));
+            assert!((a.wind[0] - b.wind[0]).abs() < 0.05 && (a.wind[1] - b.wind[1]).abs() < 0.05 && (a.cover - b.cover).abs() < 0.01, "at {h} h");
+        }
+    }
+
+    #[test]
+    fn the_belts_of_the_south_mirror_those_of_the_north() {
+        let w = Weather { seed: 7 };
+        let mean = |z: f32| {
+            let all: Vec<Local> = (0..4000).map(|k| w.at(k as f32 * 13.0, z, k as f32 * 1.7)).collect();
+            [0, 1].map(|a| all.iter().map(|l| l.wind[a]).sum::<f32>() / all.len() as f32)
+        };
+        for (z, east) in [(5500.0, 1.0), (900.0, -1.0)] {
+            let (n, s) = (mean(-z), mean(z));
+            assert!(n[0] * east > 1.0 && s[0] * east > 1.0, "{n:?} {s:?}");
+            assert!((n[1] + s[1]).abs() < 1.6, "{n:?} {s:?}");
+        }
     }
 
     #[test]

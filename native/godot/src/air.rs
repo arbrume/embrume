@@ -24,6 +24,12 @@ impl EmbrumeSea {
         self.sea.height(x, z, depth, time)
     }
 
+    /// How high the waves lift a plate of ice of `radius` meters.
+    #[func]
+    fn heave(&self, x: f32, z: f32, depth: f32, radius: f32, time: f32) -> f32 {
+        self.sea.heave(x, z, depth, radius, time)
+    }
+
     /// Wave vector, amplitude and phase at `time` of every wave, for the shader.
     #[func]
     fn waves(&self, time: f32) -> PackedVector4Array {

@@ -4,7 +4,7 @@
 //! relax towards the JONSWAP spectrum (Hasselmann et al. 1973) of the present wind.
 use std::f32::consts::{PI, TAU};
 
-use crate::grid::draw;
+use crate::grid::{draw, smoothstep};
 
 /// Number of waves, as in `shaders/sea.gdshader`.
 pub const WAVES: usize = 60;
@@ -112,6 +112,18 @@ impl Sea {
             d[2] -= w.k[1] / k * a * s;
         }
         d
+    }
+
+    /// How high the waves lift a plate of `radius` meters: it rides the long ones and lies on
+    /// the short ones. As `heave` in `shaders/ice.gdshader`.
+    #[must_use]
+    pub fn heave(&self, x: f32, z: f32, depth: f32, radius: f32, t: f32) -> f32 {
+        let of = |w: &Wave| {
+            let k = w.k[0].hypot(w.k[1]);
+            let a = w.amplitude * Self::shoal(k, depth) * smoothstep(2.2, 0.6, k * radius);
+            a * (w.k[0] * x + w.k[1] * z - w.omega * t + w.phase).cos()
+        };
+        self.waves.iter().map(of).sum()
     }
 
     /// Height of the surface over a place, whose water moved there from elsewhere.

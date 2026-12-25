@@ -10,7 +10,7 @@ extends Node3D
 static var restarted := false
 
 var data := "C:/embrume/data-4"
-var folder := "C:/embrume/worlds/w21"
+var folder := "C:/embrume/night/world/w21r"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()
@@ -299,7 +299,7 @@ func first_beach() -> Vector3:
 	var best := Vector3(0, -INF, 0)
 	var score := -INF
 	for k in 60000:
-		var at := Vector2(random.randf_range(-6500, 6500), random.randf_range(-2600, 900))
+		var at := Vector2(random.randf_range(-4400, 2000), random.randf_range(-5900, -3700))
 		var y := world.height(at.x, at.y)
 		if y < 1.2 or y > 2.2:
 			continue

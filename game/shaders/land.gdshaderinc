@@ -2,8 +2,8 @@
 #ifndef LAND
 #define LAND
 
-global uniform sampler2D height_map : filter_linear, repeat_disable;
-global uniform sampler2D ground_map : filter_linear, repeat_disable;
+global uniform sampler2D height_map : filter_linear, repeat_enable;
+global uniform sampler2D ground_map : filter_linear, repeat_enable;
 global uniform sampler2D weather_map : filter_linear, repeat_disable;
 global uniform sampler2D noise_map : filter_linear, repeat_enable;
 global uniform float weather_span;
@@ -18,7 +18,24 @@ global uniform float wetness;
 // Height the waves run up the shores to, in meters.
 global uniform float run_up;
 
-const float WORLD = 16384.0;
+// Way around the world, which repeats in x, and from north to south (`embrume_world::grid`).
+const float WORLD_WIDTH = 32768.0;
+const float WORLD_DEPTH = 16384.0;
+
+// The place with x in the range of the world.
+float wrap(float x) {
+	return x - WORLD_WIDTH * floor(x / WORLD_WIDTH + 0.5);
+}
+
+// Shortest way from `a` to `b`, which may cross the seam.
+vec2 gap(vec2 a, vec2 b) {
+	return vec2(wrap(b.x - a.x), b.y - a.y);
+}
+
+// Where a place is on the maps, which repeat in x: beyond the poles their last row goes on.
+vec2 on_map(vec2 xz) {
+	return vec2(xz.x / WORLD_WIDTH + 0.5, clamp(xz.y / WORLD_DEPTH + 0.5, 0.00025, 0.99975));
+}
 
 float hash12(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -45,14 +62,15 @@ vec4 catmull(float t) {
 // The same Catmull-Rom surface as `Grid::sample_cubic`, which the player walks on.
 float land_height(vec2 xz) {
 	ivec2 size = textureSize(height_map, 0);
-	vec2 u = clamp((xz / WORLD + 0.5) * vec2(size) - 0.5, vec2(0.0), vec2(size) - 1.001);
-	ivec2 i = ivec2(u);
+	float apart = WORLD_WIDTH / float(size.x);
+	vec2 u = vec2(xz.x / apart - 0.5, clamp((xz.y + 0.5 * WORLD_DEPTH) / apart - 0.5, 0.0, float(size.y - 1)));
+	ivec2 i = ivec2(floor(u)) + ivec2(size.x / 2, 0);
 	vec4 wx = catmull(fract(u.x)), wz = catmull(fract(u.y));
 	float sum = 0.0;
 	for (int b = 0; b < 4; b++) {
 		vec4 row;
 		for (int a = 0; a < 4; a++) {
-			row[a] = texelFetch(height_map, clamp(i + ivec2(a - 1, b - 1), ivec2(0), size - 1), 0).r;
+			row[a] = texelFetch(height_map, ivec2((i.x + a - 1 + size.x) % size.x, clamp(i.y + b - 1, 0, size.y - 1)), 0).r;
 		}
 		sum += wz[b] * dot(row, wx);
 	}
@@ -60,13 +78,13 @@ float land_height(vec2 xz) {
 }
 
 float land_height_fast(vec2 xz) {
-	return textureLod(height_map, xz / WORLD + 0.5, 0.0).r;
+	return textureLod(height_map, on_map(xz), 0.0).r;
 }
 
 vec3 land_normal(vec2 xz, float g) {
-	vec2 uv = xz / WORLD + 0.5, d = vec2(g / WORLD, 0.0);
-	float dx = textureLod(height_map, uv + d.xy, 0.0).r - textureLod(height_map, uv - d.xy, 0.0).r;
-	float dz = textureLod(height_map, uv + d.yx, 0.0).r - textureLod(height_map, uv - d.yx, 0.0).r;
+	vec2 d = vec2(g, 0.0);
+	float dx = land_height_fast(xz + d.xy) - land_height_fast(xz - d.xy);
+	float dz = land_height_fast(xz + d.yx) - land_height_fast(xz - d.yx);
 	return normalize(vec3(-dx, 2.0 * g, -dz));
 }
 

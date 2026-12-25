@@ -197,7 +197,7 @@ impl Scenery {
         let (biome, wet) = (self.land.biome[at], f32::from(self.land.ground[at][3]) / 255.0);
         let n = self.slope(x, z);
         // Rocks gather on slopes, along streams and in fields some tens of meters wide.
-        let field = (0.35 + 2.4 * (fbm(x / 34.0, z / 34.0, 2, 953) + 0.15).max(0.0)).min(2.4);
+        let field = (0.35 + 2.4 * (fbm(x, z, 34.0, 2, 953) + 0.15).max(0.0)).min(2.4);
         let share = (rocky(biome) + 0.22 * smooth(0.93, 0.72, n.y) + 0.10 * smooth(0.72, 0.95, wet)) * field;
         if draw(i, j, 952) > share {
             return None;
@@ -274,7 +274,7 @@ impl Scenery {
         let (biome, [_, moist, light, wet]) = (self.land.biome[at], self.land.ground[at].map(|v| f32::from(v) / 255.0));
         let n = self.slope(x, z);
         // They come in the moist shade, many together in some places and none in most.
-        let place = smooth(0.02, 0.30, fbm(x / 21.0, z / 21.0, 2, 973));
+        let place = smooth(0.02, 0.30, fbm(x, z, 21.0, 2, 973));
         let share = 0.30 * place * smooth(0.75, 0.40, light) * smooth(0.30, 0.55, moist);
         if y < 2.5 || wet > 0.95 || n.y < 0.75 || draw(i, j, 972) > share {
             return None;
