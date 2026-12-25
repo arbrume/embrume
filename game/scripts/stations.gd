@@ -117,8 +117,13 @@ func _raise() -> void:
 	_making = ""
 
 
+## A game that ends lets the thread end first. The thread asks the main thread to draw for it, so
+## that a plain wait here would last forever.
 func _exit_tree() -> void:
 	if _making != "":
+		while not WorkerThreadPool.is_task_completed(_task):
+			RenderingServer.force_sync()
+			OS.delay_msec(1)
 		WorkerThreadPool.wait_for_task_completion(_task)
 
 

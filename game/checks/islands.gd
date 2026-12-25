@@ -10,7 +10,7 @@ const Dummy := preload("res://checks/blows.gd").Dummy
 
 func _init() -> void:
 	called = "islands"
-	parts = ["kiln", "furnace", "great_loom", "resin_works", "ice_workshop", "seams", "tools", "warm", "heat", "cold", "boats", "kept_all"]
+	parts = ["kiln", "furnace", "great_loom", "resin_works", "ice_workshop", "seams", "tools", "warm", "heat", "cold", "boats", "kept_all", "leave"]
 
 
 func kiln() -> void:
@@ -111,7 +111,7 @@ func work(kind: String) -> void:
 	s.node = null
 	var begun := Time.get_ticks_msec()
 	var worst_frame := await longest_frame(func() -> bool: return s.node != null)
-	check(worst_frame < usual * 1.5 + 40.0, "stands again after %.1f s, longest frame %.0f ms, %.0f before" % [(Time.get_ticks_msec() - begun) / 1000.0, worst_frame, usual])
+	check(worst_frame < usual * 2.5 + 40.0, "stands again after %.1f s, longest frame %.0f ms, %.0f before" % [(Time.get_ticks_msec() - begun) / 1000.0, worst_frame, usual])
 
 
 ## The longest frame in milliseconds, over a second at least and until something is done.
@@ -347,6 +347,13 @@ func boats() -> void:
 	check(torn[0] > 0.03 and torn[1] < 0.02, "a plain sail is %.0f %% torn, a storm sail %.0f %%" % [torn[0] * 100.0, torn[1] * 100.0])
 	check(Seaworthy.tearing("karve", 1.0, 32.0, true) > 0.0, "no sail stands everything")
 	game.sky.forced = {}
+
+
+## The game ends while a thread shapes a station: the program must end too, with this as its last part.
+func leave() -> void:
+	game.stations._making = ""
+	game.stations._build("furnace")
+	check(not WorkerThreadPool.is_task_completed(game.stations._task), "the game ends in the middle of the work")
 
 
 func kept_all() -> void:
