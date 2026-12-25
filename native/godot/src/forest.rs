@@ -169,7 +169,7 @@ impl EmbrumeForest {
     /// True once every tile in sight is drawn.
     #[func]
     fn settled(&self) -> bool {
-        self.asked.is_empty() && !self.waiting && !self.tiles.is_empty()
+        self.asked.is_empty() && !self.waiting && self.last.is_some()
     }
 
     /// Fells a tree: it is no longer drawn.

@@ -6,7 +6,7 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 ## Land (`terrain.rs`, `water.rs`)
 
 1. Blocks of crust rise (`islands.rs`): a large island in each belt of climate with small ones
-   about it, middle ones far from the first, and stepping stones. The ocean stays open for 3.4 km
+   about it, middle ones far from the first, and stepping stones. The ocean stays open for about 4 km
    on either side of the seam, where the east of the map meets the west.
 2. Rivers erode them by the stream power law, solved implicitly (Braun and Willett 2013) on the
    drainage of a priority flood (Barnes et al. 2014), as Cordonnier et al. (2016) do.
