@@ -253,6 +253,8 @@ func warm() -> void:
 func heat() -> void:
 	var player: Player = game.player
 	var spot: Vector3 = game.stations.all.furnace.at + Vector3(6, 0, 0)
+	# The help of a draught drunk before would hide fatigue and cold.
+	player.heart = 0.0
 	stand(spot)
 	game.sky.hours = 36.0
 	game.sky.settle(spot)
@@ -271,6 +273,7 @@ func heat() -> void:
 	player.bag.clear()
 	player.heat = 99.8
 	player.health = 90.0
+	player.stamina = 100.0
 	await wait(4.0)
 	check(player.health < 89.5 and player.stamina < 95.0, "then it hurts: health %.1f, strength %.0f" % [player.health, player.stamina])
 	await picture("hot")
@@ -280,6 +283,7 @@ func heat() -> void:
 func cold() -> void:
 	var player: Player = game.player
 	var spot: Vector3 = game.stations.all.ice_workshop.at + Vector3(8, 0, 0)
+	player.heart = 0.0
 	stand(spot)
 	game.sky.hours = 46.0
 	game.sky.settle(spot)
