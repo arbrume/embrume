@@ -145,7 +145,7 @@ func _light(eye: Vector3) -> void:
 		sun.light_energy = 6.0 * peak * smoothstep(-0.07, 0.03, toward.y)
 	else:
 		sun.light_color = Color(0.72, 0.82, 1.0)
-		sun.light_energy = 0.035 * smoothstep(0.0, 0.15, moon.y)
+		sun.light_energy = 0.11 * smoothstep(0.0, 0.15, moon.y)
 
 
 func _air(eye: Vector3) -> void:
@@ -166,7 +166,7 @@ func _air(eye: Vector3) -> void:
 	environment.fog_aerial_perspective = 0.85 * (1.0 - misty)
 	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.00018 * here.rain
 	environment.fog_light_color = Color(0.62, 0.72, 0.84).lerp(Color(0.70, 0.74, 0.78), gloom)
-	environment.fog_light_energy = 0.9 * lit * (1.0 - 0.6 * gloom) + 0.006
+	environment.fog_light_energy = 0.9 * lit * (1.0 - 0.6 * gloom) + 0.012
 	environment.fog_sun_scatter = 0.12
 	_veil(misty)
 

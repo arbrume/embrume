@@ -213,9 +213,32 @@ func _land() -> void:
 	said.emit("Caught: %s, %.1f kg" % [Items.ALL[_kind].name.to_lower(), Items.ALL[_kind].mass])
 	shoals.forget(_fish, true)
 	_fish = {}
+	_show_catch(_kind, _float.global_position)
 	landscape.sounds.pick()
 	caught.emit(_kind)
 	reel_in()
+
+
+## The fish leaps out of the water to the angler, who holds it up for a moment.
+func _show_catch(kind: String, from: Vector3) -> void:
+	var prize := MeshInstance3D.new()
+	prize.mesh = shoals.mesh(kind)
+	add_child(prize)
+	var ahead := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+	var to := player.position + ahead * 0.55 + Vector3(0, 1.2, 0)
+	var fly := func(t: float) -> void:
+		prize.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 0.9
+		prize.global_basis = Basis.from_euler(Vector3(0.9 * (1.0 - t) + 0.12 * sin(t * 40.0), player.yaw + PI * 0.5, 0))
+		prize.set_instance_shader_parameter("beat", fposmod(t * 5.0, 1.0))
+		prize.set_instance_shader_parameter("effort", 1.2)
+	var hold := func(t: float) -> void:
+		prize.global_position = to + Vector3(0, 0.015 * sin(t * 30.0), 0)
+		prize.global_basis = Basis.from_euler(Vector3(0.10 * sin(t * 26.0) * (1.0 - t), player.yaw + PI * 0.5, 0))
+		prize.set_instance_shader_parameter("beat", fposmod(t * 7.0, 1.0))
+	var tween := create_tween()
+	tween.tween_method(fly, 0.0, 1.0, 0.7)
+	tween.tween_method(hold, 0.0, 1.0, 1.8)
+	tween.tween_callback(prize.queue_free)
 
 
 func _draw_line() -> void:

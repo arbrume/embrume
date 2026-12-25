@@ -7,6 +7,8 @@ signal said(text: String)
 signal opened(place: Dictionary)
 ## A boat was made from the bag.
 signal launched
+## The castaway lies down on a bed for the night.
+signal resting(bed: Dictionary)
 
 var player: Player
 var landscape: Landscape
@@ -317,7 +319,7 @@ func offer(p: Dictionary) -> Dictionary:
 			return {text = "Straw bed — needs a roof"}
 		return {text = "Sleep until morning", act = func() -> void:
 			home = p.node.global_position + p.node.global_basis.x * 0.9
-			sleep()}
+			lie_down(p)}
 	return {text = "Work at the %s" % what.name.to_lower(), act = opened.emit.bind({})}
 
 
@@ -373,10 +375,24 @@ func push_out(at: Vector3) -> Vector3:
 	return at
 
 
+## Hours from now to seven in the morning, or 0 when it is not time to sleep.
+func night_left() -> float:
+	var left := fposmod(7.0 - fposmod(sky.hours, 24.0), 24.0)
+	return 0.0 if left < 2.0 or left > 14.0 else left
+
+
+## Goes to bed; what follows is shown before the night passes.
+func lie_down(bed: Dictionary) -> void:
+	if night_left() > 0.0:
+		resting.emit(bed)
+	else:
+		sleep()
+
+
 ## Sleeps to seven in the morning.
 func sleep() -> void:
-	var slept := fposmod(7.0 - fposmod(sky.hours, 24.0), 24.0)
-	if slept < 2.0 or slept > 14.0:
+	var slept := night_left()
+	if slept <= 0.0:
 		said.emit("It is not time to sleep.")
 		return
 	sky.hours += slept

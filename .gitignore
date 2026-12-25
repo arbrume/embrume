@@ -5,3 +5,9 @@ game/.godot/
 native/target/
 native/.cargo/
 __pycache__/
+game/override.cfg
+node_modules/
+teaser/work/
+teaser/**/*.avi
+teaser/**/*.mov
+teaser/**/*.mp4

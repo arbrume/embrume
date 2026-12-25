@@ -99,7 +99,7 @@ func advance(sky: Sky3D) -> void:
 	get_child(0).visible = shine > 0.001
 	_beam.set_shader_parameter("shine", shine)
 	_beam.set_shader_parameter("murk", sky.environment.fog_density)
-	_lamp.light_energy = 0.25 * shine
+	_lamp.light_energy = 0.6 * shine
 
 
 ## Whether the ground leaves the view free from a place to the light, trees aside.

@@ -1,0 +1,264 @@
+{
+ "w-island": [
+  [
+   "Is this… an island?",
+   0.24,
+   2.16
+  ],
+  [
+   "How big IS it?",
+   2.8,
+   4.48
+  ]
+ ],
+ "w-trees": [
+  [
+   "Look at them.",
+   0.24,
+   1.32
+  ],
+  [
+   "Not two trees the same.",
+   1.76,
+   3.68
+  ]
+ ],
+ "m-axe": [
+  [
+   "A stick, a flint, a bit of rope…",
+   0.08,
+   4.0
+  ],
+  [
+   "Could that work?",
+   4.08,
+   5.28
+  ]
+ ],
+ "m-timber": [
+  [
+   "TIMBER!",
+   0.08,
+   2.1
+  ],
+  [
+   "Ha! It works!",
+   2.28,
+   3.84
+  ]
+ ],
+ "w-fish": [
+  [
+   "Come on… come on…",
+   0.24,
+   2.7
+  ],
+  [
+   "Got one! I GOT one!",
+   3.4,
+   6.24
+  ]
+ ],
+ "m-deer": [
+  [
+   "Don't move.",
+   0.24,
+   1.2
+  ],
+  [
+   "Can it smell me?",
+   2.24,
+   3.44
+  ]
+ ],
+ "w-door": [
+  [
+   "It has a door.",
+   0.24,
+   2.1
+  ],
+  [
+   "I built a house with a DOOR!",
+   2.6,
+   4.72
+  ]
+ ],
+ "w-rain": [
+  [
+   "Now… let it rain.",
+   1.28,
+   3.6
+  ]
+ ],
+ "w-lit": [
+  [
+   "Who… lit this?",
+   0.32,
+   2.16
+  ]
+ ],
+ "m-float": [
+  [
+   "Will it float?",
+   0.4,
+   1.5
+  ],
+  [
+   "It floats. It FLOATS!",
+   2.72,
+   5.76
+  ]
+ ],
+ "m-hold": [
+  [
+   "Come on, hold together! HOLD!",
+   0.08,
+   2.88
+  ]
+ ],
+ "w-land": [
+  [
+   "Is that…",
+   0.08,
+   1.4
+  ],
+  [
+   "Land! LAND!",
+   1.68,
+   4.08
+  ]
+ ],
+ "m-snow": [
+  [
+   "Snow?",
+   0.32,
+   1.0
+  ],
+  [
+   "How far did I GO?",
+   1.6,
+   3.36
+  ]
+ ],
+ "m-sand": [
+  [
+   "Sand…",
+   0.1,
+   1.24
+  ],
+  [
+   "Why is there sand?",
+   1.24,
+   4.6
+  ]
+ ],
+ "w-how": [
+  [
+   "How did I get here?",
+   0.1,
+   1.9
+  ],
+  [
+   "I don't remember a boat.",
+   2.36,
+   3.9
+  ],
+  [
+   "I don't remember… anything.",
+   4.45,
+   6.3
+  ]
+ ],
+ "m-hello": [
+  [
+   "Hello?",
+   0.1,
+   1.5
+  ],
+  [
+   "Anyone?",
+   1.95,
+   3.0
+  ],
+  [
+   "No. Of course not.",
+   3.75,
+   6.4
+  ]
+ ],
+ "m-plan": [
+  [
+   "Okay. Water, food, fire.",
+   0.1,
+   4.0
+  ],
+  [
+   "Then answers.",
+   4.5,
+   5.5
+  ]
+ ],
+ "m-light": [
+  [
+   "What is that?",
+   0.85,
+   2.0
+  ],
+  [
+   "A light… going straight up.",
+   2.41,
+   4.9
+  ],
+  [
+   "Somebody put that there.",
+   5.17,
+   6.7
+  ]
+ ],
+ "m-hill": [
+  [
+   "It's gone.",
+   0.1,
+   1.4
+  ],
+  [
+   "So it only shows at night.",
+   1.85,
+   3.9
+  ],
+  [
+   "That hill, then.",
+   4.07,
+   5.3
+  ]
+ ],
+ "w-weather": [
+  [
+   "The sky is turning.",
+   0.1,
+   2.2
+  ],
+  [
+   "I do NOT want to be out on the water for this.",
+   2.58,
+   5.2
+  ]
+ ],
+ "w-leaving": [
+  [
+   "Nobody knows what's out there.",
+   0.25,
+   2.2
+  ],
+  [
+   "Me least of all.",
+   2.43,
+   4.0
+  ],
+  [
+   "Let's go.",
+   4.1,
+   5.25
+  ]
+ ]
+}

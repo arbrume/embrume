@@ -38,6 +38,7 @@ var _check := ""
 var _who := ""
 var _choice: Choice
 var _waking: Waking
+var _resting: Resting
 var _beach := Vector3.ZERO
 ## The hour of the game while the choice shows its morning.
 var _hours := 0.0
@@ -172,6 +173,7 @@ func _start_game() -> void:
 	add_child(beacon)
 	beacon.setup(world, _beach)
 	player.beacon = beacon
+	crafting.resting.connect(_rest)
 	crafting.home = _beach
 	player.position = crafting.home
 	player.yaw = PI
@@ -228,6 +230,21 @@ func _wake() -> void:
 	_waking = null
 	player.visible = true
 	hud.gauges(true)
+
+
+## Shows the castaway in bed, then lets the night pass behind closed eyes.
+func _rest(bed: Dictionary) -> void:
+	if _resting:
+		return
+	hud.open_bag(false)
+	_resting = Resting.new()
+	add_child(_resting)
+	_resting.setup(player, bed.node.global_transform)
+	await _resting.asleep
+	crafting.sleep()
+	await _resting.up
+	_resting.queue_free()
+	_resting = null
 
 
 ## Asks which of the two to play, on the first beach and by the light of the morning.
@@ -331,7 +348,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			get_tree().quit()
 		return
-	if not playing:
+	if not playing or _resting:
 		return
 	if builder.active and not hud.bag_open and not hud.map_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and builder.handle(event):
 		return
@@ -408,7 +425,7 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	time += delta
 	if playing:
-		player.busy = hud.bag_open
+		player.busy = hud.bag_open or _resting != null
 		player.third = menu.values.third
 		player.time = time
 		player.advance(delta)

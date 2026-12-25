@@ -130,7 +130,7 @@ void sky() {
 	vec4 face = moon(dir, light);
 	// The first stars come out as the sun is five degrees down, the last ones at eighteen.
 	float shining = stars(dir) * 0.35 * smoothstep(0.02, 0.2, dir.y) * smoothstep(-0.08, -0.30, light.y) * clear;
-	vec3 night = vec3(0.0010, 0.0016, 0.0030) + vec3(shining) * (1.0 - face.a);
+	vec3 night = vec3(0.0024, 0.0042, 0.0085) + vec3(shining) * (1.0 - face.a);
 	night += vec3(0.02, 0.025, 0.035) * pow(max(dot(dir, moon_direction), 0.0), 60.0) * 0.2;
 	color += (night + face.rgb * moon_light * (1.0 - gloom) * pow(1.0 - c.a, 2.0)) * smoothstep(0.02, -0.18, light.y) * passed;
 	if (AT_CUBEMAP_PASS) {
