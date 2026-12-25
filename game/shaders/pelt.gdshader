@@ -14,6 +14,8 @@ uniform float hair = 0.042;
 uniform vec4 scar_from[5];
 uniform vec4 scar_to[5];
 uniform float grey = 0.0;
+// Dark spots over the back and flanks.
+uniform float spots = 0.0;
 
 varying float open_sky;
 varying vec3 lie;
@@ -45,7 +47,7 @@ void vertex() {
 	float down = smoothstep(0.75, 0.45, rest.y);
 	vec3 way = normalize(vec3(sign(rest.x) * 0.15, -0.35 - 0.9 * down, 1.0 - 0.8 * down));
 	way = normalize(way - NORMAL * dot(way, NORMAL) + vec3(0.0, 0.0001, 0.0));
-	float tuft = 0.8 + 0.4 * value_noise(rest.zy * 13.0 + rest.x * 5.0);
+	float tuft = 0.9 + 0.2 * value_noise(rest.zy * 13.0 + rest.x * 5.0);
 	float reach = hair * 1.6 * COLOR.g * tuft;
 	VERTEX += (NORMAL * shell * 0.72 + way * shell * shell * 0.85) * reach;
 	lie = normalize(NORMAL * (1.0 - 0.75 * shell) + way * (0.25 + shell));
@@ -54,7 +56,8 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float roof = textureLod(ground_map, world.xz / WORLD + 0.5, 0.0).b;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
+	float roof = textureLod(ground_map, on_map(world.xz), 0.0).b;
 	open_sky = 0.15 + 0.85 * roof * roof;
 	lie = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(lie, 0.0)).xyz);
 }
@@ -74,10 +77,12 @@ void fragment() {
 	}
 	float patch_of = fractal(rest.zy * 7.0 + rest.x * 3.0);
 	vec3 color = mix(coat, legs, COLOR.b);
-	color = mix(color, mix(tips, tips * 1.3, patch_of), smoothstep(0.35, 1.0, shell) * (0.35 + 0.5 * patch_of) * (1.0 - 0.7 * COLOR.b));
+	color = mix(color, mix(tips, tips * 1.3, patch_of), smoothstep(0.35, 1.0, shell) * (0.5 + 0.2 * patch_of) * (1.0 - 0.7 * COLOR.b));
 	color = mix(color, vec3(0.30, 0.28, 0.26), grey * smoothstep(0.35, 0.75, patch_of) * smoothstep(0.4, 1.0, shell) * smoothstep(0.55, 0.8, rest.y));
+	float spot = smoothstep(0.62, 0.72, value_noise(rest.zy * vec2(17.0, 21.0) + rest.x * 9.0)) * smoothstep(0.45, 0.62, rest.y);
+	color *= 1.0 - 0.6 * spots * spot;
 	color = mix(color, muzzle * (0.75 + 0.5 * strand), COLOR.r);
-	color *= mix(0.72, 1.0, shell > 0.0 || COLOR.g < 0.2 ? max(shell, 1.0 - smoothstep(0.0, 0.2, COLOR.g)) : 0.0) * (0.8 + 0.4 * strand);
+	color *= mix(0.86, 1.0, shell > 0.0 || COLOR.g < 0.2 ? max(shell, 1.0 - smoothstep(0.0, 0.2, COLOR.g)) : 0.0) * (0.9 + 0.2 * strand);
 	color = mix(color, vec3(0.52, 0.36, 0.31) * (0.8 + 0.4 * patch_of), bald * (1.0 - step(0.1, kind)));
 	float gloss = 0.55;
 	if (kind > 0.9) {
