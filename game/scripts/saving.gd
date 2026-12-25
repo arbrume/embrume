@@ -27,7 +27,7 @@ static func write(game: Node, copy := "") -> bool:
 				fits = b.fits.keys(), hull = b.hull, tear = b.tear, stone = b.stone, anchor = null if b.anchor == null else _three(b.anchor)}),
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {}), wet = p.wet, wear = p.get("wear", 0.0)}),
-		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, bears = game.bears.killed, said = game.thoughts.said,
+		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, bears = game.bears.killed, said = game.thoughts.said, waiting = game.thoughts.waiting,
 		stations = game.stations.written(), known = player.known.keys(), heat = player.heat,
 		fallen = game.fallen.written(), heart = player.heart, cave = game.landscape.cave.written(), wounds = player.fighting.wounds,
 	}
@@ -104,6 +104,7 @@ static func read(game: Node, copy := "") -> bool:
 	game.landscape.cave.restore(state.get("cave", {}))
 	# A game from before the voice has its waking behind it.
 	game.thoughts.said.assign(state.get("said", Thoughts.WAKING))
+	game.thoughts.waiting.assign(state.get("waiting", []))
 	game.crafting.home = _vector(state.home)
 	if int(state.aboard) >= 0:
 		player.board(game.crafting.boats[int(state.aboard)])

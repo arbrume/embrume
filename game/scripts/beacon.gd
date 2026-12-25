@@ -95,6 +95,9 @@ func _site(top: Vector3) -> Vector3:
 
 
 func advance(sky: Sky3D) -> void:
+	# A game that takes over from another runs before the light is set up.
+	if _world == null:
+		return
 	var sun := sky.sun_direction(_world.latitude(position.z).x, sky.hours).y
 	shine = smoothstep(-0.06, -0.20, sun) * (0.0 if sky.under_water else 1.0)
 	get_child(0).visible = shine > 0.001

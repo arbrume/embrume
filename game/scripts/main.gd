@@ -507,7 +507,9 @@ func _process(delta: float) -> void:
 	sky.under_water = eye.y < surface
 	sky.advance(delta, eye, world, time)
 	if _choice == null or player.body == null:
-		landscape.sea.blow(storm.sea_wind(), delta * maxf(sky.speed, 1.0))
+		# While this game waits to take over from another, there is no storm yet.
+		var wind := storm.sea_wind() if storm.sky else sky.wind
+		landscape.sea.blow(wind, delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
 	landscape.dry(crafting.boats, eye)
 	beacon.advance(sky)

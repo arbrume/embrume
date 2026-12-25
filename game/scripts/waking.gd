@@ -19,6 +19,8 @@ var _lids: Array[ColorRect] = []
 
 
 func setup(camera: Camera3D, foot: Vector3, yaw: float, body: Character) -> void:
+	# Under the words of the castaway, over the world.
+	layer = 0
 	_body = body
 	_camera = camera
 	_foot = foot

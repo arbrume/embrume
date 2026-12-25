@@ -33,12 +33,14 @@ func waking() -> void:
 		ended[0] = true).call()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	check(_only_shadow() and not game.hud._gauges.health.is_visible_in_tree(), "neither the body nor the gauges show, only a shadow")
-	for moment: float in [7.8, 11.0, 15.5]:
+	for moment: float in [1.5, 7.8, 11.0, 15.5]:
 		while is_instance_valid(game._waking) and game._waking._time < moment:
 			await get_tree().process_frame
 			if game.hud._speech.text != "" and not game.hud._speech.text in spoken:
 				spoken.append(game.hud._speech.text)
 		get_tree().paused = true
+		if moment < 2.0:
+			await _over_the_lids()
 		await picture("waking-%d" % moment)
 		get_tree().paused = false
 	while not ended[0]:
@@ -63,6 +65,27 @@ func waking() -> void:
 	await wait(0.3)
 	check(game._waking == null and player.visible, "a key ends it")
 	game.playing = true
+
+
+## With the eyes shut, the picture is black but for the first words.
+func _over_the_lids() -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var words: Rect2 = game.get_viewport().get_screen_transform() * game.hud._speech.get_global_rect().grow(6.0)
+	var lit := [0, 0]
+	for y in range(0, image.get_height(), 2):
+		for x in range(0, image.get_width(), 2):
+			if image.get_pixel(x, y).get_luminance() > 0.1:
+				lit[int(words.has_point(Vector2(x, y)))] += 1
+	check(game.hud._speech.text == Thoughts.LINES.sand and lit[1] > 100 and lit[0] == 0, "eyes shut: %d bright points in the words, %d elsewhere" % [lit[1], lit[0]])
+
+
+## Waits until something was said, for some seconds at most.
+func _hears(key: String, seconds: float) -> bool:
+	while seconds > 0.0 and not key in game.thoughts.said:
+		await wait(0.1)
+		seconds -= 0.1
+	return key in game.thoughts.said
 
 
 func _only_shadow() -> bool:
@@ -104,7 +127,7 @@ func light() -> void:
 	await wait(3.0)
 	await picture("night")
 	print("      fog %.2f, rain %.1f, cover %.2f" % [game.sky.here.fog, game.sky.here.rain, game.sky.here.cover])
-	check("light" in game.thoughts.said or game.sky.here.fog > 0.5, "the castaway remarks on it")
+	check(await _hears("light", 12.0) or game.sky.here.fog > 0.5, "the castaway remarks on it")
 	# From the sea, one to four kilometers off.
 	for k in 400:
 		var out := beacon.position + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (1000.0 + k * 7.5)
@@ -118,8 +141,7 @@ func light() -> void:
 	await hour(33.0)
 	stand(game.crafting.home)
 	look_at_point(beacon.position + Vector3(0, 60, 0))
-	await wait(5.0)
-	check("hill" in game.thoughts.said, "and in the morning on the hill")
+	check(await _hears("hill", 20.0), "and in the morning on the hill")
 
 
 func stones() -> void:
@@ -165,8 +187,30 @@ func music() -> void:
 
 
 func remembered() -> void:
-	var said: Array = game.thoughts.said.duplicate()
+	var thoughts: Thoughts = game.thoughts
+	thoughts.waiting.clear()
+	var said: Array = thoughts.said.duplicate()
 	Saving.write(game)
-	game.thoughts.said.clear()
+	thoughts.said.clear()
 	Saving.read(game)
 	check(not said.is_empty() and game.thoughts.said == said, "a saved game knows what was said: %s" % [said])
+	check(thoughts.waiting.is_empty(), "and has nothing more to say")
+	# Saved while the first lines were still to come.
+	thoughts.said.assign(["sand"])
+	thoughts.waiting.assign(["how", "hello", "plan"])
+	Saving.write(game)
+	thoughts.said.clear()
+	thoughts.waiting.clear()
+	Saving.read(game)
+	check(thoughts.said == ["sand"] and thoughts.waiting == ["how", "hello", "plan"], "a game left early goes on with %s, after %s" % [thoughts.waiting, thoughts.said])
+	thoughts.say("how")
+	thoughts.say("sand")
+	check(thoughts.waiting.size() == 3, "nothing is said twice")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Saving.path))
+	state.erase("said")
+	state.erase("waiting")
+	var file := FileAccess.open(Saving.path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(state))
+	file.close()
+	Saving.read(game)
+	check(thoughts.said == Thoughts.WAKING and thoughts.waiting.is_empty(), "a game from before the voice has all of it behind it")
