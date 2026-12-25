@@ -589,7 +589,7 @@ func _live(delta: float) -> void:
 	if swimming and stamina <= 0.0:
 		ail(delta * 6.0, "drowning")
 	fighting.advance(delta, pace, fire)
-	if food > 30.0 and warmth > 40.0:
+	if food > 30.0 and warmth > 40.0 and heat < 80.0:
 		health += pace * 0.22 * (1.6 if food > 65.0 else 1.0)
 	health = minf(health, fighting.most())
 

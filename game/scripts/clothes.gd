@@ -53,6 +53,6 @@ static func swelter(player: Player, delta: float, pace: float, roof: bool, fire:
 	if was < 50.0 and player.heat >= 50.0:
 		player.said.emit("The heat is getting to you: find shade or water." + ("" if player.has("light_clothes") else " Light clothes would help."))
 	if player.heat > 50.0:
-		player.stamina -= delta * 3.0 * (player.heat - 50.0) / 50.0
+		player.stamina -= delta * 13.0 * (player.heat - 50.0) / 50.0
 	if player.heat >= 100.0:
 		player.ail(pace * 0.4, "the heat")

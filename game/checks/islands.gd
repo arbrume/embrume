@@ -275,6 +275,7 @@ func boats() -> void:
 		var boat := afloat("karve", 22.0, offing())
 		player.board(boat)
 		if better:
+			await wait(0.3)
 			player.bag.clear()
 			for key: String in ["tar_hull", "storm_sail"]:
 				give(recipe(key).needs)
