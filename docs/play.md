@@ -178,6 +178,16 @@ what it can reach.
 - **A spear** wounds it: one brings down no bear. E takes the meat and two hides. Another bear comes to live
   there eight days later.
 
+## The cave
+
+There is a cave in the hill under the beam of light. Daylight ends at the second bend: carry a **torch**, it
+burns inside by day as well. No rain, wind or snow comes in, and nothing can be built or lit there. Bones and
+marks of claws tell who lives in the hall. A great bear sleeps there; it wakes when you come close, and
+goes back to sleep and heals when you leave. A charge that ends at a pillar stuns it.
+
+Behind the hall a slab of stone shuts a chamber until the bear is dead. Its stone table shows the world with
+one island marked in red. E at the table puts a **?** there on your own map.
+
 ## Boats
 
 | Boat | Needs | How it goes |

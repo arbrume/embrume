@@ -14,7 +14,7 @@ void vertex() {
 }
 
 void fragment() {
-	float open = COLOR.r;
+	float open = min(COLOR.r, daylight(world));
 	// What stands out over the ground of the hill is not there.
 	if (open > 0.02 && world.y > land_height(world.xz) + 0.04) {
 		discard;

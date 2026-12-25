@@ -117,7 +117,7 @@ func walls() -> void:
 				player.advance(STEP)
 				Input.action_release("jump")
 				tries += 1
-				var y := player.position.y
+				var y: float = player.position.y
 				var open: bool = y >= game.world.height(player.position.x, player.position.z) - 0.1
 				least = minf(least, cave.rock.clearance(player.position + Vector3(0, 1.1, 0)))
 				if not open and (not cave.holds(player.position) or y < cave.rock.floor(player.position) - 0.3):
@@ -235,10 +235,8 @@ func chamber() -> void:
 	player.gain("torch")
 	await wait(1.0)
 	await picture("slab")
-	if cave.guard:
-		cave.guard.died.emit()
-	else:
-		cave.open()
+	cave.guard.struck(2.0 * GreatBear.HEALTH, player.position)
+	check(cave.opened, "the death of the bear opens the chamber")
 	await wait(Cave.SINKS + 0.5)
 	await picture("slab-open")
 	game.playing = false
@@ -267,6 +265,7 @@ func save() -> void:
 	var had := cave.written()
 	check(Saving.write(game), "saved in the cave")
 	stand(game.crafting.home)
+	game.bears.killed.erase(GreatBear.NAME)
 	cave.restore({})
 	check(cave.clue == null and not cave.opened and cave.rock.shut, "a new game has a shut chamber")
 	check(Saving.read(game), "read back")
@@ -276,9 +275,7 @@ func save() -> void:
 
 
 func fight() -> void:
-	if cave.guard == null:
-		print("      no great bear in this build: its part is left out")
-		return
+	game.bears.killed.erase(GreatBear.NAME)
 	cave.restore({})
 	player.health = 100.0
 	put(cave.places.passage[5])

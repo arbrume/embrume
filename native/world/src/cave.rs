@@ -440,7 +440,7 @@ impl Cave {
         WAY.iter().map(|w| [w[0], w[1], w[2]])
     }
 
-    /// The walls as a mesh: points of the frame and triangles that face the air. `keep` tells which
+    /// The walls as a mesh: points of the frame and triangles, clockwise seen from the air. `keep` tells which
     /// places are wanted.
     pub fn surface(&self, keep: impl Fn([f32; 3]) -> bool) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
         let [n, m, l] = CELLS;
@@ -555,7 +555,7 @@ mod tests {
     }
 
     #[test]
-    fn walls_face_the_air() {
+    fn walls_turn_clockwise_seen_from_the_air() {
         let c = cave();
         let (points, triangles) = c.surface(|_| true);
         let mut wrong = 0;
@@ -564,8 +564,8 @@ mod tests {
             let (u, v): ([f32; 3], [f32; 3]) = (std::array::from_fn(|k| b[k] - a[k]), std::array::from_fn(|k| d[k] - a[k]));
             let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
             let into = c.slope([0, 1, 2].map(|k| (a[k] + b[k] + d[k]) / 3.0));
-            // Counted from the rock towards the air.
-            wrong += usize::from((0..3).map(|k| n[k] * into[k]).sum::<f32>() > 0.0);
+            // The normal of the right hand looks into the rock.
+            wrong += usize::from((0..3).map(|k| n[k] * into[k]).sum::<f32>() < 0.0);
         }
         assert!(wrong * 50 < triangles.len(), "{wrong} of {}", triangles.len());
     }

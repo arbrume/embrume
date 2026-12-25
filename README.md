@@ -65,12 +65,13 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bears.gd  # what draws bears, what they do and what drives them off; --parts=home,store,house,guard,carry,fear,hunt plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gaits.gd --animals=all  # how well the feet of the animals hold; --parts=film --pictures=FOLDER films them, --parts=cost measures their time on the graphics card
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great_bear.gd --pictures=FOLDER  # the moves of the great bear, which is not in the world
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great_bear.gd --pictures=FOLDER  # the moves of the great bear
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutorial.gd  # the tutorial, step by step
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/opening.gd  # the waking, the voice, the music, the light at night; --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/dying.gd  # what a death leaves on land and at sea, and where one wakes; --parts=ashore,asea,awkward,beds,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/blows.gd  # blows given and taken, wounds, falls; --parts=rules,taken,wounds,given,deer,falls,thrown,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/storm.gd  # signs of a storm, what it does to people, buildings, fires and boats, anchors, fog; --parts=rules,signs,open,houses,camp,sails,hulls,anchors,mist,kept plays a part
+godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/cave.gd  # the cave: way in, walls, camera, dark, chamber, table, a game saved inside; --parts=see --pictures=FOLDER shows it with the time of the graphics card
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/clouds.gd  # flicker of the clouds, and graphics time without the forest
 godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/horizon.gd --pictures=FOLDER  # the curved horizon, near and far; --radii=0,80000 compares it with a flat world, --parts=near,boats,islands,summit,light plays a part
 godot --path game --fixed-fps 30 -- --world=WORLD --data=DATA --new --who=man --script=res://checks/round.gd  # a boat goes around the world both ways, and two boats touch over the seam; --parts=still,east,west,touch,downwind,lanes,drift plays a part

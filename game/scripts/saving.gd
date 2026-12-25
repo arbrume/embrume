@@ -90,11 +90,11 @@ static func read(game: Node, copy := "") -> bool:
 	game.storm.forget()
 	game.fallen.restore(state.get("fallen", []))
 	player.heart = state.get("heart", 0.0)
-	game.landscape.cave.restore(state.get("cave", {}))
 	player.fighting.wounds = state.get("wounds", 0.0)
 	game.tutorial.step = int(state.get("lesson", -1))
 	game.herds.killed = state.get("killed", {})
 	game.bears.killed = state.get("bears", {})
+	game.landscape.cave.restore(state.get("cave", {}))
 	# A game from before the voice has its waking behind it.
 	game.thoughts.said.assign(state.get("said", Thoughts.WAKING))
 	game.crafting.home = _vector(state.home)

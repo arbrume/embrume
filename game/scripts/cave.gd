@@ -23,9 +23,10 @@ var places := {}
 ## Whether the way to the chamber is open, and the island that the table tells of, once it was read.
 var opened := false
 var clue: Variant = null
-## The great bear of the hall, and what is to be known of it before it is there.
-var guard: Node3D
+## The great bear of the hall. That it was killed is known to `Bears`.
+var guard: GreatBear
 
+var _player: Player
 var _world: EmbrumeWorld
 var _landscape: Landscape
 var _next := Vector3.ZERO
@@ -206,7 +207,7 @@ func _scratch() -> void:
 	for k: Array in [[1, 1.0, 1.9], [2, -1.0, 2.1], [3, 1.0, 2.2], [4, -1.0, 2.4], [4, 1.0, 1.7], [5, -1.0, 2.2]]:
 		var from: Vector3 = passage[k[0]] + Vector3(0, k[2], 0)
 		var along := passage[mini(k[0] + 1, 6)] - passage[k[0] - 1]
-		var way := along.cross(Vector3.UP).normalized() * k[1]
+		var way: Vector3 = along.cross(Vector3.UP).normalized() * k[1]
 		var at := rock.wall(from, way)
 		if at == from:
 			continue
@@ -392,37 +393,49 @@ func advance(delta: float, eye: Vector3, sky: Sky3D) -> void:
 # The guard, and the saved game.
 
 
-## Puts the great bear in the hall, once its script is part of the game.
+## Puts the great bear in the hall.
 func populate(player: Player) -> void:
-	if not there or guard or not ResourceLoader.exists("res://scripts/great_bear.gd"):
+	if not there:
 		return
-	guard = load("res://scripts/great_bear.gd").new()
+	_player = player
+	if guard:
+		guard.free()
+	guard = GreatBear.new()
+	guard.ground = rock
 	add_child(guard)
-	guard.setup(_landscape, player, places.hall, places.arena, places.pillars)
-	guard.died.connect(open)
-	if guard.has_signal("said"):
-		guard.said.connect(said.emit)
+	var stones: Array[Dictionary] = []
+	for p: Vector3 in places.pillars:
+		stones.append({at = Vector3(p.x, rock.height(p.x, p.z), p.z), radius = p.y})
+	guard.setup(_landscape, player, places.hall, places.arena, stones)
+	guard.changed.connect(func(mood: String, _phase: int) -> void:
+		if mood == "dead":
+			open())
 	for voice in guard.find_children("*", "AudioStreamPlayer3D", true, false):
 		voice.bus = BUS
 
 
+func _killed() -> bool:
+	return _player != null and _player.bears != null and _player.bears.killed.has(GreatBear.NAME)
+
+
 ## Whether the fight goes on, for the music.
 func fighting() -> bool:
-	return guard != null and guard.awake and not guard.dead
+	return guard != null and not guard.mood in ["asleep", "returns", "dead"]
 
 
 func written() -> Dictionary:
-	return {opened = opened, clue = null if clue == null else [clue.x, clue.y, clue.z], guard = guard.written() if guard else {}}
+	return {opened = opened, clue = null if clue == null else [clue.x, clue.y, clue.z]}
 
 
+## Takes back what `written` gave, after the list of dead bears was read.
 func restore(saved: Dictionary) -> void:
 	if not there:
 		return
-	opened = saved.get("opened", false)
+	opened = saved.get("opened", false) or _killed()
 	_sunk = float(opened)
 	rock.shut = not opened
 	_place_slab()
 	var at: Variant = saved.get("clue")
 	clue = null if at == null else Vector3(at[0], at[1], at[2])
-	if guard:
-		guard.restore(saved.get("guard", {}))
+	if guard and guard.mood == "dead" and not _killed():
+		populate(_player)
