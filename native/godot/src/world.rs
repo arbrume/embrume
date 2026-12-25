@@ -181,6 +181,20 @@ impl EmbrumeWorld {
         Vector4::new(TEMPERATURE[0] + t * (TEMPERATURE[1] - TEMPERATURE[0]), m, light, w * 20.0)
     }
 
+    /// Current of the sea at a place, in meters per second towards the east; it dies among the
+    /// floes and in shallows.
+    #[func]
+    fn current(&self, x: f32, z: f32) -> f32 {
+        self.land.as_ref().map_or(0.0, |l| embrume_world::current::at(z, l.felt_depth(x, z)))
+    }
+
+    /// Current of the open sea on rows from the north to the south edge of the world, for the shader.
+    #[func]
+    fn currents(rows: i32) -> PackedFloat32Array {
+        let z = |k: i32| (k as f32 / (rows - 1) as f32 - 0.5) * DEPTH;
+        (0..rows).map(|k| embrume_world::current::at(z(k), f32::MAX)).collect()
+    }
+
     /// Way around the world and from north to south, in meters.
     #[func]
     fn size() -> Vector2 {

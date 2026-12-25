@@ -21,6 +21,10 @@ uniform int hull_count = 0;
 // Share of floes in the last channel.
 uniform sampler2D canopy_map : filter_linear, repeat_enable;
 
+// Current towards the east, on rows from the north to the south edge of the world.
+const int ROWS = 129;
+uniform float currents[ROWS];
+
 varying vec2 rest;
 varying float lift;
 varying vec3 world;
@@ -41,6 +45,27 @@ float pack(vec2 xz) {
 // Depth as the waves feel it: they die down among the floes (`Land::felt_depth`).
 float felt_depth(vec2 xz) {
 	return max(floor_depth(xz), 0.0) * (1.0 - 0.998 * smoothstep(0.15, 0.7, pack(xz)));
+}
+
+// Current over a depth, as `embrume_world::current::at`.
+float current_at(float z, float depth) {
+	float row = clamp(z / WORLD_DEPTH + 0.5, 0.0, 0.9999) * float(ROWS - 1);
+	return mix(currents[int(row)], currents[int(row) + 1], fract(row)) * smoothstep(3.0, 30.0, depth);
+}
+
+// Lines of foam that lie along a current and drift with it. Two patterns take turns: each is carried
+// for some seconds only, or the lanes of water, which run at different speeds, would tear it.
+float drift_lines(vec2 at, float flow) {
+	const float SPELL = 26.0;
+	float sum = 0.0;
+	for (int k = 0; k < 2; k++) {
+		float turn = clock / SPELL + 0.5 * float(k);
+		float share = fract(turn);
+		vec2 from = vec2(hash12(vec2(floor(turn), float(k))), hash12(vec2(float(k) + 5.0, floor(turn)))) * 90.0;
+		vec2 place = vec2(at.x - flow * SPELL * (share - 0.5), at.y * 11.0);
+		sum += (1.0 - abs(2.0 * share - 1.0)) * fractal_around(place, 46.0, from);
+	}
+	return sum;
 }
 
 // The section of `Shapes.hull`.
@@ -182,6 +207,11 @@ void fragment() {
 		shore = max(shore, 1.25 * rush * smoothstep(0.04 + 0.16 * run_up, 0.0, film));
 		shore = max(shore, 0.62 * smoothstep(0.42, 0.55, now.x) * smoothstep(1.0, 0.65, now.x) * smoothstep(1.2 * run_up + 0.2, 0.0, depth));
 		shore = max(shore, 0.36 * smoothstep(1.2 + significant, 0.0, depth));
+	}
+	float flow = current_at(rest.y, felt);
+	if (abs(flow) > 0.1 && away < 900.0) {
+		float lines = smoothstep(0.54, 0.68, drift_lines(rest, flow)) * exp(-away / 260.0);
+		break_line = max(break_line, lines * smoothstep(0.0, 1.2, abs(flow)));
 	}
 	float foam = smoothstep(0.72, 0.92, lace + max(break_line, shore) * 0.45) * smoothstep(0.0, 0.35, break_line + shore);
 	foam = clamp(foam + smoothstep(0.05, 0.0, behind) * 0.3, 0.0, 1.0);

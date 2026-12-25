@@ -1,18 +1,26 @@
 ## Going around the world: a loaded boat crosses the seam both ways, and two boats touch across it.
 ##
 ## Run with `-- --new --who=man --script=res://checks/round.gd`; add `--pictures=FOLDER` to see it,
-## and `--parts=still,east,west,touch` for some parts.
+## and `--parts=still,east,west,touch,downwind,lanes,drift` for some parts.
 extends "res://checks/play.gd"
 
 ## A deep and empty place on the seam, in meters south of the equator, among the west winds.
 const ROW := -4700.0
 
 var _half := 0.0
+## A wind that holds while boats are measured; none when infinite.
+var _steady := Vector2.INF
+
+
+func _physics_process(_delta: float) -> void:
+	if _steady.is_finite():
+		game.sky.wind = _steady
 
 
 func run(main: Node) -> void:
 	called = "round"
-	parts = ["still", "east", "west", "touch"]
+	parts = ["still", "east", "west", "touch", "downwind", "lanes", "drift"]
+	process_physics_priority = -10
 	_half = EmbrumeWorld.size().x * 0.5
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	super.run(main)
@@ -207,3 +215,96 @@ func touch() -> void:
 		await picture("touch-%.0f" % middle)
 		clear()
 		await wait(0.2)
+
+
+## A place on a row with 40 m of water and more for 1200 m to the east and west.
+func open_sea(z: float) -> Vector3:
+	for k in 300:
+		var x := EmbrumeWorld.wrap(k * 109.0)
+		var deep := true
+		for j in range(-12, 13):
+			deep = deep and game.world.height(EmbrumeWorld.wrap(x + j * 100.0), z) < -40.0
+		if deep:
+			return Vector3(x, 0, z)
+	return Vector3.INF
+
+
+## Speed over the ground of the sailing boat before a steady wind along the row, in meters per second.
+func run_before(at: Vector3, wind: float) -> float:
+	_steady = Vector2(wind, 0)
+	game.landscape.sea.blow(_steady, 6000.0)
+	game.player.position = at
+	at.y = game.landscape.sea_height(at.x, at.z, game.time) - 0.4
+	var way := -PI / 2 * signf(wind)
+	var boat: Boat = game.crafting.launch("karve", Pieces.OAK, at, way)
+	boat.sail = 1.0
+	game.player.board(boat)
+	boat.linear_velocity = Vector3(2.5 * signf(wind), 0, 0)
+	var from := 0.0
+	for k in 60 * 25:
+		await get_tree().physics_frame
+		game.landscape.sea.blow(_steady, 1.0)
+		boat.rudder = clampf(-3.0 * angle_difference(boat.global_rotation.y, way), -1.0, 1.0)
+		if k == 60 * 10:
+			from = boat.global_position.x
+	var speed: float = EmbrumeWorld.gap(from, boat.global_position.x) / 15.0
+	clear()
+	return speed
+
+
+## Lets the game run four times as fast, with steps of the same length.
+func hurry(times: int) -> void:
+	Engine.time_scale = times
+	Engine.physics_ticks_per_second = 60 * times
+	Engine.max_physics_steps_per_frame = 8 * times
+
+
+## Without a current, at 31 degrees: the table in `embrume_world::current`.
+func downwind() -> void:
+	hurry(4)
+	var calm := open_sea(-3400.0)
+	for wind: float in [4.0, 6.0, 8.0, 10.0, 12.0]:
+		print("wind %.0f m/s: %.2f m/s through the water" % [wind, await run_before(calm, wind)])
+	hurry(1)
+	_steady = Vector2.INF
+
+
+## The way around the world before the wind takes less time towards the poles, as on a sphere.
+func lanes() -> void:
+	hurry(4)
+	var paces: Array[float] = []
+	for z: float in [600.0, -1800.0, -4400.0, -5700.0, 6500.0, -6900.0]:
+		var at := open_sea(z)
+		if not at.is_finite():
+			print("no open sea at %.0f" % z)
+			continue
+		var lat: float = game.world.latitude(z).x
+		var speed := await run_before(at, EmbrumeWeather.belt(z))
+		paces.append(absf(speed) * cos(deg_to_rad(lat)))
+		print("latitude %.0f: wind %.1f, current %.1f, %.2f m/s over the ground, %.1f minutes around, times cosine %.2f" % [
+			lat, EmbrumeWeather.belt(z), game.world.current(at.x, z), speed, 2.0 * _half / absf(speed) / 60.0, paces[-1]])
+	check(paces.max() / paces.min() < 1.15, "the way around shrinks with the cosine of the latitude, within %.0f %%" % (100.0 * (paces.max() / paces.min() - 1.0)))
+	hurry(1)
+	_steady = Vector2.INF
+
+
+func drift() -> void:
+	# A swimmer drifts with the water.
+	var there := open_sea(-5700.0)
+	there.y = -1.4
+	game.player.position = there
+	await wait(6.0)
+	check(EmbrumeWorld.gap(there.x, game.player.position.x) > 5.0, "a swimmer drifts %.1f m in 6 s" % EmbrumeWorld.gap(there.x, game.player.position.x))
+	game.player.yaw = -PI / 2
+	game.player.pitch = -0.25
+	await picture("swim")
+	blow(wind_to(1.0))
+	for z: float in [-5700.0, 600.0]:
+		var spot := open_sea(z)
+		var boat: Boat = game.crafting.launch("karve", Pieces.OAK, spot, 0.0)
+		game.player.position = spot
+		game.player.board(boat)
+		game.player.pitch = -0.2
+		await wait(3.0)
+		await picture("current-%.0f" % z)
+		clear()

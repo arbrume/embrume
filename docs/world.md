@@ -129,6 +129,20 @@ Whoever adds a shader calls `sinking()` as `object.gdshader` does. `Horizon.give
 box of every node added to the game, so that nothing is left out of the picture where it is drawn
 below its true place. A line of sight over some hundreds of meters goes through `Horizon.between`.
 
+## The way around, by latitude (`current.rs`, `belt` in `weather.rs`)
+
+On a sphere the way around shrinks with the cosine of the latitude. Here it is as long everywhere, so
+the winds and the currents make up for it: a sailing boat before the steady wind goes 1.45 m/s over the
+ground at the equator, and that speed over the cosine elsewhere. The wind of a latitude comes first,
+trades of 6 m/s and west winds that grow to 10 m/s; `current.rs` works out the current that is
+missing, from the speeds of the boat that the check `round.gd` measures (part `downwind`). Whoever
+changes the hull or the sail measures them again. Lows and highs come on top, so a real voyage differs.
+
+There is no current between 29° and 33°, under the pack ice and in water of less than 3 m; it is whole
+from 30 m on. `EmbrumeWorld.current(x, z)` gives it for whatever floats: the drag of a hull works
+against the water, and swimmers are carried along. The sea shader gets it by rows and draws the lines
+of foam from it.
+
 ## Around the world (`crossing.gd`, `horizon.gdshaderinc`)
 
 The world repeats from west to east. The place of a thing is true when its x lies in

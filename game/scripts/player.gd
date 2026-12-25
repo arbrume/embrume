@@ -355,6 +355,7 @@ func _walk(delta: float) -> void:
 		velocity.z = lerpf(velocity.z, way.z * pace, 1.0 - exp(-3.0 * delta))
 		position.y = lerpf(position.y, sea - 1.42, 1.0 - exp(-7.0 * delta))
 		velocity.y = 0.0
+		position += landscape.current(position) * delta
 		stamina -= delta * (3.0 if running else 0.7) * float(input != Vector2.ZERO)
 		soaked = 1.0
 	else:

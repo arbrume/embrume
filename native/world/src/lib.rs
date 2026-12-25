@@ -8,6 +8,7 @@ pub mod forest;
 pub mod species;
 pub mod terrain;
 pub mod climate;
+pub mod current;
 pub mod water;
 pub mod pack;
 pub mod flora;

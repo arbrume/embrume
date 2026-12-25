@@ -61,6 +61,18 @@ fn side(lat: f32) -> f32 {
     2.0 * smoothstep(-8.0, 8.0, lat) - 1.0
 }
 
+/// The steady part of the wind at a latitude, in meters per second towards the east: trades, calm
+/// horse latitudes at 30 degrees, then west winds that grow towards the ice. The south mirrors the north.
+#[must_use]
+pub fn belt(lat: f32) -> f32 {
+    let lat = lat.abs();
+    if lat > 30.0 {
+        6.3 * smoothstep(30.0, 44.0, lat) + 3.7 * smoothstep(50.0, 66.0, lat)
+    } else {
+        -6.0 * smoothstep(30.0, 22.0, lat)
+    }
+}
+
 impl Weather {
     /// The systems at `hours` since the start of the game.
     fn systems(&self, hours: f32) -> Vec<System> {
@@ -96,8 +108,7 @@ impl Weather {
 
     fn local(&self, systems: &[System], x: f32, z: f32, hours: f32) -> Local {
         let (lat, half) = (latitude(z).abs(), side(latitude(z)));
-        // Westerlies, calm horse latitudes at 30 degrees, trades; the south mirrors the north.
-        let belt = if lat > 30.0 { 5.0 * smoothstep(30.0, 45.0, lat) } else { -6.0 * smoothstep(30.0, 22.0, lat) };
+        let belt = belt(lat);
         let mut wind = [belt, half * if lat > 30.0 { -0.8 } else { 1.8 } * (belt / 6.0).abs()];
         let (mut pressure, mut front) = (0.0_f32, 0.0_f32);
         for s in systems {

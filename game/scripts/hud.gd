@@ -3,6 +3,8 @@ class_name Hud
 extends CanvasLayer
 
 const INK := Color(0.95, 0.94, 0.90)
+## Colour of the current on the compass.
+const STREAM := Color(0.45, 0.90, 0.70)
 const SHADE := Color(0.05, 0.07, 0.08, 0.62)
 
 var player: Player
@@ -162,8 +164,25 @@ func _draw_dial() -> void:
 	var long := clampf(5.0 + sky.wind.length() * 0.9, 6.0, 20.0)
 	var color := Color(0.60, 0.82, 0.95)
 	_dial.draw_line(-to * long, to * long, color, 2.5, true)
+	_arrow(to, long, color)
+	var stream := _stream()
+	if absf(stream) > 0.1:
+		var along := Vector2(signf(stream), 0).rotated(turn)
+		var reach := clampf(8.0 + absf(stream) * 4.0, 8.0, 20.0)
+		for k: float in [-3.0, 3.0]:
+			var beside := Vector2(-along.y, along.x) * k
+			_dial.draw_line(beside - along * reach, beside + along * reach, STREAM, 1.5, true)
+		_arrow(along, reach, STREAM)
+
+
+func _arrow(to: Vector2, long: float, color: Color) -> void:
 	var side := Vector2(-to.y, to.x)
 	_dial.draw_colored_polygon(PackedVector2Array([to * (long + 6), to * long + side * 5, to * long - side * 5]), color)
+
+
+## Current that carries the player, towards the east; 0 on land.
+func _stream() -> float:
+	return landscape.current(player.position).x if player.boat or player.swimming else 0.0
 
 
 func _panel_at(root: Control, panel: PanelContainer, inside: Control) -> void:
@@ -343,6 +362,9 @@ func advance(delta: float) -> void:
 		_boat.text = "%s\n%.1f knots" % [kind.name, boat.speed_knots()]
 		if kind.sail > 0.0:
 			_boat.text += "\nSail %d %%  [R hoist, F lower]\nWind at %d° from the bow" % [roundi(boat.sail * 100.0), roundi(boat.wind_angle())]
+		var stream := _stream()
+		if absf(stream) > 0.1:
+			_boat.text += "\nCurrent %.1f knots to the %s" % [absf(stream) * 1.944, "east" if stream > 0.0 else "west"]
 		if boat.bilge > 5.0:
 			_boat.text += "\nWater in the hull: %d kg" % roundi(boat.bilge)
 	else:

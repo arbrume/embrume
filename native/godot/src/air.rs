@@ -82,6 +82,12 @@ impl EmbrumeWeather {
         Image::create_from_data(n, n, false, image::Format::RGBA8, &bytes)
     }
 
+    /// The steady part of the wind at a place, without the lows and highs, towards the east.
+    #[func]
+    fn belt(z: f32) -> f32 {
+        embrume_world::weather::belt(embrume_world::climate::latitude(z))
+    }
+
     #[func]
     fn span(&self) -> f32 {
         SPAN

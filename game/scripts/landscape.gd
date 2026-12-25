@@ -38,6 +38,7 @@ func setup(loaded: EmbrumeWorld, data: String) -> bool:
 		push_error("no ground textures in %s/ground" % data)
 		return false
 	water_material.shader = load("res://shaders/sea.gdshader")
+	water_material.set_shader_parameter("currents", EmbrumeWorld.currents(129))
 	water_material.set_shader_parameter("ripples", ImageTexture.create_from_image(EmbrumeNoise.ripples()))
 	add_child(ground)
 	add_child(water)
@@ -297,6 +298,11 @@ func listen(delta: float, eye: Vector3, sky: Sky3D) -> void:
 ## Depth of the water over a place, in meters; negative on land.
 func depth(x: float, z: float) -> float:
 	return -world.height(x, z)
+
+
+## Current of the water over a place, in meters per second.
+func current(at: Vector3) -> Vector3:
+	return Vector3(world.current(at.x, at.z), 0, 0)
 
 
 func sea_height(x: float, z: float, time: float) -> float:

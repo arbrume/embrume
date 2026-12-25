@@ -129,5 +129,9 @@ spear back. A herd grows back four days after the last kill.
 The world curves: from a deck you see the top of a far island first, and from a hill you see much
 farther. It is also round from west to east: sail on, and you come home from the other side.
 
-Blue on the compass is where the wind blows to. The sail braces itself; steer with A and D.
+Blue on the compass is where the wind blows to, and the double green line is the current that carries
+you. Both run west in the warm seas and east in the cold ones, faster and faster towards the ice.
+Eastward, take the cold way: it is quick, rough and dangerous. Come back through the warmth. Between
+the two, about 30° from the equator, there is little wind and no current. Lines of foam lie along a
+current. It carries swimmers too, and it is weak near the shore. The sail braces itself; steer with A and D.
 A steep sea fills a hull; the crew bails it slowly.

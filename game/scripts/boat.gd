@@ -16,6 +16,9 @@ const KINDS := {
 	"karve": {name = "Sailing boat", length = 8.4, beam = 2.3, depth = 1.0, sail = 22.0, mast = 6.8, keel = 2.4, close = 52.0, drag = 0.055, wood = 1.9},
 }
 
+## Share of its speed through the water that a hull loses in a second, besides its drag.
+const EASE := 0.1
+
 var kind := "raft"
 var species := 0
 var landscape: Landscape
@@ -33,6 +36,8 @@ var _columns: Array[Dictionary] = []
 var _sail_node: Node3D
 var _cloth: ShaderMaterial
 var _dry_mass := 0.0
+## The current that carries the hull.
+var _stream := Vector3.ZERO
 
 
 func setup(which: String, wood: int, land: Landscape, air: Sky3D) -> void:
@@ -55,6 +60,8 @@ func setup(which: String, wood: int, land: Landscape, air: Sky3D) -> void:
 	var b: float = k.beam
 	inertia = Vector3(l * l + 1.0, l * l + b * b, b * b + 1.0) * mass / 12.0
 	gravity_scale = 0.0
+	# The default damping of the engine would hold a hull still against the current.
+	linear_damp_mode = DAMP_MODE_REPLACE
 	linear_damp = 0.0
 	angular_damp = 0.0
 	can_sleep = false
@@ -159,6 +166,7 @@ func wind_angle() -> float:
 	return rad_to_deg(absf(Vector2(bow.x, bow.z).angle_to(-apparent_wind())))
 
 
+## Over the ground: the current counts.
 func speed_knots() -> float:
 	return Vector2(linear_velocity.x, linear_velocity.z).length() * 1.944
 
@@ -172,6 +180,7 @@ func _physics_process(delta: float) -> void:
 		return
 	mass = _dry_mass + bilge + load_mass
 	apply_central_force(Vector3.DOWN * mass * GRAVITY)
+	_stream = landscape.current(global_position)
 	var wet := _float(delta)
 	landscape.ice.stop(self)
 	_resist(wet)
@@ -214,7 +223,8 @@ func _float(delta: float) -> float:
 
 func _resist(wet: float) -> void:
 	var k: Dictionary = KINDS[kind]
-	var v := global_basis.inverse() * linear_velocity
+	apply_central_force((_stream - linear_velocity) * mass * EASE)
+	var v := global_basis.inverse() * (linear_velocity - _stream)
 	var ahead := -v.z
 	var section: float = k.beam * k.depth * 0.45
 	var forward: float = -0.5 * WATER * k.drag * section * ahead * absf(ahead) - 14.0 * ahead
@@ -234,7 +244,7 @@ func _steer(wet: float) -> void:
 	if wet <= 0.01:
 		return
 	var k: Dictionary = KINDS[kind]
-	var ahead := -(global_basis.inverse() * linear_velocity).z
+	var ahead := -(global_basis.inverse() * (linear_velocity - _stream)).z
 	var blade := 0.32 if kind == "karve" else 0.16
 	apply_torque(Vector3.UP * -rudder * 0.5 * WATER * blade * ahead * absf(ahead) * k.length * 0.5 * 1.6)
 	# One paddler holds about 90 newtons.
