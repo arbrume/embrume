@@ -138,13 +138,15 @@ impl Weather {
         let heat = (-((day - 0.62) / 0.12).powi(2)).exp();
         // Showers of the hot afternoons.
         let storm = smoothstep(26.0, 16.0, lat) * heat * smoothstep(0.05, 0.35, patchy);
-        let cover = (moist + 0.55 * lift + 0.45 * front + 0.75 * patchy + 0.35 * storm).clamp(0.0, 1.0);
-        let layer = (0.75 * lift + front + 0.5 * storm).clamp(0.0, 1.0);
-        let wet = smoothstep(0.62, 0.95, cover) * smoothstep(0.3, 0.8, layer);
-        let rain = 9.0 * wet * (0.35 + front + 1.8 * storm);
         let gust = 1.0 + 0.5 * storm + 0.35 * front;
         wind = wind.map(|w| w * gust);
         let speed = wind[0].hypot(wind[1]);
+        // A gale brings its clouds and its rain.
+        let blow = smoothstep(12.0, 20.0, speed);
+        let cover = (moist + 0.55 * lift + 0.45 * front + 0.75 * patchy + 0.35 * storm + 0.55 * blow).clamp(0.0, 1.0);
+        let layer = (0.75 * lift + front + 0.5 * storm).clamp(0.85 * blow, 1.0);
+        let wet = smoothstep(0.62, 0.95, cover) * smoothstep(0.3, 0.8, layer);
+        let rain = 9.0 * wet * (0.35 + front + 1.8 * storm);
         let night = 0.5 + 0.5 * ((day - 0.2) * std::f32::consts::TAU).cos();
         let calm = 1.0 - smoothstep(2.5, 6.5, speed);
         let fog = calm * smoothstep(0.45, 0.95, night) * smoothstep(0.0, 0.3, patchy + 0.12) * smoothstep(24.0, 38.0, lat);
@@ -189,6 +191,7 @@ mod tests {
         assert!((0.15..0.7).contains(&share(|l| l.cover < 0.4)), "clear {}", share(|l| l.cover < 0.4));
         let gale = all.iter().filter(|l| speed(l) > 17.0).count() as f32 / all.len() as f32;
         assert!((0.002..0.15).contains(&gale), "gale {gale}");
+        assert!(all.iter().filter(|l| speed(l) > 20.0).all(|l| l.cover > 0.7 && l.layer > 0.8), "a gale under a blue sky");
     }
 
     #[test]
