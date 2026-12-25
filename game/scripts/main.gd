@@ -297,14 +297,14 @@ func _choose() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## A low sandy shore of the temperate zone to begin on.
+## A low sandy shore in the south of the temperate island, whose hill hides the ice.
 func first_beach() -> Vector3:
 	var random := RandomNumberGenerator.new()
 	random.seed = world.seed()
 	var best := Vector3(0, -INF, 0)
 	var score := -INF
 	for k in 60000:
-		var at := Vector2(random.randf_range(-4400, 2000), random.randf_range(-5900, -3700))
+		var at := Vector2(random.randf_range(-2700, 500), random.randf_range(-4900, -3700))
 		var y := world.height(at.x, at.y)
 		if y < 1.2 or y > 2.2:
 			continue
@@ -327,7 +327,8 @@ func _sand_near(from: Vector3) -> Vector3:
 	for k in 40000:
 		var at := from + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 3.0
 		at.y = world.height(at.x, at.z)
-		if at.y > 1.2 and at.y < 2.0 and world.normal(at.x, at.z).y > 0.985 and _floats(at) and _all_sand(at):
+		if (at.y > 1.2 and at.y < 2.0 and world.normal(at.x, at.z).y > 0.985 and _floats(at) and _all_sand(at)
+				and world.trees_near(at.x, at.z, 6.0).is_empty()):
 			return at
 	return from
 

@@ -58,7 +58,7 @@ alone, the same at every visit and for everybody.
 - Floes: the sea is cut into cells of 26 m, with one floe at most in each, more often and larger
   where the pack is close. A floe is a polygon of nine corners with a height over the water
   (`Floe::of`).
-- Icebergs: the same in cells of 420 m, up to about 3 km before the front, where the sea is deep
+- Icebergs: the same in cells of 420 m, up to about 1.7 km before the front, where the sea is deep
   enough (`Berg::of`). Each has one of six shapes, which `berg.rs` makes, a radius, a height and a
   turn.
 - `EmbrumeIce` gives them to the game: `floes` and `bergs` to draw a strip of the map, `floe` for

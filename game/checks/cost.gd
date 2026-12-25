@@ -13,8 +13,17 @@ func run(main: Node) -> void:
 	var panoramas: Array[SubViewport] = main.sky._clouds._views
 	for p in panoramas:
 		RenderingServer.viewport_set_measure_render_time(p.get_viewport_rid(), true)
-	# A beech wood of the usual world.
-	main.camera.global_position = Vector3(-5026.49, main.world.height(-5026.49, -1212.35) + 1.7, -1212.35)
+	# The densest wood within 800 m of the first beach.
+	var wood := Vector3.ZERO
+	var most := 0
+	for k in 1600:
+		var at: Vector3 = main.crafting.home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 20.0
+		var trees: int = main.world.trees_near(at.x, at.z, 40.0).size()
+		if trees > most and main.world.trees_near(at.x, at.z, 1.5).is_empty():
+			most = trees
+			wood = at
+	print("%d trees within 40 m at %s" % [most, wood])
+	main.camera.global_position = Vector3(wood.x, main.world.height(wood.x, wood.z) + 1.7, wood.z)
 	main.camera.rotation_degrees = Vector3(4, -210, 0)
 	main.sky.hours = 10.5
 	# The forest needs a moment to notice that the camera moved.

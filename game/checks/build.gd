@@ -60,7 +60,6 @@ func refuse() -> void:
 	builder.pick("floor")
 	click(MOUSE_BUTTON_LEFT)
 	check(building.houses.size() == 1, "the first floor is laid")
-	click(MOUSE_BUTTON_LEFT)
 	key(KEY_2)
 	check(builder.kind() == "campfire", "2 turns to the fires")
 	click(MOUSE_BUTTON_WHEEL_DOWN)

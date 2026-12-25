@@ -164,11 +164,11 @@ impl Berg {
         let at = [(i as f32 + 0.2 + 0.6 * dice(0)) * side - 0.5 * WIDTH, (j as f32 + 0.2 + 0.6 * dice(1)) * side - 0.5 * DEPTH];
         // Most stand among the floes; a few have drifted towards the warmer sea.
         let out = -inside(at[0], at[1]);
-        let share = 0.55 * smoothstep(2600.0, 500.0, out);
+        let share = 0.55 * smoothstep(1700.0, 450.0, out);
         if out < 110.0 || dice(2) > share {
             return None;
         }
-        let size = dice(3).powi(2) * smoothstep(3000.0, 300.0, out).max(0.25);
+        let size = dice(3).powi(2) * smoothstep(2000.0, 300.0, out).max(0.25);
         let shape = (dice(4) * SHAPES as f32) as usize;
         let table = shape < SHAPES / 2;
         let radius = 9.0 + 46.0 * size;
@@ -214,7 +214,7 @@ pub fn cells(x: f32, z: f32, reach: f32, side: f32) -> impl Iterator<Item = (i32
 /// out. `floes` is false for a swimmer, who climbs them; `afloat` tells which bergs are there.
 #[must_use]
 pub fn touch(x: f32, z: f32, radius: f32, floes: bool, afloat: impl Fn(&Berg) -> bool) -> Option<(f32, [f32; 2])> {
-    if z.abs() < FRONT - 3700.0 {
+    if z.abs() < FRONT - 2700.0 {
         return None;
     }
     let mut worst = (0.0, [0.0; 2]);
