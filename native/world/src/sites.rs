@@ -9,6 +9,7 @@ use arbrume_ecosystem::TreeInfo;
 use serde::{Deserialize, Serialize};
 
 use crate::grid::{DEPTH, Grid, WIDTH, cell_of, fbm, gap, smoothstep, to_x, to_z, wrap};
+use crate::ice::pack;
 use crate::islands::{MAINS, Main};
 use crate::landmark::Form;
 use crate::water::Water;
@@ -218,7 +219,7 @@ fn bearing(k: usize) -> [f32; 2] {
 /// the share of it over the woods before it, and most of all the share against the sky.
 fn shows(small: &Grid, sea: &[bool], foot: [f32; 2], tall: f32, way: [f32; 2]) -> f32 {
     let eye = [foot[0] + SEEN * way[0], foot[1] + SEEN * way[1]];
-    if eye[1].abs() > 0.5 * DEPTH - 40.0 || !sea[cell_of(eye[0], eye[1], small.n)] {
+    if eye[1].abs() > 0.5 * DEPTH - 40.0 || !sea[cell_of(eye[0], eye[1], small.n)] || pack(eye[0], eye[1]) > 0.02 {
         return 0.0;
     }
     // Heights as slopes over the eye, less the fall of the horizon.
