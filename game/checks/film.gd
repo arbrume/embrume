@@ -803,11 +803,11 @@ func sailing() -> void:
 
 func gale() -> void:
 	await open_sea("karve", "storm", 18.3, "gale", 9.0, 0.9, func(t: float, boat: Boat, ahead: Vector3) -> void:
-		beside(boat, ahead, -9.0 + t * 0.2, 7.0 - t * 0.3, 1.9, 0.5, 50.0))
+		beside(boat, ahead, -6.4 + t * 0.15, -3.4 - t * 0.2, 2.5, 0.6, 58.0))
 	var boat: Boat = game.player.boat
 	await roll("gale_deck", 7.0, func(_t: float) -> void:
 		var ahead := way(boat.global_rotation.y)
-		beside(boat, ahead, 1.6, -7.5, 3.4, 6.0, 62.0))
+		beside(boat, ahead, 1.5, -6.0, 3.1, 4.0, 64.0))
 
 
 func turning() -> void:
@@ -850,7 +850,7 @@ func landfall() -> void:
 	await wait(4.0)
 	await roll("landfall", 9.0, func(t: float) -> void:
 		var ahead := way(boat.global_rotation.y)
-		beside(boat, ahead, 2.6, -9.5 + t * 0.15, 2.6, 8.0, 46.0))
+		beside(boat, ahead, 2.3, -6.9 + t * 0.1, 3.1, 8.0, 56.0))
 
 
 func away() -> void:
@@ -862,7 +862,7 @@ func away() -> void:
 	await wait(4.0)
 	var stay := boat.global_position
 	await roll("away", 11.0, func(t: float) -> void:
-		film(over(stay - ahead * 10.0 + ahead.cross(Vector3.UP) * 3.0, 2.0 + t * 0.15), boat.global_position + Vector3(0, 2.2, 0), 46.0))
+		film(over(stay - ahead * 6.6 + ahead.cross(Vector3.UP) * 2.6, 2.9 + t * 0.1), boat.global_position + Vector3(0, 1.9, 0), 54.0))
 
 
 func dugout() -> void:
