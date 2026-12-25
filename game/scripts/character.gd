@@ -1,4 +1,7 @@
 ## The body of the castaway, a man or a woman, and what it does (`tools/character.py`).
+##
+## The extension moves it (`native/motion`): it gets about as captured people do, on feet that
+## hold where they stand, and does other things meanwhile.
 class_name Character
 extends Node3D
 
@@ -6,61 +9,65 @@ extends Node3D
 signal stepped(pace: float)
 
 const PEOPLE: Array[String] = ["man", "woman"]
-## Meters per second at which the feet of each gait hold the ground.
-const GAITS := {walk = 1.55, run = 6.0}
-## Things done once: part of the movement that is played, in seconds, and its speed.
-const DEEDS := {take = [0.0, 0.83, 1.1], chop = [0.3, 0.97, 1.6], eat = [0.0, 1.33, 1.1]}
+## Made by `tools/gait.py`.
+const MOVEMENTS := "res://characters/people.motion"
+## Things done once: the movement, its part in seconds, its speed, whether the legs take part.
+const DEEDS := {
+	take = ["take", 0.0, 0.83, 1.1, true],
+	chop = ["chop", 0.3, 0.97, 1.6, true],
+	eat = ["eat", 0.0, 1.33, 1.1, false],
+	land = ["land", 0.07, 1.0, 1.5, true],
+}
+## Movements of the whole body that go on, and the second at which they begin.
+const STATES := {swim = 0.0, float = 0.0, sit = 0.0, fall = 0.0, jump = 0.13}
+
+static var _movements: Movements
 
 var who := ""
 
 var _model: Node3D
-var _player: AnimationPlayer
+var _mover: PersonMover
 var _tool: BoneAttachment3D
-var _deed := 0.0
+var _tools_shown := ""
 var _meshes: Array[MeshInstance3D] = []
-## Moments of each gait, in seconds, at which a foot meets the ground, and where it was last.
-var _contacts := {}
-var _was := 0.0
+var _led := false
 
 
 func setup(which: String) -> void:
 	who = which
+	if _movements == null:
+		_movements = Movements.new()
+		_movements.read(MOVEMENTS)
 	_model = (load("res://characters/%s.glb" % who) as PackedScene).instantiate()
 	add_child(_model)
 	# The models look to +Z, the game to -Z.
 	_model.rotation.y = PI
-	_player = _model.find_children("*", "AnimationPlayer")[0]
-	for move in _player.get_animation_list():
-		_player.get_animation(move).loop_mode = Animation.LOOP_NONE if DEEDS.has(move) else Animation.LOOP_LINEAR
+	for player: AnimationPlayer in _model.find_children("*", "AnimationPlayer"):
+		player.free()
+	_mover = _movements.mover(skeleton())
+	for side in 2:
+		_mover.hand(side, "open")
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D"):
 		_meshes.append(mesh)
 		# The bounds are those of the rest pose: leave room to swim and swing.
 		mesh.extra_cull_margin = 1.0
 		for k in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(k, _material(mesh.mesh.surface_get_material(k)))
-	for gait: String in GAITS:
-		_contacts[gait] = _footfalls(gait)
-	_player.play("idle")
+	_stand(0.0)
 
 
-## Each foot meets the ground where it is farthest ahead of the hips.
-func _footfalls(gait: String) -> Array[float]:
-	var skeleton: Skeleton3D = _model.find_children("*", "Skeleton3D")[0]
-	var out: Array[float] = []
-	_player.play(gait)
-	for foot: String in ["foot_l", "foot_r"]:
-		var bone := skeleton.find_bone(foot)
-		var best := -INF
-		var when := 0.0
-		for k in 40:
-			var t := _player.current_animation_length * k / 40.0
-			_player.seek(t, true)
-			var ahead := skeleton.get_bone_global_pose(bone).origin.z
-			if ahead > best:
-				best = ahead
-				when = t
-		out.append(when)
-	return out
+## One whom nobody leads stands and breathes.
+func _process(delta: float) -> void:
+	if not _led:
+		_stand(delta)
+
+
+func _stand(delta: float) -> void:
+	_mover.advance(delta, Vector3.ZERO, 0.0, Vector3.ZERO, Vector3.ZERO, 0.0, false, 0.0, Vector2.ZERO, Callable())
+
+
+func skeleton() -> Skeleton3D:
+	return _model.find_children("*", "Skeleton3D")[0]
 
 
 ## The same look in the light of the game (`object.gdshader`).
@@ -77,12 +84,12 @@ func _material(from: BaseMaterial3D) -> ShaderMaterial:
 
 ## Puts a tool in the right hand, its handle along Y and its edge along -Z.
 func hold(tool: Node3D) -> void:
-	var skeleton: Skeleton3D = _model.find_children("*", "Skeleton3D")[0]
+	var bones := skeleton()
 	_tool = BoneAttachment3D.new()
-	skeleton.add_child(_tool)
+	bones.add_child(_tool)
 	_tool.bone_name = "hand_r"
 	_tool.add_child(tool)
-	var place := func(bone: String) -> Vector3: return skeleton.get_bone_global_rest(skeleton.find_bone(bone)).origin
+	var place := func(bone: String) -> Vector3: return bones.get_bone_global_rest(bones.find_bone(bone)).origin
 	var hand: Vector3 = place.call("hand_r")
 	var fingers: Vector3 = (place.call("middle_01_r") - hand).normalized()
 	var thumb: Vector3 = (place.call("index_01_r") - place.call("pinky_01_r")).normalized()
@@ -99,6 +106,9 @@ func tool(which: String) -> Node3D:
 func armed(which: String) -> void:
 	for part in _tool.get_child(0).get_children():
 		part.visible = part.name == which
+	if which != _tools_shown:
+		_tools_shown = which
+		_mover.hand(1, "open" if which == "" else "grip")
 
 
 ## Only the shadow stays when one looks through the eyes of the castaway.
@@ -119,35 +129,38 @@ func carry(pack: bool) -> void:
 				mesh.set_surface_override_material(k, _material(from) if pack else none)
 
 
-## Does something once, unless the legs are busy.
+## Does something once. The legs take part when the castaway stands.
 func act(deed: String) -> void:
 	var part: Array = DEEDS[deed]
-	_player.play(deed, 0.1, part[2])
-	_player.seek(part[0])
-	_deed = (part[1] - part[0]) / part[2]
+	_mover.act(part[0], part[1], part[2], part[3], part[4], false)
 
 
 func acting() -> bool:
-	return _deed > 0.0
+	return _mover.left() > 0.0
 
 
-## Goes on with a movement; the gaits keep up with `speed`, in meters per second.
-func advance(delta: float, move: String, speed := 0.0) -> void:
-	_deed = maxf(_deed - delta, 0.0)
-	if move != "idle":
-		_deed = 0.0
-	if _deed > 0.0:
-		return
-	if _player.current_animation != move:
-		_player.play(move, 0.22)
-		_was = 0.0
-	elif GAITS.has(move):
-		var at := _player.current_animation_position
-		for contact: float in _contacts[move]:
-			# The movement turns back to its start.
-			if (_was < contact and contact <= at) or (at < _was and (contact > _was or contact <= at)):
-				stepped.emit(speed)
-		_was = at
-	_player.speed_scale = 1.0
-	if GAITS.has(move):
-		_player.speed_scale = clampf(speed / GAITS[move], 0.4, 2.0)
+## Forgets where the feet stood: the castaway is somewhere else now.
+func placed() -> void:
+	_mover.place()
+
+
+## Stands on a level place, or goes on with one of `STATES`.
+func stay(delta: float, state := "") -> void:
+	_led = true
+	_mover.turn_to(state, STATES.get(state, 0.0))
+	_stand(delta)
+
+
+## Goes on over the ground, coming to the heading `facing`. `wanted` is the velocity the keys ask for,
+## `gaze` where the eyes go from the heading, `ground` gives the direction of the ground at a
+## place and its height as w.
+func walk(delta: float, velocity: Vector3, wanted: Vector3, facing: float, airborne: bool, wade: float, gaze: Vector2, ground: Callable) -> void:
+	_led = true
+	var state := "jump" if airborne else ""
+	_mover.turn_to(state, STATES.get(state, 0.0))
+	_mover.advance(delta, global_position, global_rotation.y + PI, velocity, wanted, facing + PI, airborne, wade, gaze, ground)
+	var steps := _mover.steps()
+	var pace := Vector2(velocity.x, velocity.z).length()
+	for side in 2:
+		if steps & (1 << side) and pace > 0.25:
+			stepped.emit(pace)

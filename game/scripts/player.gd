@@ -55,6 +55,9 @@ var lying: Variant = null
 var _swing := 0.0
 var _hand := Node3D.new()
 var _airborne := false
+## The velocity that the keys ask for, and how deep the water is, 1 at the hips.
+var _wanted := Vector3.ZERO
+var _wade := 0.0
 ## Running, swimming or paddling: no rest for now.
 var _working := false
 var _torch := OmniLight3D.new()
@@ -292,35 +295,42 @@ func _room(from: Vector3, to: Vector3) -> float:
 	return free
 
 
-## Moves the body like the castaway: it turns to where it goes, or to what it works at.
+## Moves the body like the castaway: it turns to where it goes, or to what it works at. Through
+## the eyes it turns with the view, so that its shadow steps sideways and back.
 func _pose(delta: float) -> void:
 	if lying != null:
 		body.global_transform = lying
-		body.advance(delta, "idle")
+		body.stay(delta)
 		return
-	var pace := Vector2(velocity.x, velocity.z).length()
 	if boat:
 		var seated := boat.kind != "raft"
 		body.global_transform = boat.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(0, boat.deck_height() - (0.14 if boat.kind == "dugout" else 0.0), Boat.KINDS[boat.kind].length * 0.30))
 		_facing = boat.global_rotation.y
-		body.advance(delta, "sit" if seated else "idle")
+		body.stay(delta, "sit" if seated else "")
 		return
-	if body.acting() or _swing > 0.0:
-		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-14.0 * delta))
+	var pace := Vector2(velocity.x, velocity.z).length()
+	var aim := _facing
+	if body.acting() or _swing > 0.0 or _away <= 0.0:
+		aim = yaw
 	elif pace > 0.25:
-		_facing = lerp_angle(_facing, atan2(-velocity.x, -velocity.z), 1.0 - exp(-9.0 * delta))
+		aim = atan2(-velocity.x, -velocity.z)
+	_facing = lerp_angle(_facing, aim, 1.0 - exp(-9.0 * delta))
 	body.global_basis = Basis(Vector3.UP, _facing)
 	# The swimmer lies at the surface, the pack out of the water.
 	var lift := 0.62 if swimming and pace > 0.25 else 0.0
-	body.position = Vector3(0, move_toward(body.position.y, lift, delta * 0.9), 0)
+	body.position = Vector3(0, move_toward(body.position.y, lift, delta * 0.9) if swimming else 0.0, 0)
 	if swimming:
-		body.advance(delta, "swim" if pace > 0.25 else "float")
-	elif _airborne:
-		body.advance(delta, "fall")
-	elif pace < 0.25:
-		body.advance(delta, "idle")
+		body.stay(delta, "swim" if pace > 0.25 else "float")
 	else:
-		body.advance(delta, "run" if pace > 2.8 else "walk", pace)
+		body.walk(delta, velocity, _wanted, aim, _airborne, _wade, Vector2(wrapf(yaw - _facing, -PI, PI), pitch), _ground)
+
+
+## Direction of the ground under a foot near the castaway, and its height as w.
+func _ground(at: Vector3) -> Vector4:
+	var land := landscape.world.height(at.x, at.z)
+	var top := crafting.building.foothold(at, landscape.forest.stand(at).y)
+	var up := Vector3.UP if top > land + 0.02 else landscape.world.normal(at.x, at.z)
+	return Vector4(up.x, up.y, up.z, top)
 
 
 ## The sound of a foot that comes down.
@@ -340,6 +350,8 @@ func _walk(delta: float) -> void:
 	var running := Input.is_action_pressed("run") and stamina > 2.0 and input != Vector2.ZERO
 	_working = running or (swimming and input != Vector2.ZERO)
 	var slope := Vector3.UP if crafting.building.under(position) else landscape.world.normal(position.x, position.z)
+	_wanted = Vector3.ZERO
+	_wade = 0.0
 	if swimming:
 		var pace := 1.5 if running else 0.9
 		velocity.x = lerpf(velocity.x, way.x * pace, 1.0 - exp(-3.0 * delta))
@@ -356,6 +368,10 @@ func _walk(delta: float) -> void:
 		pace *= clampf(1.0 - maxf(climb, 0.0) * 0.75, 0.0, 1.0)
 		var wade := clampf((sea - ground) / 1.2, 0.0, 1.0)
 		pace *= 1.0 - 0.6 * wade
+		if crafting.building.on_stairs(position):
+			pace *= 0.55
+		_wanted = way * pace
+		_wade = wade
 		velocity.x = lerpf(velocity.x, way.x * pace, 1.0 - exp(-11.0 * delta))
 		velocity.z = lerpf(velocity.z, way.z * pace, 1.0 - exp(-11.0 * delta))
 		if slope.y < 0.62 and not _airborne:

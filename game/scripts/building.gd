@@ -365,6 +365,23 @@ func stand(at: Vector3, ground: float) -> float:
 	return ground
 
 
+## The same for a single foot of a walker, which rests on the treads of the stairs.
+func foothold(at: Vector3, ground: float) -> float:
+	for piece in near(at):
+		if Pieces.ALL[piece.kind].on != "edge":
+			var y: float = piece.at.origin.y + Pieces.tread(piece.kind, piece.inverse * at)
+			if y > ground and y < at.y + 0.65:
+				ground = y
+	return ground
+
+
+func on_stairs(at: Vector3) -> bool:
+	for piece in near(at):
+		if piece.kind == "stairs" and absf(piece.at.origin.y + Pieces.top("stairs", piece.inverse * at) - at.y) < 0.1:
+			return true
+	return false
+
+
 ## Whether feet at a place rest on a floor, stairs or a roof.
 func under(at: Vector3) -> bool:
 	return stand(at, -INF) > at.y - 0.1
