@@ -1,12 +1,14 @@
 ## The great bear as an opponent: it sleeps in its arena, wakes to whoever comes close, and fights in
 ## three phases. `advance` decides, `_draw` shows; the moves themselves are those of `Bear`.
 ##
-## `GreatBear.new()`, `add_child`, then `setup(landscape, player, middle, radius, pillars)`.
+## `GreatBear.new()`, `add_child`, then `setup(landscape, player, middle, radius, pillars)`; `written` and
+## `restore` are for the saved game.
 class_name GreatBear
 extends Node3D
 
 ## It woke, weakened into the next phase, went back to sleep, or died.
 signal changed(mood: String, phase: int)
+signal died
 
 const HEALTH := 900.0
 ## Shares of its health at which the second and the third phase begin.
@@ -35,17 +37,15 @@ const REST := [3.8, 3.2, 2.8]
 const PAUSE := [1.0, 0.7, 0.45]
 const PACE := [2.2, 2.7, 3.2]
 const RUN := [8.5, 9.5, 10.5]
-## Its name in the list of dead bears, which is saved.
-const NAME := "great_bear"
 const LOOT := {"hide": 6, "bear_fat": 8, "great_claw": 1}
 
 var landscape: Landscape
 var player: Player
 var middle := Vector3.ZERO
 var radius := 12.0
-## Each {at: Vector3, radius: float}.
-var pillars: Array[Dictionary] = []
-## Where the floor is: anything with `height(x, z)`. The land, unless set before `setup`.
+## What it cannot pass: x and z the place of each, y its radius.
+var pillars: Array[Vector3] = []
+## Where the floor is: anything with `height(x, z)`. What the landscape has at the middle, unless set before `setup`.
 var ground: Object = null
 
 var at := Vector3.ZERO
@@ -54,6 +54,13 @@ var speed := 0.0
 ## asleep, wakes, fights, charges, staggers, rests, returns or dead.
 var mood := "asleep"
 var health := HEALTH
+var dead: bool:
+	get:
+		return mood == "dead"
+## Whether it has risen against somebody.
+var awake: bool:
+	get:
+		return mood in ["wakes", "fights", "charges", "staggers", "rests"]
 var phase := 0
 var bear: Bear
 var random := RandomNumberGenerator.new()
@@ -68,10 +75,11 @@ var _last := ""
 var _roars := false
 var _shaking := 0.0
 var _late := 0.0
+var _taken := false
 var _voice := AudioStreamPlayer3D.new()
 
 
-## `pillars` holds {at, radius} for each thing that it cannot pass.
+## `center` is on the floor, `wide` the radius of the free ground in meters, `stones` as `pillars`.
 func setup(land: Landscape, who: Player, center: Vector3, wide: float, stones: Array) -> void:
 	landscape = land
 	player = who
@@ -79,7 +87,7 @@ func setup(land: Landscape, who: Player, center: Vector3, wide: float, stones: A
 	radius = wide
 	pillars.assign(stones)
 	if ground == null:
-		ground = land.world
+		ground = land.land_at(center) if land.has_method("land_at") else land.world
 	at = center
 	at.y = ground.height(at.x, at.z)
 	add_to_group(Bears.OFFERS)
@@ -105,24 +113,26 @@ func _process(delta: float) -> void:
 	if bear == null:
 		return
 	delta = minf(delta, 0.1)
-	if mood != "dead" and _killed():
-		_lie()
 	advance(delta)
 	_draw(delta)
 
 
-func _killed() -> bool:
-	return player.bears != null and player.bears.killed.has(NAME)
+## What is saved of it.
+func written() -> Dictionary:
+	return {dead = dead, taken = _taken}
 
 
-## The body of a bear that died before this game was read, or nothing when it was taken.
-func _lie() -> void:
+## Takes up what was saved, after `setup`: one that died lies there still, unless it was skinned.
+func restore(state: Dictionary) -> void:
+	if not state.get("dead", false) or bear == null:
+		return
 	mood = "dead"
 	health = 0.0
+	_taken = state.get("taken", false)
 	bear.remove_from_group(Blows.GROUP)
 	bear.mover.topple(1.0)
 	bear.mover.fallen = 1.0
-	if player.bears.killed[NAME].get("taken", false):
+	if _taken:
 		bear.queue_free()
 		bear = null
 
@@ -290,8 +300,8 @@ func _rush(to: Vector3, away: float, delta: float) -> void:
 		_met = true
 		player.hurt(CHARGE, at, "a great bear")
 	for p in pillars:
-		var off: Vector3 = (at - p.at) * Vector3(1, 0, 1)
-		if off.length() < p.radius + GIRTH:
+		var off: Vector3 = (at - p) * Vector3(1, 0, 1)
+		if off.length() < p.y + GIRTH:
 			at = from
 			_hit_pillar(p)
 			return
@@ -301,7 +311,7 @@ func _rush(to: Vector3, away: float, delta: float) -> void:
 	_settle()
 
 
-func _hit_pillar(p: Dictionary) -> void:
+func _hit_pillar(p: Vector3) -> void:
 	mood = "staggers"
 	speed = 0.0
 	_wait = Bear.ACTS.stagger.time * Bear.ALL.great_bear.slow
@@ -309,7 +319,7 @@ func _hit_pillar(p: Dictionary) -> void:
 	_say("growl", 0.7)
 	landscape.sounds.crash(-2.0)
 	_shaking = 0.35
-	_dust((at + p.at) * 0.5 + Vector3(0, 0.8, 0), 1.0)
+	_dust((at + Vector3(p.x, at.y, p.z)) * 0.5 + Vector3(0, 0.8, 0), 1.0)
 	_wound(PILLAR)
 
 
@@ -351,9 +361,8 @@ func _die() -> void:
 	bear.remove_from_group(Blows.GROUP)
 	bear.mover.topple(1.0)
 	_say("growl", 0.5)
-	if player.bears:
-		player.bears.killed[NAME] = {hour = player.sky.hours}
 	changed.emit(mood, phase)
+	died.emit()
 
 
 func _ahead() -> Vector3:
@@ -377,8 +386,8 @@ func _inside(p: Vector3) -> bool:
 func _go(goal: Vector3, pace: float, delta: float) -> void:
 	var way := ((goal - at) * Vector3(1, 0, 1)).normalized()
 	for p in pillars:
-		var off: Vector3 = (p.at - at) * Vector3(1, 0, 1)
-		var room: float = p.radius + GIRTH + 1.2
+		var off: Vector3 = (p - at) * Vector3(1, 0, 1)
+		var room: float = p.y + GIRTH + 1.2
 		if off.length() < room + 1.0 and off.dot(way) > 0.0:
 			var side := Vector3(-off.z, 0, off.x).normalized()
 			way = (way + side * (1.0 if side.dot(way) >= 0.0 else -1.0) * 1.6).normalized()
@@ -391,10 +400,10 @@ func _go(goal: Vector3, pace: float, delta: float) -> void:
 ## Keeps it in the arena, out of the pillars and on the floor.
 func _settle() -> void:
 	for p in pillars:
-		var off: Vector3 = (at - p.at) * Vector3(1, 0, 1)
-		var room: float = p.radius + GIRTH
+		var off: Vector3 = (at - p) * Vector3(1, 0, 1)
+		var room: float = p.y + GIRTH
 		if off.length() < room:
-			at = Vector3(p.at.x, at.y, p.at.z) + (off.normalized() if off.length() > 0.01 else Vector3.RIGHT) * room
+			at = Vector3(p.x, at.y, p.z) + (off.normalized() if off.length() > 0.01 else Vector3.RIGHT) * room
 	var out := (at - middle) * Vector3(1, 0, 1)
 	if out.length() > radius:
 		at = Vector3(middle.x, at.y, middle.z) + out.normalized() * radius
@@ -451,7 +460,7 @@ func offer(eye: Vector3, forward: Vector3) -> Dictionary:
 			for key: String in LOOT:
 				player.gain(key, LOOT[key])
 			player.body.act("gather")
-			player.bears.killed[NAME] = {hour = player.sky.hours, taken = true}
+			_taken = true
 			bear.queue_free()
 			bear = null}
 	if mood != "dead" and to.length() < 60.0 and (bear.middle() - eye).normalized().dot(forward) > 0.98:
