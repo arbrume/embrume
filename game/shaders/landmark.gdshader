@@ -10,7 +10,7 @@ uniform float tile_size[16];
 uniform int stuff = 0;
 
 // Layers of `tools/ground.py`.
-const int MOSS = 7, GREY_ROCK = 9, CLIFF = 10;
+const int MOSS = 7, CLIFF = 10;
 
 varying vec3 world;
 varying vec3 out_way;
@@ -37,12 +37,12 @@ void fragment() {
 	vec3 color;
 	float rough, hollow;
 	if (stuff == 0) {
-		int layer = fractal(world.xz / 60.0 + world.y / 90.0) > 0.5 ? GREY_ROCK : CLIFF;
-		vec3 at = world / tile_size[layer];
-		vec4 a = from_sides(ground_a, layer, at, share);
-		vec4 wide = from_sides(ground_a, layer, at * 0.137, share);
-		vec4 b = from_sides(ground_b, layer, at, share);
+		vec3 at = world / tile_size[CLIFF];
+		vec4 a = from_sides(ground_a, CLIFF, at, share);
+		vec4 wide = from_sides(ground_a, CLIFF, at * 0.137, share);
+		vec4 b = from_sides(ground_b, CLIFF, at, share);
 		color = mix(a.rgb, wide.rgb, 0.25 + 0.45 * smoothstep(15.0, 120.0, away));
+		color *= mix(vec3(0.82, 0.86, 0.92), vec3(1.1, 1.0, 0.88), smoothstep(0.3, 0.7, fractal(world.xz / 60.0 + world.y / 90.0)));
 		// Beds of the rock, and dark streaks where water runs down.
 		color *= mix(0.68, 1.15, value_noise(vec2(own.y * 0.45 + 0.054 * own.x + value_noise(world.xz / 14.0), 3.0)));
 		color *= mix(1.0, 0.66, smoothstep(0.55, 0.8, fractal(vec2((own.x + own.z) / 2.6, own.y / 40.0))) * (1.0 - share.y));

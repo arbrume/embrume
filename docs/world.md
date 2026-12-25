@@ -18,9 +18,10 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 6. Shelves of ice are laid over both ends (`ice.rs`). A warm current holds the northern one back
    before the first island.
 7. A special place is chosen on each main island (`sites.rs`) and its ground made ready:
-   - it is near the shore and shows from a boat 2.5 km off on many sides, over the hills and the curve
-     of the world, and one can walk there from a landing, on slopes under 31°. The ground is made
-     level over 40 × 40 m. In the tropics it is the floor of a crater with a breach;
+   - its landmark shows from boats 2.5 km off on as many sides as can be found, over the woods and the
+     curve of the world, and best against the sky. The place looks the way from which it shows best;
+   - one can walk there from a landing, on slopes under 31°. The ground is made level over 40 × 40 m.
+     In the tropics it is the floor of a crater with a breach;
    - on the first island it is a threshold in the slope of the highest hill, with at least 14 m of
      ground over the floor of a hall 38 m wide, 50 m in. From there one can walk over most of the island.
    `cargo test -- --include-ignored` checks this in five worlds.
@@ -28,7 +29,8 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 ### Landmarks (`landmark.rs`, `landmarks.gd`)
 
 A needle of rock, an arch, the stump of a giant tree and a tower of ice stand behind the sites of
-four islands, 94 to 140 m high; the crater smokes. Each solid is a function that gives the distance to its surface.
+four islands, 94 to 140 m high, their middle 78 m behind that of the level ground; the crater smokes.
+Each solid is a function that gives the distance to its surface.
 The picture is cut out of it by surface nets (Gibson 1998), and walkers are pushed out of the same solid.
 
 ## Climate (`climate.rs`)

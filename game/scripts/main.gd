@@ -329,7 +329,7 @@ func first_beach() -> Vector3:
 			continue
 		var flat := world.normal(at.x, at.y).y
 		var ground := world.ground(at.x, at.y)
-		var worth := flat * 30.0 + minf(ground.y, 0.6)
+		var worth := flat * 30.0 + minf(ground.y, 0.6) - (0.0 if landscape.footing(Vector3(at.x, y, at.y)) == "sand" else 4.0)
 		# Water deep enough for a boat close by.
 		for a in 8:
 			var d := -world.height(at.x + cos(a * PI / 4) * 32.0, at.y + sin(a * PI / 4) * 32.0)

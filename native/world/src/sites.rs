@@ -21,6 +21,8 @@ const CLIMB: f32 = 0.6;
 /// Radius of the world as it is drawn (`Horizon.radius`), and how far off a site should show.
 const CURVE: f32 = 80_000.0;
 const SEEN: f32 = 2500.0;
+/// Height of the woods that may hide it, in meters.
+const WOODS: f32 = 22.0;
 /// From the floor of the crater to its rim, and the way from the middle to the crest.
 const RIM: f32 = 78.0;
 const CREST: f32 = 74.0;
@@ -205,33 +207,48 @@ fn relief(h: &Grid, at: [f32; 2], radius: f32) -> f32 {
     high - low
 }
 
-/// Whether something at height `top` shows from a boat `SEEN` meters off towards an angle.
-fn shows(small: &Grid, sea: &[bool], at: [f32; 2], top: f32, angle: f32) -> bool {
-    let (s, c) = angle.sin_cos();
-    let eye = [at[0] + SEEN * c, at[1] + SEEN * s];
-    if eye[1].abs() > 0.5 * DEPTH || !sea[cell_of(eye[0], eye[1], small.n)] {
-        return false;
-    }
-    (1..50).all(|k| {
-        let t = k as f32 / 50.0;
-        let line = 2.0 + (top - 2.0) * t - t * (1.0 - t) * SEEN * SEEN * 0.5 / CURVE;
-        small.sample(eye[0] + (at[0] - eye[0]) * t, eye[1] + (at[1] - eye[1]) * t) < line
-    })
-}
-
 const BEARINGS: usize = 16;
 
-/// How many bearings show a height at sea, and their mean way.
-fn views(small: &Grid, sea: &[bool], at: [f32; 2], top: f32) -> (f32, [f32; 2]) {
-    let mut sum = [0.0; 2];
-    let mut count = 0.0;
-    for a in (0..BEARINGS).map(|k| k as f32 * TAU / BEARINGS as f32) {
-        if shows(small, sea, at, top, a) {
-            count += 1.0;
-            sum = [sum[0] + a.cos(), sum[1] + a.sin()];
-        }
+fn bearing(k: usize) -> [f32; 2] {
+    let a = k as f32 * TAU / BEARINGS as f32;
+    [a.cos(), a.sin()]
+}
+
+/// How well a landmark of some height shows from a boat `SEEN` meters off that way, from 0 to 1:
+/// the share of it over the woods before it, and most of all the share against the sky.
+fn shows(small: &Grid, sea: &[bool], foot: [f32; 2], tall: f32, way: [f32; 2]) -> f32 {
+    let eye = [foot[0] + SEEN * way[0], foot[1] + SEEN * way[1]];
+    if eye[1].abs() > 0.5 * DEPTH - 40.0 || !sea[cell_of(eye[0], eye[1], small.n)] {
+        return 0.0;
     }
-    (count, sum)
+    // Heights as slopes over the eye, less the fall of the horizon.
+    let slope = |y: f32, d: f32| (y - 2.0) / d - 0.5 * d / CURVE;
+    let highest = |from: f32, to: f32| {
+        let steps = ((to - from) / 32.0) as usize;
+        (0..=steps).fold(f32::MIN, |top, k| {
+            let d = from + k as f32 * 32.0;
+            let z = eye[1] - way[1] * d;
+            if z.abs() > 0.5 * DEPTH - 40.0 {
+                return top;
+            }
+            let y = small.sample(eye[0] - way[0] * d, z);
+            top.max(slope(if y > 1.0 { y + WOODS } else { 0.0 }, d))
+        })
+    };
+    let ground = small.sample(foot[0], foot[1]);
+    let (low, high) = (slope(ground, SEEN), slope(ground + tall, SEEN));
+    let over = |s: f32| ((high - s.max(low)) / (high - low)).max(0.0);
+    let before = highest(64.0, SEEN - 70.0);
+    let behind = highest(SEEN + 70.0, SEEN + 3200.0);
+    0.3 * over(before) + 0.7 * over(before.max(behind))
+}
+
+/// The sum over all bearings of how well a landmark shows, and the bearing at whose sides it shows best.
+fn views(small: &Grid, sea: &[bool], foot: [f32; 2], tall: f32) -> (f32, [f32; 2]) {
+    let each: Vec<f32> = (0..BEARINGS).map(|k| shows(small, sea, foot, tall, bearing(k))).collect();
+    let beside = |k: usize| each[k] + 0.4 * (each[(k + 1) % BEARINGS] + each[(k + BEARINGS - 1) % BEARINGS]);
+    let best = (0..BEARINGS).max_by(|a, b| beside(*a).total_cmp(&beside(*b))).unwrap_or(0);
+    (each.iter().sum(), bearing(best))
 }
 
 fn unit(v: [f32; 2]) -> [f32; 2] {
@@ -330,7 +347,7 @@ impl Search<'_> {
         for k in self.island(m) {
             let at = [to_x(k % n, cell), to_z(k / n, cell)];
             let y = self.small.v[k];
-            let Some((beach, way)) = self.ways.to(at[0], at[1]) else { continue };
+            let Some((_, way)) = self.ways.to(at[0], at[1]) else { continue };
             if !(if crater { 10.0..140.0 } else { 5.0..130.0 }).contains(&y) || way > 2600.0 {
                 continue;
             }
@@ -338,21 +355,24 @@ impl Search<'_> {
             if rough > if crater { 60.0 } else { 15.0 } || !self.dry(at[0], at[1], if crater { 130.0 } else { 45.0 }) {
                 continue;
             }
-            let (count, mean) = views(&self.small, &self.sea, at, y + 0.6 * tall(m.form));
-            if count < 2.0 {
+            let (mut seen, toward) = views(&self.small, &self.sea, at, tall(m.form));
+            if seen < 1.0 {
                 continue;
             }
-            let toward = if mean[0].hypot(mean[1]) > 0.5 { unit(mean) } else { unit([gap(at[0], beach[0]), beach[1] - at[1]]) };
             if !crater {
                 let foot = [at[0] - BEHIND * toward[0], at[1] - BEHIND * toward[1]];
                 let ground = self.h.sample(foot[0], foot[1]);
                 if !(3.0..160.0).contains(&ground) || ground < y - 8.0 || relief(self.h, foot, 34.0) > 24.0 || !self.dry(foot[0], foot[1], 45.0) {
                     continue;
                 }
+                seen = views(&self.small, &self.sea, foot, tall(m.form)).0;
+                if shows(&self.small, &self.sea, foot, tall(m.form), toward) < 0.5 {
+                    continue;
+                }
             }
             // The ends of an island reach into other climates.
             let astray = ((at[1] - m.at[1]).abs() / m.half[1] - 0.7).max(0.0);
-            let worth = -8.0 * astray + count + 3.0 * (y / 60.0).min(1.0) - rough * if crater { 0.06 } else { 0.2 } - way / 900.0;
+            let worth = -8.0 * astray + 1.5 * seen - rough * if crater { 0.06 } else { 0.2 } - way / 900.0;
             found.push((worth, at, toward));
         }
         found.sort_by(|a, b| b.0.total_cmp(&a.0));

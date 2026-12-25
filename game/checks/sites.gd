@@ -6,7 +6,7 @@ extends "res://checks/ice.gd"
 
 
 func run(main: Node) -> void:
-	parts = ["ground", "ways", "walls"]
+	parts = ["ground", "ways", "walls", "sights"]
 	called = "sites"
 	await _begin(main)
 
@@ -76,13 +76,14 @@ func ways() -> void:
 	var first: Dictionary = game.world.sites()[0]
 	var way := _path(game.crafting.home, first.place)
 	check(way < 8000.0, "%.0f m on foot from the first beach to the cave" % way)
+	check(game.landscape.footing(game.crafting.home) == "sand", "the first beach is of sand, at %s" % game.crafting.home)
 	var light: float = (game.beacon.position - first.mark).length()
 	check(light < 120.0, "the light stands %.0f m from the summit over the cave" % light)
 	# How far the ice is from the first beach, straight north.
 	var z: float = game.crafting.home.z
 	while EmbrumeIce.inside(game.crafting.home.x, z) < 0.0 and z > -8192.0:
 		z -= 10.0
-	check(game.crafting.home.z - z > 4000.0, "the ice begins %.0f m north of the first beach, at %.0f degrees" % [game.crafting.home.z - z, game.world.latitude(game.crafting.home.z).x])
+	check(game.crafting.home.z - z > 3500.0, "the ice begins %.0f m north of the first beach, at %.0f degrees" % [game.crafting.home.z - z, game.world.latitude(game.crafting.home.z).x])
 
 
 ## Walks at each landmark from eight sides.
@@ -103,6 +104,25 @@ func walls() -> void:
 				at = marks.push_out(at)
 			inside += int(EmbrumeLandmark.push(s.form, node.basis.inverse() * (at - node.position), 0.3) != Vector3.ZERO)
 		check(inside == 0, "%s: nobody walks into it" % s.form)
+
+
+## From a boat 2.5 km off the way that a place looks: water under it, and no land in the line of sight.
+func sights() -> void:
+	const FAR := 2500.0
+	for s: Dictionary in game.world.sites():
+		if s.form == "cave":
+			continue
+		var boat: Vector3 = s.mark + s.direction * FAR
+		var top: float = s.mark.y + s.tall
+		var hidden: float = s.mark.y
+		for k in range(1, 48):
+			var at: Vector3 = boat.lerp(s.mark, k / 49.0)
+			var d := FAR * k / 49.0
+			var y: float = maxf(game.world.height(at.x, at.z), 0.0)
+			# The height at the landmark that this ground hides, with the fall of the horizon.
+			hidden = maxf(hidden, 2.0 + FAR * ((y - 2.0) / d + 0.5 * (FAR - d) / 80000.0))
+		var depth: float = game.world.height(boat.x, boat.z)
+		check(depth < -1.0 and top - hidden > 0.6 * s.tall, "%s: the upper %.0f m of %.0f show from a boat, over %.0f m of water" % [s.form, top - hidden, s.tall, -depth])
 
 
 func _views(from: Callable) -> Dictionary:

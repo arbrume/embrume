@@ -26,6 +26,8 @@ fn check(h: &Grid, all: &[Site], seed: u32) {
             }
             continue;
         }
+        let boat = [s.mark[0] + 2500.0 * s.toward[0], s.mark[2] + 2500.0 * s.toward[1]];
+        assert!(h.sample(boat[0], boat[1]) < -1.0, "{name}: no water where it should show");
         for k in 0..121 {
             let (dx, dz) = ((k % 11 - 5) as f32 * 0.2 * LEVEL, (k / 11 - 5) as f32 * 0.2 * LEVEL);
             let y = h.sample(at[0] + dx, at[1] + dz);
