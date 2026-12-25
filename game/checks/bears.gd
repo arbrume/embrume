@@ -31,7 +31,8 @@ func _stage(off: Vector3) -> Dictionary:
 	game.herds.deer.clear()
 	game.sky.speed = 0.0
 	game.sky.hours = floorf(game.sky.hours / 24.0) * 24.0 + 12.0
-	var middle := clearing(16.0)
+	# Wide enough for where the bear stands too.
+	var middle := clearing(27.0)
 	stand(middle)
 	var one := bears.add(middle + off)
 	one.hunger = 0.9

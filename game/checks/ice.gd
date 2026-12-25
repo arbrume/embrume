@@ -7,9 +7,9 @@ extends "res://checks/play.gd"
 
 ## From the open water into the ice, from a low boat and from above.
 const LOOKS := {
-	"north_far": [-2000, 4, -6300, 0, 1], "north_edge": [-2000, 3, -6900, 10, 0], "north_air": [-2000, 220, -6500, 15, -14],
+	"north_far": [10000, 4, -6300, 0, 1], "north_edge": [10000, 3, -7000, 10, 0], "north_air": [10000, 220, -6600, 15, -14],
 	"south_edge": [3000, 3, 6950, 180, 0], "south_air": [3000, 300, 6500, 160, -14], "seam_air": [16200, 260, -6700, 20, -12],
-	"shelf": [-2000, 60, -7750, 60, -8],
+	"shelf": [10000, 60, -7900, 60, -8],
 }
 ## The islands of `islands.rs`, seen from the south or from the side of the equator.
 const ISLANDS := {
@@ -75,8 +75,8 @@ func eyes() -> void:
 ## The nearest open water to the ice at a longitude: `side` is -1 in the north.
 func _open(x: float, side: float) -> Vector3:
 	var ice: EmbrumeIce = game.landscape.ice._ice
-	for k in 400:
-		var z := side * (7500.0 - k * 5.0)
+	for k in 500:
+		var z := side * (8150.0 - k * 5.0)
 		var free: bool = game.world.height(x, z) < -8.0
 		for far in 12:
 			free = free and ice.touch(x, z - side * far * 8.0, 6.0, true).y <= 0.0
@@ -125,7 +125,7 @@ func swim() -> void:
 	var ice: Ice = game.landscape.ice
 	var floe := Vector4.ZERO
 	for k in 4000:
-		var at := Vector2(-3000.0 + 7.0 * (k % 100), -6950.0 - 7.0 * (k / 100))
+		var at := Vector2(10000.0 + 7.0 * (k % 100), -7050.0 - 7.0 * (k / 100))
 		floe = ice._ice.floe(at.x, at.y)
 		if floe.z > 8.0 and game.world.height(floe.x, floe.y) < -6.0:
 			break

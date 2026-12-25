@@ -78,7 +78,11 @@ impl EmbrumeCave {
         let wet = |x: f32, z: f32| f32::from(land.ground[Land::cell(x, z)][3]) / 255.0;
         let near: Vec<[f32; 2]> = world.bind().trees_near(top.x, top.z, 520.0).as_slice().iter().map(|t| [t.x, t.y]).collect();
         let trees = |x: f32, z: f32| near.iter().filter(|t| (t[0] - x).hypot(t[1] - z) < 6.0).count();
-        let Some((at, inward, side)) = Cave::find(height, wet, trees, [top.x, top.z]) else { return false };
+        // The world may tell where the cave is; an older one leaves the choice to the rule.
+        let told = land.meta.sites.iter().find(|s| s.form == "cave").and_then(|s| {
+            Cave::find_at(height, wet, [s.place[0], s.place[2]], s.toward.map(|v| -v))
+        });
+        let Some((at, inward, side)) = told.or_else(|| Cave::find(height, wet, trees, [top.x, top.z])) else { return false };
         let cave = Cave::new(height, at, inward, side);
         let mut site = Site { land: land.clone(), cave, boulders: Vec::new() };
         site.boulders = site.frame_mouth();

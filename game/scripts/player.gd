@@ -462,7 +462,7 @@ func _walk(delta: float) -> void:
 		hurt(blow, null, "a fall")
 	if not landscape.cave.holds(position):
 		_push_out_of_trunks()
-		position = beacon.push_out(crafting.push_out(position))
+		position = landscape.landmarks.push_out(beacon.push_out(crafting.push_out(position)))
 	if landscape.cave.near(position):
 		position = landscape.cave.rock.push_out(position)
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)

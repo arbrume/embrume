@@ -13,6 +13,7 @@ use crate::forest::{Forests, moisture};
 use crate::grid::{DEPTH, Grid, WIDTH, cell_of, hash, to_x, to_z};
 use crate::species::PLANTS;
 use crate::ice;
+use crate::sites::Site;
 use crate::water::Water;
 
 /// Side of a tile of trees, in meters.
@@ -55,6 +56,9 @@ pub struct Meta {
     pub species: Vec<SpeciesMeta>,
     /// Polylines of `[x, level, z, width]`.
     pub streams: Vec<Vec<[f32; 4]>>,
+    /// Special places, one on each main island.
+    #[serde(default)]
+    pub sites: Vec<Site>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -160,6 +164,7 @@ pub struct World<'a> {
     pub climate: &'a Climate,
     pub water: &'a Water,
     pub forests: &'a Forests,
+    pub sites: &'a [Site],
 }
 
 impl World<'_> {
@@ -221,6 +226,7 @@ impl World<'_> {
             trees: trees.len(),
             species: PLANTS.iter().map(SpeciesMeta::from).collect(),
             streams: self.water.streams.iter().map(|s| s.points.clone()).collect(),
+            sites: self.sites.to_vec(),
         };
         // Written last: a folder with a `world.json` is complete.
         fs::write(out.join("world.json"), serde_json::to_vec(&meta)?)

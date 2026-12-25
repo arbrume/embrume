@@ -304,6 +304,26 @@ impl EmbrumeWorld {
         lines.map(|s| s.iter().map(|p| Vector4::new(p[0], p[1], p[2], p[3])).collect()).collect()
     }
 
+    /// The special places, one on each main island (`docs/data.md`).
+    #[func]
+    fn sites(&self) -> Array<VarDictionary> {
+        let on = |p: [f32; 3]| Vector3::new(p[0], p[1], p[2]);
+        let all = self.land.iter().flat_map(|l| &l.meta.sites);
+        all.map(|s| {
+            let mut out = VarDictionary::new();
+            out.set("id", s.id.as_str());
+            out.set("form", s.form.as_str());
+            out.set("climate", s.climate.as_str());
+            out.set("place", on(s.place));
+            out.set("direction", Vector3::new(s.toward[0], 0.0, s.toward[1]));
+            out.set("beach", on(s.beach));
+            out.set("mark", on(s.mark));
+            out.set("tall", s.tall);
+            out
+        })
+        .collect()
+    }
+
     /// Name, height, diameter and wood densities of a species.
     #[func]
     fn species(&self, index: i32) -> VarDictionary {

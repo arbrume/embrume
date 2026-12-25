@@ -220,7 +220,7 @@ pub struct Cave {
 
 impl Cave {
     /// Whether the cave fits at a place that is entered towards `inward`, and how well: less is better.
-    fn fits(land: &impl Fn(f32, f32) -> f32, wet: &impl Fn(f32, f32) -> f32, at: [f32; 2], inward: [f32; 2], side: f32) -> Option<f32> {
+    fn fits(land: &impl Fn(f32, f32) -> f32, wet: &impl Fn(f32, f32) -> f32, at: [f32; 2], inward: [f32; 2], side: f32, given: bool) -> Option<f32> {
         let y = land(at[0], at[1]);
         let frame = Self { mouth: [at[0], y, at[1]], inward, side, rock: Vec::new(), light: Vec::new() };
         let ground = |a: f32, s: f32| {
@@ -231,7 +231,9 @@ impl Cave {
         let rise = (ground(4.0, 0.0) - ground(-4.0, 0.0)) / 8.0;
         let tilt = (ground(0.0, 4.0) - ground(0.0, -4.0)) / 8.0;
         let before = (ground(-4.0, 0.0) - ground(-16.0, 0.0)) / 12.0;
-        if !(0.5..1.3).contains(&rise) || tilt.abs() > 0.25 || !(0.0..0.85).contains(&before) || y < 6.0 {
+        // About a place that was made ready the ground before it is level, and it may lean aside.
+        let (least, lean, low) = if given { (0.25, 0.8, -0.2) } else { (0.5, 0.25, 0.0) };
+        if !(least..1.3).contains(&rise) || tilt.abs() > lean || !(low..0.85).contains(&before) || y < 6.0 {
             return None;
         }
         // Rock enough over the roof all the way.
@@ -271,12 +273,32 @@ impl Cave {
                     return None;
                 }
                 let inward = [up[0] / long, up[1] / long];
-                let best = [1.0, -1.0].into_iter().filter_map(|side| Some((Self::fits(&land, &wet, at, inward, side)?, side))).min_by(|a, b| a.0.total_cmp(&b.0))?;
+                let best = [1.0, -1.0].into_iter().filter_map(|side| Some((Self::fits(&land, &wet, at, inward, side, false)?, side))).min_by(|a, b| a.0.total_cmp(&b.0))?;
                 let worth = best.0 + far / 80.0 + 0.8 * trees(at[0] - inward[0] * 2.0, at[1] - inward[1] * 2.0) as f32;
                 Some((worth, k, at, inward, best.1))
             })
             .collect();
         sites.into_iter().min_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap_or(std::cmp::Ordering::Equal)).map(|s| (s.2, s.3, s.4))
+    }
+
+    /// The best sill close to a threshold that the world tells of, entered about the way it tells.
+    pub fn find_at(
+        land: impl Fn(f32, f32) -> f32 + Sync,
+        wet: impl Fn(f32, f32) -> f32 + Sync,
+        place: [f32; 2],
+        inward: [f32; 2],
+    ) -> Option<([f32; 2], [f32; 2], f32)> {
+        let tries = (0..13 * 25 * 13 * 2).into_par_iter().filter_map(|k| {
+            let (a, s) = ((k % 13) as f32 - 3.0, (k / 13 % 25) as f32 - 12.0);
+            let turn = ((k / 325 % 13) as f32 - 6.0) * 6.0;
+            let side = if k / 4225 == 0 { 1.0 } else { -1.0 };
+            let at = [place[0] + a * inward[0] - s * inward[1], place[1] + a * inward[1] + s * inward[0]];
+            let (sn, c) = (turn * PI / 180.0).sin_cos();
+            let way = [inward[0] * c - inward[1] * sn, inward[1] * c + inward[0] * sn];
+            let worth = Self::fits(&land, &wet, at, way, side, true)? + 0.12 * a.hypot(s) + turn.abs() / 40.0;
+            Some((worth, k, at, way, side))
+        });
+        tries.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|t| (t.2, t.3, t.4))
     }
 
     pub fn new(land: impl Fn(f32, f32) -> f32 + Sync, at: [f32; 2], inward: [f32; 2], side: f32) -> Self {
@@ -529,6 +551,16 @@ mod tests {
     fn cave() -> Cave {
         let (at, inward, side) = Cave::find(hill, |_, _| 0.1, |_, _| 0, [0.0, 0.0]).expect("room for a cave");
         Cave::new(hill, at, inward, side)
+    }
+
+    #[test]
+    fn a_threshold_that_is_told_is_used() {
+        // A level place cut into the slope, which leans aside.
+        let ground = |x: f32, z: f32| if x < 0.0 { 40.0 } else { 40.0 + 0.62 * x + 0.35 * z.clamp(-30.0, 30.0) * (x / 6.0).min(1.0) };
+        let (at, way, side) = Cave::find_at(ground, |_, _| 0.1, [0.0, 0.0], [1.0, 0.0]).expect("room behind the threshold");
+        assert!(at[0].hypot(at[1]) < 15.5 && way[0] > 0.8, "{at:?} {way:?}");
+        let c = Cave::new(ground, at, way, side);
+        assert!(c.light_at([HALL[0], HALL[1], HALL[2] + 1.6]) < 0.002);
     }
 
     #[test]

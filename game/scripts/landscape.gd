@@ -14,6 +14,7 @@ var water_material := ShaderMaterial.new()
 var sounds := Sounds.new()
 var ice := Ice.new()
 var cave := Cave.new()
+var landmarks := Landmarks.new()
 ## Time of the waves that are drawn.
 var sea_time := 0.0
 
@@ -51,6 +52,8 @@ func setup(loaded: EmbrumeWorld, data: String) -> bool:
 	add_child(cave)
 	_add_streams()
 	ice.setup(self)
+	add_child(landmarks)
+	landmarks.setup(self)
 	ground.setup(_ground_material, 10, 0.5, true)
 	water.setup(water_material, 11, 0.25, false)
 	return true
@@ -120,6 +123,11 @@ func _setup_ground(folder: String) -> bool:
 	material.set_shader_parameter("species_map", canopy)
 	water_material.set_shader_parameter("canopy_map", canopy)
 	return true
+
+
+## A parameter of the material of the ground, for what shares its textures.
+func ground_parameter(name: String) -> Variant:
+	return _ground_material.get_shader_parameter(name)
 
 
 ## A plain material in the light of the place it stands in (`object.gdshader`).

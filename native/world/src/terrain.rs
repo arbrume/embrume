@@ -12,7 +12,7 @@ use std::collections::BinaryHeap;
 use rayon::prelude::*;
 
 use crate::grid::{Grid, fbm, noise, smoothstep};
-use crate::islands::uplift;
+use crate::islands::{ruggedness, uplift};
 
 /// Exponent of the drainage area in the stream power law.
 const AREA_EXPONENT: f32 = 0.45;
@@ -35,7 +35,7 @@ pub struct TerrainOptions {
 
 impl Default for TerrainOptions {
     fn default() -> Self {
-        Self { seed: 7, summit: 960.0, land: 0.13, samples: 8192 }
+        Self { seed: 7, summit: 1250.0, land: 0.13, samples: 8192 }
     }
 }
 
@@ -225,7 +225,7 @@ fn settle(h: &mut Grid, seed: u32) {
     let (n, cell, cells) = (h.n, h.cell(), h.v.len());
     let limit = Grid::from_fn(n, |x, z| {
         let hard = fbm(x, z, 700.0, 3, seed ^ 51) + 0.6 * fbm(x, z, 150.0, 3, seed ^ 52);
-        0.64 + 0.9 * smoothstep(0.05, 0.75, hard) + 0.25 * hard.min(0.0)
+        (0.64 + 0.9 * smoothstep(0.05, 0.75, hard) + 0.25 * hard.min(0.0)) * ruggedness(x, z)
     });
     let mut lower = |k: usize| {
         for (q, d) in neighbours(n, k) {
