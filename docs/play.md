@@ -160,7 +160,8 @@ spear back. A herd grows back four days after the last kill.
 
 Red at an edge of the picture tells where a blow came from. A hard one staggers you, a harder one throws you to
 the ground. A raised axe or spear holds back three quarters of a blow from the front, bare arms a third, and costs
-stamina; when you are too tired, the guard gives way. During a leap with Q nothing touches you. Falls hurt from
+stamina; you can walk while you hold it, and when you are too tired, it gives way. A leap with Q carries you 2.3 m and nothing
+touches you on the way. A thrown spear leaves the hand as the arm comes forward, about half a second after the button. Falls hurt from
 about three meters.
 
 ## Black bears

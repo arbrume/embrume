@@ -1,21 +1,21 @@
-"""Makes people.motion, the movements of the castaways, out of motion capture.
+"""Makes people.motion, the movements of the castaways.
 
-    python gait.py STYLES ANIMATIONS game/characters/man.glb game/characters/people.motion [ACTIONS]
+    python gait.py TAKES ANIMATIONS game/characters/man.glb game/characters/people.motion
 
-STYLES is the unpacked folder 100STYLE of zenodo.org/records/8127870 (Ian Mason, CC BY 4.0); the
-folders named in WALKS are enough. ANIMATIONS is that of character.py, ACTIONS that of actions.py.
-Every movement is brought to the skeleton of the man; the game brings it to the others.
+TAKES is the folder that walks.py and actions.py fill, ANIMATIONS that of character.py. Every
+movement is brought to the skeleton of the man; the game brings it to the others.
 
 The file: b"EMBMOVE1", the length of the JSON text, the text, then for all frames of all clips
 the turns of the bones (4 x int16, to their parent), the place of the pelvis from the root (3 x
 float32), the speed of the root and its turning (3 x float32), and one byte whose bits tell
-which feet bear weight, the left first.
+which feet bear weight, the left first, and whether the frame is poor.
 """
 
-import csv
 import json
 import struct
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -25,13 +25,6 @@ from character import FINGERS, NAMES, PARENTS, Library, alignments, frame, matri
 RATE = 30
 # Bones that move by themselves; the fingers follow the way the hand is held.
 BODY = [n for n in NAMES if not n.startswith(tuple(FINGERS))]
-# Bone of the game: joint of 100STYLE.
-JOINTS = {"pelvis": "Hips", "spine_01": "Chest", "spine_02": "Chest3", "spine_03": "Chest4", "neck_01": "Neck", "head": "Head"}
-for e, side in (("_l", "Left"), ("_r", "Right")):
-    JOINTS |= {"clavicle" + e: side + "Collar", "upperarm" + e: side + "Shoulder", "lowerarm" + e: side + "Elbow", "hand" + e: side + "Wrist",
-               "thigh" + e: side + "Hip", "calf" + e: side + "Knee", "foot" + e: side + "Ankle", "ball" + e: side + "Toe"}
-# Style and movements taken: standing, forward, backward, sideways, walking and running, and changes.
-WALKS = {"Neutral": ["ID", "FW", "BW", "SW", "FR", "BR", "SR", "TR1"], "Rushed": ["FW", "BW", "SW", "FR", "BR", "SR", "TR1"]}
 # Movements of the libraries: name, whether it goes round, meters per second over the ground.
 LOOPS = {"jog": ("Jog_Fwd_Loop", True, 6.0), "sprint": ("Sprint_Loop", True, 7.5), "fall": ("Jump_Loop", True, 0), "jump": ("Jump_Start", False, 0),
          "land": ("Jump_Land", False, 0), "swim": ("Swim_Fwd_Loop", True, 0), "float": ("Swim_Idle_Loop", True, 0), "sit": ("Sitting_Idle_Loop", True, 0),
@@ -41,8 +34,15 @@ SOMA = {"pelvis": "Hips", "spine_01": "Spine1", "spine_02": "Spine2", "spine_03"
 for e, side in (("_l", "Left"), ("_r", "Right")):
     SOMA |= {"clavicle" + e: side + "Shoulder", "upperarm" + e: side + "Arm", "lowerarm" + e: side + "ForeArm", "hand" + e: side + "Hand",
              "thigh" + e: side + "Leg", "calf" + e: side + "Shin", "foot" + e: side + "Foot", "ball" + e: side + "ToeBase"}
-# A foot rests when its ball is slower than this, in meters per second, and this close to the ground.
-STILL, NEAR = 0.8, 0.06
+# Length of a leap in meters, a rule of the fight.
+LEAP = 2.3
+# A foot rests when its ball is slower than this, in meters per second, and as much more for each of
+# the body, more still for each above a jog, and this close to the ground. SLOWED times that as it
+# lands and leaves.
+STILL, MORE, FAST, JOG, NEAR, SLOWED = 0.5, 0.15, 0.3, 2.5, 0.06, 1.8
+# A frame is poor when a foot jumps, in meters per second squared, or glides: this near to the ground
+# and faster than this without resting.
+JUMP, LOW, GLIDE = 330, 0.03, 1.8
 
 
 def rest_of(path):
@@ -64,46 +64,6 @@ def smooth(a, seconds):
     w = np.exp(-0.5 * (np.arange(-n, n + 1) / s) ** 2)
     flat = np.pad(a.reshape(len(a), -1), ((n, n), (0, 0)), "edge")
     return np.stack([np.convolve(c, w / w.sum(), "valid") for c in flat.T], 1).reshape(a.shape)
-
-
-class Capture:
-    """One BVH file: turns of the joints in space, and the path of the hips, in meters."""
-
-    def __init__(self, path, first, last):
-        head, body = Path(path).read_text().split("MOTION")
-        self.names, self.parent, self.offset, stack, open_joint = [], [], [], [], None
-        for p in (line.split() for line in head.splitlines()):
-            if not p:
-                continue
-            if p[0] in ("ROOT", "JOINT"):
-                self.names.append(p[1]); self.parent.append(stack[-1] if stack else -1); open_joint = len(self.names) - 1
-            elif p[0] == "End":
-                open_joint = -2
-            elif p[0] == "{":
-                stack.append(open_joint)
-            elif p[0] == "}":
-                stack.pop()
-            elif p[0] == "OFFSET" and stack[-1] >= 0:
-                self.offset.append([float(x) / 100 for x in p[1:]])
-        self.offset = np.array(self.offset)
-        lines = body.split("\n")
-        step = round(1 / float(lines[2].split()[-1])) // RATE
-        rows = np.array([line.split() for line in lines[3:] if line.strip()][first:last:step], float)
-        self.hips = rows[:, :3] / 100
-        a = np.radians(rows[:, 3:].reshape(len(rows), -1, 3))
-        c, s, o, i = np.cos(a), np.sin(a), np.zeros(a.shape[:2]), np.ones(a.shape[:2])
-        about = lambda *m: np.stack(m, -1).reshape(*a.shape[:2], 3, 3)
-        y = about(c[..., 0], o, s[..., 0], o, i, o, -s[..., 0], o, c[..., 0])
-        x = about(i, o, o, o, c[..., 1], -s[..., 1], o, s[..., 1], c[..., 1])
-        z = about(c[..., 2], -s[..., 2], o, s[..., 2], c[..., 2], o, o, o, i)
-        turn = y @ x @ z
-        for k, p in enumerate(self.parent):
-            if p >= 0:
-                turn[:, k] = turn[:, p] @ turn[:, k]
-        self.turn = turn
-        self.rest = np.zeros_like(self.offset)
-        for k, p in enumerate(self.parent):
-            self.rest[k] = self.offset[k] + (self.rest[p] if p >= 0 else 0)
 
 
 def fits(theirs, ours):
@@ -162,26 +122,41 @@ def runs(flags, least):
 
 
 def plant(turn, hips, rest):
-    """Takes the sliding out of the resting feet. Returns which feet rest, and how far they slid."""
-    slid, down = [], []
+    """Takes the sliding out of the resting feet, and lifts those that glide over the ground. Returns
+    which feet rest, how far they slid, and in which frames one glides."""
+    slid, down, glides = [], [], np.zeros(len(hips), bool)
     at = places(turn, hips, rest)
     goals = {}
+    speed = np.linalg.norm(np.gradient(smooth(hips * [1, 0, 1], 0.12), axis=0), axis=1) * RATE
+    still = STILL + MORE * speed + FAST * np.maximum(speed - JOG, 0)
     for e in ("_l", "_r"):
         ball = at["ball" + e]
         pace = np.linalg.norm(np.gradient(smooth(ball, 0.02), axis=0), axis=1) * RATE
         low = np.convolve(np.pad(ball[:, 1], 45, "edge"), np.ones(1), "valid")
         floor = np.array([low[k:k + 91].min() for k in range(len(ball))])
-        flags, rests = runs((pace < STILL) & (ball[:, 1] < floor + NEAR), 3)
+        flags, rests = runs((pace < still) & (ball[:, 1] < floor + NEAR), 3)
+        # A foot also rests while it lands and leaves, slowed but not still yet.
+        near = (pace < SLOWED * still) & (ball[:, 1] < floor + NEAR / 2)
+        for a, b in rests:
+            while a > 0 and near[a - 1]:
+                a -= 1
+            while b < len(near) and near[b]:
+                b += 1
+            flags[a:b] = True
+        flags, rests = runs(flags, 3)
         # What must be added so that each rest is one place, at the height of a flat sole.
         knots, more = [], []
         for a, b in rests:
             place = np.median(ball[a:b], 0)
             place[1] = rest["ball" + e][1]
-            slid.append(np.linalg.norm(np.diff(ball[a:b, ::2], axis=0), axis=1).sum())
+            slid.append(np.linalg.norm(ball[b - 1, ::2] - ball[a, ::2]))
             knots += range(a, b); more += list(place - ball[a:b])
         shift = np.stack([np.interp(np.arange(len(ball)), knots, np.array(more)[:, k]) for k in range(3)], 1) if knots else np.zeros_like(ball)
         goals[e] = ball + smooth(shift, 0.025)
         goals[e][:, 1] = np.maximum(goals[e][:, 1], rest["ball" + e][1] - 0.01)
+        glide = ~flags & (goals[e][:, 1] < rest["ball" + e][1] + LOW) & (np.linalg.norm(np.gradient(goals[e], axis=0), axis=1) * RATE > GLIDE)
+        goals[e][:, 1] += smooth(np.where(glide, LOW, 0), 0.02)
+        glides |= glide
         down.append(flags)
     # The pelvis takes the shift both feet share, and comes down to where the legs reach.
     lift = smooth(sum(goals[e][:, 1] - at["ball" + e][:, 1] for e in goals) / 2, 0.15)
@@ -199,7 +174,7 @@ def plant(turn, hips, rest):
     at = places(turn, hips, rest)
     for e in goals:
         reach(turn, at, rest, e, ankles[e])
-    return hips, np.stack(down, 1), slid
+    return hips, np.stack(down, 1), slid, glides
 
 
 def rooted(turn, hips, heading=None):
@@ -213,15 +188,6 @@ def rooted(turn, hips, heading=None):
     speed = np.einsum("tij,tj->ti", back, np.gradient(path, axis=0) * RATE)
     motion = np.stack([speed[:, 0], speed[:, 2], np.gradient(yaw) * RATE], 1)
     return {n: back @ t for n, t in turn.items()}, np.einsum("tij,tj->ti", back, hips - path), motion
-
-
-def upright(turn, most=6.0, gaze=-1.0):
-    """Straightens those who walk bent: the trunk leans `most` degrees on average, the eyes look ahead."""
-    down = lambda n: np.degrees(np.arcsin(np.clip(-turn[n][:, 1, 2], -1, 1))).mean()
-    trunk = min(most - down("spine_03"), 0.0)
-    for n, more in (("spine_01", trunk * 0.35), ("spine_02", trunk * 0.7), ("spine_03", trunk), ("neck_01", (trunk + gaze - down("head")) / 2), ("head", gaze - down("head"))):
-        a = np.radians(more)
-        turn[n] = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]) @ turn[n]
 
 
 def packed(turn):
@@ -243,11 +209,11 @@ class Book:
     def __init__(self):
         self.clips, self.turns, self.hips, self.roots, self.feet = [], [], [], [], []
 
-    def add(self, name, kind, goes_round, turn, hips, motion, feet):
+    def add(self, name, kind, goes_round, turn, hips, motion, feet, poor=0):
         first = sum(len(h) for h in self.hips)
         self.clips.append({"name": name, "kind": kind, "round": goes_round, "first": first, "count": len(hips)})
         self.turns.append(packed(turn)); self.hips.append(hips.astype("<f4")); self.roots.append(motion.astype("<f4"))
-        self.feet.append((feet[:, 0] + 2 * feet[:, 1]).astype("u1"))
+        self.feet.append((feet[:, 0] + 2 * feet[:, 1] + 4 * (np.zeros(len(hips), bool) | poor)).astype("u1"))
 
     def write(self, path, rest, hands):
         head = json.dumps({"rate": RATE, "bones": BODY, "parents": [BODY.index(NAMES[PARENTS[NAMES.index(n)]]) if n != "pelvis" else -1 for n in BODY],
@@ -257,23 +223,6 @@ class Book:
             f.write(b"EMBMOVE1" + struct.pack("<I", len(head)) + head)
             for part in (self.turns, self.hips, self.roots, self.feet):
                 f.write(np.concatenate(part).tobytes())
-
-
-def walks(book, styles, rest):
-    cuts = {row["STYLE_NAME"]: row for row in csv.DictReader(open(styles / "Frame_Cuts.csv"))}
-    for style, moves in WALKS.items():
-        for move in moves:
-            c = Capture(styles / style / f"{style}_{move}.bvh", int(cuts[style][move + "_START"]), int(cuts[style][move + "_STOP"]))
-            theirs = {n: c.rest[c.names.index(j)] for n, j in JOINTS.items()}
-            align = fits(theirs, rest)
-            turn = {n: c.turn[:, c.names.index(j)] @ align[n] for n, j in JOINTS.items()}
-            ratio = (rest["thigh_l"][1] - rest["ball_l"][1]) / (theirs["thigh_l"][1] - theirs["ball_l"][1])
-            hips, feet, slid = plant(turn, c.hips * ratio, rest)
-            turn, hips, motion = rooted(turn, hips)
-            upright(turn)
-            book.add(f"{style}_{move}".lower(), "stand" if move == "ID" else "walk", False, turn, hips, motion, feet)
-            pace = np.hypot(motion[:, 0], motion[:, 1])
-            print(f"{style}_{move}: {len(hips) / RATE:.0f} s, {np.median(pace):.2f} m/s, at most {pace.max():.2f}; resting feet slid {1000 * np.mean(slid):.0f} mm per step", flush=True)
 
 
 def loops(book, animations, rest):
@@ -327,33 +276,71 @@ def joined(turn, hips, frames):
     return turn, np.concatenate([hips, hips[:1]])
 
 
-def acts(book, folder, rest):
-    """The chosen takes of actions.py."""
-    from actions import CHOSEN
+class Takes:
+    """Takes of Kimodo in a folder, brought to the skeleton of the game."""
 
-    skeleton = np.load(folder / "skeleton.npz")
-    names = [str(n) for n in skeleton["names"]]
-    theirs = {n: skeleton["rest"][names.index(j)] for n, j in SOMA.items()}
-    align = fits(theirs, rest)
-    ratio = (rest["thigh_l"][1] - rest["ball_l"][1]) / (theirs["thigh_l"][1] - theirs["ball_l"][1])
-    for name, (source, take, first, last, way) in CHOSEN.items():
-        data = np.load(folder / f"{source}.npz")
+    def __init__(self, folder, rest):
+        skeleton = np.load(folder / "skeleton.npz")
+        self.folder, self.rest = folder, rest
+        self.names = [str(n) for n in skeleton["names"]]
+        theirs = {n: skeleton["rest"][self.names.index(j)] for n, j in SOMA.items()}
+        self.align = fits(theirs, rest)
+        self.ratio = (rest["thigh_l"][1] - rest["ball_l"][1]) / (theirs["thigh_l"][1] - theirs["ball_l"][1])
+
+    def get(self, source, take, first=0, last=None, mirrored=False):
+        data = np.load(self.folder / f"{source}.npz")
         cut = slice(first, last)
-        turn = {n: data["global_rot_mats"][take, cut, names.index(j)].astype(float) @ align[n] for n, j in SOMA.items()}
-        hips = data["posed_joints"][take, cut, 0].astype(float) * ratio
-        if "mirrored" in way:
+        turn = {n: data["global_rot_mats"][take, cut, self.names.index(j)].astype(float) @ self.align[n] for n, j in SOMA.items()}
+        hips = data["posed_joints"][take, cut, 0].astype(float) * self.ratio
+        if mirrored:
             other = lambda n: n[:-1] + {"l": "r", "r": "l"}[n[-1]] if n[-2:] in ("_l", "_r") else n
             flip = np.diag([-1.0, 1, 1])
             turn, hips = {n: flip @ turn[other(n)] @ flip for n in turn}, hips * [-1, 1, 1]
-        if "turned" in way:
-            # The blow goes ahead instead of to the right.
-            aside = np.array([[np.cos(0.6), 0, np.sin(0.6)], [0, 1, 0], [-np.sin(0.6), 0, np.cos(0.6)]])
-            turn, hips = {n: aside @ t for n, t in turn.items()}, hips @ aside.T
+        return turn, hips
+
+
+def jumps(turn, hips, rest):
+    """The frames in which a foot jumps."""
+    at = places(turn, hips, rest)
+    out = np.zeros(len(hips), bool)
+    for e in ("_l", "_r"):
+        out[1:-1] |= np.linalg.norm(np.diff(at["ball" + e], 2, axis=0), axis=1) * RATE**2 > JUMP
+    return out
+
+
+def walk(takes, name, take, mirrored):
+    turn, hips = takes.get(name, take, mirrored=mirrored)
+    hips, feet, slid, glides = plant(turn, hips, takes.rest)
+    return *rooted(turn, hips), feet, slid, glides | jumps(turn, hips, takes.rest)
+
+
+def walks(book, takes):
+    """The chosen takes of walks.py, each also mirrored."""
+    from walks import CHOSEN
+
+    wanted = [(name, take, mirrored) for name, take in CHOSEN for mirrored in (False, True)]
+    with ProcessPoolExecutor() as pool:
+        for (name, take, mirrored), (turn, hips, motion, feet, slid, bad) in zip(wanted, pool.map(partial(walk, takes), *zip(*wanted))):
+            book.add(f"{name}_{take}" + "_mirrored" * mirrored, "stand" if name == "stand" else "walk", False, turn, hips, motion, feet, bad)
+            pace = np.hypot(motion[:, 0], motion[:, 1])
+            print(f"{book.clips[-1]['name']}: {len(hips) / RATE:.0f} s, at most {pace.max():.2f} m/s; resting feet slid {1000 * np.mean(slid or [0]):.0f} mm per step, {100 * bad.mean():.0f}% poor", flush=True)
+
+
+def acts(book, takes, rest):
+    """The chosen takes of actions.py."""
+    from actions import CHOSEN
+
+    for name, (source, take, first, last, way) in CHOSEN.items():
+        turn, hips = takes.get(source, take, first, last, "mirrored" in way)
         if way == "round":
             turn, hips = joined(turn, hips, 8)
-        hips, feet, slid = plant(turn, hips, rest)
+        hips, feet, slid, _ = plant(turn, hips, rest)
         if "travels" in way:
             turn, hips, motion = rooted(turn, hips, np.full(len(hips), 0.0))
+            if "leap" in way:
+                # What the way is too short or too long is made up in the air, where no foot slides.
+                far, air = motion[:, :2].sum(0) / RATE, ~feet.any(1)
+                motion[air, :2] += far * (LEAP / np.linalg.norm(far) - 1) * RATE / air.sum()
         else:
             # The place in between the feet stays put, where the action begins or, on rising, ends.
             at = places(turn, hips, rest)
@@ -362,16 +349,17 @@ def acts(book, folder, rest):
             hips, motion = hips - middle * [1, 0, 1], np.zeros((len(hips), 3))
         book.add(name, "deed", way == "round", turn, hips, motion, feet)
         book.clips[-1]["travels"] = "travels" in way
+        if "leap" in way:
+            book.clips[-1]["flight"] = round(LEAP / (np.linalg.norm(motion[~feet.any(1)][:, :2], axis=1).sum() / RATE), 3)
         print(f"{name}: {len(hips) / RATE:.1f} s, feet down {feet.mean():.2f}, slid {1000 * np.mean(slid or [0]):.0f} mm per rest")
 
 
 if __name__ == "__main__":
-    styles, animations, man, out = (Path(p) for p in sys.argv[1:5])
+    folder, animations, man, out = (Path(p) for p in sys.argv[1:5])
     rest = dict(zip(NAMES, rest_of(man)))
-    book = Book()
-    walks(book, styles, rest)
+    book, takes = Book(), Takes(folder, rest)
+    walks(book, takes)
     hands = loops(book, animations, rest)
-    if len(sys.argv) > 5:
-        acts(book, Path(sys.argv[5]), rest)
+    acts(book, takes, rest)
     book.write(out, rest, hands)
     print(f"{out}: {sum(len(h) for h in book.hips)} frames, {out.stat().st_size / 1e6:.1f} MB")

@@ -24,6 +24,12 @@ const TWIST: f32 = 0.7;
 /// Such a step: its seconds and its height.
 const STEP: f32 = 0.26;
 const RISE: f32 = 0.07;
+/// How fast legs bring one velocity to another: a share of the difference (1/s), and at most
+/// so many meters per second in a second, which is what makes a runner take a bend.
+const GRIP: f32 = 11.0;
+const PULL: f32 = 24.0;
+/// Seconds in which a bearing is taken on or given up.
+const BEAR: f32 = 0.35;
 
 /// What the game asks of the person in a frame. The space is that of the ground: the world, or
 /// the deck of a boat. Headings are turns about Y from Z.
@@ -79,6 +85,16 @@ struct Deed {
     keeps: bool,
 }
 
+/// How the upper body is carried for a while, whatever the legs do: arms close in the cold.
+#[derive(Debug, Clone, Copy, Default)]
+struct Bearing {
+    clip: Option<usize>,
+    at: f32,
+    /// How much of it shows, and how much of that in the right arm.
+    share: f32,
+    right: f32,
+}
+
 /// The left hand on the handle that the right hand holds.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Pair {
@@ -122,6 +138,10 @@ pub struct Mover {
     done: Pose,
     rests: Vec<Fading>,
     drop: Fading,
+    bearing: Bearing,
+    borne: Bearing,
+    /// Leaning of the whole body, sideways and ahead, in radians: into a wind, under a load.
+    pub bow: Vec2,
     /// Speed at which the deed carries the person along, sideways and ahead.
     carried: Vec2,
     feet: [Foot; 2],
@@ -192,6 +212,9 @@ impl Mover {
             done: Pose::default(),
             rests: vec![Fading::default(); n],
             drop: Fading::default(),
+            bearing: Bearing::default(),
+            borne: Bearing::default(),
+            bow: Vec2::ZERO,
             carried: Vec2::ZERO,
             feet: Default::default(),
             height: Following::default(),
@@ -245,6 +268,40 @@ impl Mover {
         self.drop = Fading { at: if cuts { self.done.hips - to.hips } else { Vec3::ZERO }, speed: Vec3::ZERO };
     }
 
+    /// Carries the upper body as in a movement that goes round, as much as `share`, the right arm
+    /// as much as `right` of that; none to let it be.
+    pub fn bear(&mut self, clip: Option<usize>, share: f32, right: f32) {
+        self.bearing = Bearing { clip, at: 0.0, share: if clip.is_some() { share } else { 0.0 }, right };
+    }
+
+    /// Lays the bearing over the posture of getting about.
+    fn carry(&mut self, pose: &mut Pose, dt: f32) {
+        let same = self.borne.clip == self.bearing.clip;
+        let goal = if same { self.bearing.share } else { 0.0 };
+        let step = dt / BEAR;
+        self.borne.share += (goal - self.borne.share).clamp(-step, step);
+        self.borne.right += (self.bearing.right - self.borne.right).clamp(-step, step);
+        if !same && self.borne.share <= 0.0 {
+            self.borne = Bearing { share: 0.0, ..self.bearing };
+        }
+        let Some(clip) = self.borne.clip.filter(|_| self.borne.share > 0.0) else { return };
+        self.borne.at = (self.borne.at + dt) % self.library.seconds(clip);
+        let mut posture = Pose::default();
+        self.library.sample(clip, self.borne.at, &mut posture);
+        self.build.fit(&mut posture);
+        let p = &self.library.parts;
+        posture.turns[p.spine[0]] = pose.turns[p.pelvis].inverse() * posture.turns[p.pelvis] * posture.turns[p.spine[0]];
+        let share = smooth(self.borne.share);
+        let shoulder = self.library.parents[p.arms[1][0]];
+        for k in 0..pose.turns.len() {
+            if k == p.pelvis || p.legs.iter().any(|l| l.contains(&k)) {
+                continue;
+            }
+            let right = k == shoulder || p.arms[1].contains(&k);
+            pose.turns[k] = pose.turns[k].slerp(posture.turns[k], if right { share * self.borne.right } else { share });
+        }
+    }
+
     /// Ends what is being done.
     pub fn rest(&mut self) {
         if let Some(d) = &mut self.deed {
@@ -277,6 +334,17 @@ impl Mover {
         self.at = at;
     }
 
+    /// The way over the ground in the seconds to come.
+    fn onward(&self, wish: &Wish, seconds: f32) -> Vec2 {
+        let step = 1.0 / 40.0;
+        let (mut at, mut speed) = (Vec2::ZERO, flat(wish.velocity));
+        for _ in 0..(seconds / step).round() as usize {
+            speed += ((flat(wish.wanted) - speed) * GRIP).clamp_length_max(PULL) * step;
+            at += speed * step;
+        }
+        at
+    }
+
     /// Finds the captured moment to go on with.
     fn choose(&mut self, wish: &Wish, dt: f32) {
         self.looked += dt;
@@ -301,8 +369,7 @@ impl Mover {
         let mut way = Way::default();
         for (j, t) in AHEAD.iter().enumerate() {
             let ends = 1.0 - (-7.0 * t).exp();
-            let go = flat(wish.wanted) * *t + flat(wish.velocity - wish.wanted) * (ends / 7.0);
-            way.at[j] = turned(go, -wish.heading) / self.build.ratio;
+            way.at[j] = turned(self.onward(wish, *t), -wish.heading) / self.build.ratio;
             let yaw = wrap(wish.facing - wish.heading) * ends;
             way.heading[j] = Vec2::new(yaw.sin(), yaw.cos());
         }
@@ -368,7 +435,10 @@ impl Mover {
         self.drop.advance(JOIN, dt);
         done.hips += self.drop.at;
         self.done = done.clone();
-        self.carried = if travels && d.at < d.end { Vec2::new(going.pace.x, going.pace.y) * self.build.ratio * d.haste } else { Vec2::ZERO };
+        // A smaller person makes up in the air for what the steps are shorter.
+        let ratio = self.build.ratio;
+        let far = if clip.flight > 0.0 && going.feet == [false; 2] { ratio + (1.0 - ratio) * clip.flight } else { ratio };
+        self.carried = if travels && d.at < d.end { Vec2::new(going.pace.x, going.pace.y) * far * d.haste } else { Vec2::ZERO };
         let p = &self.library.parts;
         let low = |k: usize| k == p.pelvis || p.legs.iter().any(|l| l.contains(&k));
         let pelvis = pose.turns[p.pelvis].slerp(done.turns[p.pelvis], w * self.legs);
@@ -419,6 +489,7 @@ impl Mover {
         self.shown = pose.clone();
         self.lasted = dt;
         let speed = flat(wish.velocity).length();
+        self.carry(&mut pose, dt);
         let feet = self.overlay(&mut pose, speed > 0.3 || !about, dt);
         going.feet = feet.unwrap_or(going.feet);
         self.incline(&mut pose, wish, about, dt);
@@ -449,7 +520,7 @@ impl Mover {
         let pull = turned(flat(wish.wanted - wish.velocity), -wish.heading) * 0.03;
         let climb = turned(flat(wish.velocity).normalize_or_zero(), -wish.heading) * self.steep * 0.2;
         let goal = if about && !wish.airborne { (pull + climb).clamp_length_max(0.14) } else { Vec2::ZERO };
-        self.lean += (goal - self.lean) * share(0.09, dt);
+        self.lean += (goal + self.bow - self.lean) * share(0.09, dt);
         pose.turns[0] = Quat::from_scaled_axis(Vec3::new(self.lean.y, 0.0, -self.lean.x)) * pose.turns[0];
     }
 
@@ -569,7 +640,7 @@ impl Mover {
         let mut over = 0.0_f32;
         for s in 0..2 {
             let [thigh, calf, ankle, _] = legs[s];
-            let long = (self.build.offsets[calf].length() + self.build.offsets[ankle].length()) * 0.985;
+            let long = (self.build.offsets[calf].length() + self.build.offsets[ankle].length()) * 0.996;
             let hip = self.places[thigh] + Vec3::Y * self.height.at;
             let wide = flat(hip - goals[s].0).length().min(long * 0.8);
             if firm {

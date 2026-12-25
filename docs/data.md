@@ -102,7 +102,7 @@ second:
 | turn of each bone to its parent | 4 × `i16`, a quaternion x, y, z, w | 1/32 767 |
 | place of the pelvis from the root | 3 × `f32` | meters |
 | speed of the root sideways and ahead, and its turning | 3 × `f32` | m/s, m/s, rad/s |
-| feet that bear weight | `u8`, bit 0 the left, bit 1 the right | |
+| feet that bear weight | `u8`, bit 0 the left, bit 1 the right; bit 2: poorly captured, avoided | |
 
 `native/motion` plays them. It looks about seven times a second for the captured moment that best
 goes on with the posture and the way the keys ask for, holds the resting feet where they stand, and

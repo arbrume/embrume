@@ -18,25 +18,31 @@ const DEEDS := {
 	cast = ["cast", 0.0, 9.0, 1.3, true, false],
 	angle = ["angle", 0.0, 9.0, 1.0, true, true],
 	reel = ["reel", 0.0, 9.0, 1.0, true, true],
-	throw = ["throw", 0.0, 9.0, 1.3, true, false],
+	throw = ["throw", 0.0, 9.0, 1.6, true, false],
 	paddle = ["paddle", 0.0, 9.0, 1.0, false, true],
 	build = ["build", 0.0, 9.0, 1.3, true, false],
 	gather = ["gather", 0.0, 9.0, 1.5, true, false],
 	pluck = ["pluck", 0.0, 9.0, 1.7, true, false],
 	eat = ["eat", 0.0, 9.0, 1.1, false, false],
 	land = ["land", 0.07, 1.0, 1.5, true, false],
+	land_hard = ["land_hard", 0.0, 9.0, 1.2, true, false],
 	lie = ["lie", 0.0, 9.0, 1.1, true, true],
 	get_up = ["rise", 0.9, 9.0, 1.1, true, false],
 	lie_still = ["wake", 0.0, 0.1, 1.0, true, true],
 	sit_up = ["wake", 0.8, 2.8, 0.57, true, true],
 	stand_up = ["wake", 2.8, 9.0, 0.62, true, true],
 	# For a fight.
-	strike = ["strike", 0.0, 9.0, 1.4, true, false],
+	strike = ["strike", 0.0, 9.0, 1.5, true, false],
+	thrust = ["thrust", 0.0, 9.0, 1.42, true, false],
+	guard_axe = ["guard_axe", 0.0, 9.0, 1.0, true, true],
+	guard_spear = ["guard_spear", 0.0, 9.0, 1.0, true, true],
+	guard_bare = ["guard_bare", 0.0, 9.0, 1.0, true, true],
+	parry = ["parry", 0.0, 9.0, 1.2, true, false],
 	dodge = ["dodge_right", 0.0, 9.0, 1.3, true, false],
 	dodge_right = ["dodge_right", 0.0, 9.0, 1.3, true, false],
 	dodge_left = ["dodge_left", 0.0, 9.0, 1.3, true, false],
 	dodge_back = ["dodge_back", 0.0, 9.0, 1.3, true, false],
-	block = ["block", 0.0, 9.0, 1.2, true, false],
+	dodge_forward = ["dodge_forward", 0.0, 9.0, 1.3, true, false],
 	stagger = ["stagger", 0.0, 9.0, 1.2, true, false],
 	fall = ["topple", 0.0, 9.0, 1.2, true, true],
 	rise = ["rise", 0.3, 9.0, 1.3, true, false],
@@ -45,6 +51,16 @@ const DEEDS := {
 const STATES := {swim = 0.0, float = 0.0, sit = 0.0, fall = 0.0, jump = 0.13, paddle = 0.0, steer = 0.0, hoist = 0.0}
 ## What the left hand holds too, and where on the handle: the axe and the rod.
 const PAIRED := {axe = -0.25, rod = -0.20}
+## Deeds in which both hands are on it.
+const TWO_HANDED: Array[String] = ["chop", "cast", "angle", "reel", "guard_axe"]
+## How far under its middle a tool is held.
+const HELD := 0.12
+## Upward speed under which a jump is a fall, in meters per second.
+const FALLS := -5.5
+## Where a tool points while something is done with it, seen from the body: ahead and up, or
+## `LEFT` along the line of both hands. And how far behind its middle it is held.
+const LEFT := Vector3.ZERO
+const POINTED := {guard_axe = [Vector3(0.15, 1, 0.45), 0.02], guard_spear = [LEFT, 0.40], thrust = [Vector3(0, -0.06, 1), 0.40], throw = [Vector3(0, 0.12, 1), 0.05]}
 
 static var _movements: Movements
 
@@ -59,9 +75,14 @@ var _meshes: Array[MeshInstance3D] = []
 var _led := false
 ## The middle of what each hand closes around, seen from the hand.
 var _grasps := [Vector3.ZERO, Vector3.ZERO]
+## The way a tool lies in the right hand.
+var _lie := Basis()
 var _deed := ""
 var _pace := 0.0
 var _share := 0.0
+## How far the spear is turned from the way it lies in the hand, and what it was turned for last.
+var _pointing := 0.0
+var _pointed: Array = POINTED.guard_spear
 
 
 func setup(which: String) -> void:
@@ -120,8 +141,8 @@ func hold(tool: Node3D) -> void:
 	skeleton().add_child(_tool)
 	_tool.bone_name = "hand_r"
 	_tool.add_child(tool)
-	var frame := _palm("r")
-	tool.transform = Transform3D(frame, _grasps[1] + frame.y * 0.12)
+	_lie = _palm("r")
+	tool.transform = Transform3D(_lie, _grasps[1] + _lie.y * HELD)
 
 
 ## The way a handle lies in a hand: along Y towards the thumb, its edge along -Z with the fingers.
@@ -174,7 +195,7 @@ func clench(right: bool, left: bool) -> void:
 
 
 func _close() -> void:
-	_mover.hand(0, "grip" if _clenched[0] or PAIRED.has(_tools_shown) else "open")
+	_mover.hand(0, "grip" if _clenched[0] or PAIRED.has(_tools_shown) or _pointing > 0.5 and _pointed[0] == LEFT else "open")
 	_mover.hand(1, "grip" if _clenched[1] or _tools_shown != "" else "open")
 
 
@@ -240,6 +261,22 @@ func carried() -> Vector3:
 	return _model.global_basis * Vector3(v.x, 0, v.y)
 
 
+## Ends what is being done, as soon as the body comes back from it.
+func leave() -> void:
+	_mover.rest()
+
+
+## Bears the upper body as in a movement that goes on, over what the legs do; an arm with a tool is
+## left alone.
+func bear(how: String, share := 1.0) -> void:
+	_mover.bear(how, share, 1.0 if _tools_shown == "" else 0.0)
+
+
+## Leans the whole body ahead, in radians.
+func lean(ahead: float) -> void:
+	_mover.bow(Vector2(0, ahead))
+
+
 ## Forgets where the feet stood: the castaway is somewhere else now.
 func placed() -> void:
 	_mover.place()
@@ -249,9 +286,12 @@ func placed() -> void:
 func stay(delta: float, state := "") -> void:
 	_led = true
 	_pace = 0.0
+	bear("", 0.0)
+	lean(0.0)
 	_both_hands()
 	_mover.turn_to(state, STATES.get(state, 0.0))
 	_stand(delta)
+	_point(delta)
 
 
 ## Goes on over the ground, coming to the heading `facing`. `wanted` is the velocity the keys ask for,
@@ -261,9 +301,10 @@ func walk(delta: float, velocity: Vector3, wanted: Vector3, facing: float, airbo
 	_led = true
 	_pace = Vector2(velocity.x, velocity.z).length()
 	_both_hands()
-	var state := "jump" if airborne else ""
+	var state := "" if not airborne else "fall" if velocity.y < FALLS else "jump"
 	_mover.turn_to(state, STATES.get(state, 0.0))
 	_mover.advance(delta, global_position, global_rotation.y + PI, velocity, wanted, facing + PI, airborne, wade, gaze, ground)
+	_point(delta)
 	var steps := _mover.steps()
 	for side in 2:
 		if steps & (1 << side) and _pace > 0.25:
@@ -272,10 +313,32 @@ func walk(delta: float, velocity: Vector3, wanted: Vector3, facing: float, airbo
 
 ## The left hand comes to the handle while the tool is used.
 func _both_hands() -> void:
-	var used := acting() and PAIRED.has(_tools_shown) and _deed in ["chop", "cast", "angle", "reel"]
+	var used := acting() and PAIRED.has(_tools_shown) and _deed in TWO_HANDED
 	_share = move_toward(_share, float(used), 0.12)
 	if _tool:
 		var held := (_tool.get_child(0) as Node3D).transform
 		if PAIRED.has(_tools_shown):
 			held *= tool(_tools_shown).transform * Transform3D(Basis(), Vector3(0, PAIRED[_tools_shown], 0))
 		_mover.pair(held.origin, _grasps[0], smoothstep(0.0, 1.0, _share))
+
+
+## Turns the tool in the hand to where it must point.
+func _point(delta: float) -> void:
+	if _tool == null:
+		return
+	var used := _tools_shown in ["axe", "spear"] and acting() and POINTED.has(_deed)
+	if used:
+		_pointed = POINTED[_deed]
+	var was := _pointing
+	_pointing = move_toward(_pointing, float(used), delta * 7.0)
+	if (was > 0.5) != (_pointing > 0.5):
+		_close()
+	if _pointing <= 0.0 and was <= 0.0:
+		return
+	var bones := skeleton()
+	var hand := bones.global_basis * bones.get_bone_global_pose(bones.find_bone("hand_r")).basis
+	var to: Vector3 = grasp(0) - grasp(1) if _pointed[0] == LEFT else _model.global_basis * (_pointed[0] as Vector3)
+	var share := smoothstep(0.0, 1.0, _pointing)
+	var turn := Quaternion().slerp(Quaternion(_lie.y, (hand.inverse() * to).normalized()), share)
+	var frame := Basis(turn) * _lie
+	(_tool.get_child(0) as Node3D).transform = Transform3D(frame, _grasps[1] + frame.y * lerpf(HELD, _pointed[1], share))

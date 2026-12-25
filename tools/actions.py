@@ -25,16 +25,12 @@ TAKES, SEED, RATE = 8, 1, 30
 WORDS = {
     "chop": (4, "A person stands and swings an axe with both hands into a tree trunk in front of them, chopping it with strong sideways swings, again and again."),
     "reel": (5, "A person stands holding a fishing rod in the left hand and turns the reel with the right hand, leaning back and pulling a fish in."),
-    "throw": (3, "A person throws a spear forward with the right hand, stepping into the throw."),
     "steer": (5, "A person sits at the stern of a boat and holds the tiller with one hand, pushing and pulling it to steer."),
     "gather": (3, "A person bends down, picks something up from the ground with the right hand and stands up again."),
     "pluck": (3, "A person stands and picks fruit from a bush at chest height with the right hand."),
     "eat": (4, "A person stands and eats food held in the right hand, bringing it to the mouth and chewing."),
     "lie": (5, "A person standing sits down on the ground and then lies down on their back to sleep."),
     "rise": (5, "A person lying on their back on the ground sits up and then stands up."),
-    "strike": (2.5, "A person in a fighting stance strikes forward with a sword held in the right hand, a fast diagonal slash."),
-    "dodge": (2, "A person quickly dodges to the side with a fast sidestep, body low."),
-    "dodge_back": (2, "A person quickly jumps backward to dodge an attack."),
     "block": (2.5, "A person raises both arms in front of the face to block a hit and holds the guard."),
     "stagger": (2.5, "A person is hit in the chest and staggers backward, then finds their balance again."),
     "fall": (3, "A person is knocked over and falls backward to the ground, ending lying on their back."),
@@ -44,13 +40,24 @@ WORDS = {
     "paddle3": (5, "A person sits on a chair and makes canoe paddling strokes with both arms on the right side of the body, twisting the shoulders."),
     "hoist2": (5, "A person pulls a rope down hand over hand, reaching up high with one hand after the other, without stopping."),
     "build2": (4, "A person repeatedly hammers with the right hand, the forearm swinging up and down fast in front of the chest, the left hand holding the workpiece."),
+    "thrust3": (2.5, "A person in a fighting stance lunges and stabs forward with a bayonet held in both hands."),
+    "hew": (2.5, "A person swings an axe down from over the right shoulder with the right hand, hitting something in front of them."),
+    "guard_bare": (6, "A person stands in a boxing guard, fists raised in front of the chin, swaying lightly on the spot."),
+    "guard_axe2": (6, "A person holds a staff horizontally with both hands in front of the chest, ready to defend, standing still."),
+    "guard_spear": (6, "A person stands in a fighting stance and points a spear forward with both hands at waist height, ready."),
+    "parry": (2, "A person holding a staff with both hands in front of the chest is hit on it, recoils and holds."),
+    "throw2": (3, "A person standing holds a javelin over the shoulder with the right hand and throws it hard forward."),
+    "cold": (8, "A person stands shivering with cold, arms wrapped tightly around the chest, shoulders raised."),
+    "storm_walk": (8, "A person walks forward against a very strong wind, leaning far forward, one arm raised in front of the face."),
+    "load_walk": (8, "A person walks forward carrying a very heavy backpack, bent forward, hands holding the shoulder straps."),
+    "wade": (8, "A person wades through waist-deep water, arms raised to the sides above the water, pushing forward slowly."),
+    "hard_landing": (3, "A person jumps down from a high wall, lands heavily in a deep squat with hands on the ground, and stands up slowly."),
 }
-# Movement of the game: action, take, first and last frame, and whether it goes `round`, `travels`
-# over the ground, `ends` at the place of the castaway, or `stays` at it; `mirrored` for the left,
-# `turned` for a blow that would go to the right.
+# Movement of the game: action (the leaps are those of walks.py), take, first and last frame, and
+# whether it goes `round`, `travels` over the ground, `ends` at the place of the castaway, or `stays`
+# at it; `mirrored` for the left, `leap` for one that must be as long as the rule says.
 CHOSEN = {
     "chop": ("chop", 6, 48, 72, "stays"),
-    "throw": ("throw", 3, 32, 68, "stays"),
     "reel": ("reel", 4, 53, 118, "round"),
     "steer": ("steer", 7, 14, 146, "round"),
     "gather": ("gather", 5, 12, 66, "stays"),
@@ -58,10 +65,6 @@ CHOSEN = {
     "eat": ("eat", 0, 4, 68, "stays"),
     "lie": ("lie", 5, 36, 104, "travels"),
     "rise": ("rise", 7, 62, 149, "travels"),
-    "strike": ("strike", 6, 6, 48, "travels turned"),
-    "dodge_right": ("dodge", 7, 12, 44, "travels"),
-    "dodge_left": ("dodge", 7, 12, 44, "mirrored travels"),
-    "dodge_back": ("dodge_back", 1, 16, 48, "travels"),
     "block": ("block", 0, 6, 46, "stays"),
     "stagger": ("stagger", 6, 4, 60, "travels"),
     "topple": ("fall", 6, 6, 58, "travels"),
@@ -71,6 +74,22 @@ CHOSEN = {
     "paddle": ("paddle3", 5, 10, 64, "round"),
     "hoist": ("hoist2", 0, 60, 104, "round"),
     "build": ("build2", 2, 2, 44, "stays"),
+    "throw": ("throw2", 4, 14, 66, "stays"),
+    "strike": ("hew", 3, 28, 64, "stays"),
+    "thrust": ("thrust3", 0, 34, 72, "stays"),
+    "dodge_forward": ("leap_front", 5, 17, 60, "travels leap"),
+    "dodge_back": ("leap_back", 3, 14, 52, "travels leap"),
+    "dodge_right": ("leap_right", 5, 13, 50, "travels leap"),
+    "dodge_left": ("leap_right", 5, 13, 50, "mirrored travels leap"),
+    "guard_spear": ("guard_spear", 0, 10, 120, "round"),
+    "guard_axe": ("guard_axe2", 5, 10, 120, "round"),
+    "guard_bare": ("guard_bare", 3, 5, 170, "round"),
+    "parry": ("parry", 5, 36, 56, "stays"),
+    "cold": ("cold", 7, 37, 150, "round"),
+    "storm": ("storm_walk", 6, 55, 220, "round"),
+    "load": ("load_walk", 7, 20, 200, "round"),
+    "wade": ("wade", 2, 18, 200, "round"),
+    "land_hard": ("hard_landing", 2, 49, 86, "stays"),
 }
 
 
@@ -117,7 +136,8 @@ def reader(weights):
     return Reader()
 
 
-def make(kimodo, weights, out, only):
+def loaded(kimodo, weights):
+    """Kimodo on the graphics card, with the reader above."""
     import torch
 
     sys.path.insert(0, str(kimodo))
@@ -132,6 +152,13 @@ def make(kimodo, weights, out, only):
             return whole(*a, **k).float()
 
     model.denoiser.forward = quick
+    return model
+
+
+def make(kimodo, weights, out, only):
+    import torch
+
+    model = loaded(kimodo, weights)
     out.mkdir(parents=True, exist_ok=True)
     shape = model.output_skeleton
     np.savez(out / "skeleton.npz", rest=shape.neutral_joints.cpu().numpy(), names=[n for n, _ in shape.bone_order_names_with_parents],

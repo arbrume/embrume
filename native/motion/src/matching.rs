@@ -7,7 +7,7 @@ use glam::{Vec2, Vec3};
 use crate::library::Library;
 
 /// Numbers that describe a moment: both feet and their speeds, speed of the hips, then the path
-/// and the heading at three moments to come.
+/// and the heading at three moments to come, and how much of what comes at once is poor.
 pub const WIDE: usize = 28;
 /// Moments ahead at which the path is compared, in seconds.
 pub const AHEAD: [f32; 3] = [0.2, 0.45, 0.8];
@@ -17,6 +17,9 @@ const SWING: f32 = 1.0;
 const HIPS: f32 = 1.0;
 const PATH: f32 = 1.4;
 const HEADING: f32 = 1.2;
+/// Weight of poor frames, and over how many frames they are counted.
+const POOR: f32 = 2.5;
+const SOON: usize = 9;
 
 pub type Moment = [f32; WIDE];
 
@@ -84,7 +87,8 @@ impl Index {
                     let (at, heading) = onward(library, c, clip.first + k, *s);
                     put(&mut m, 15 + 4 * j, &[at.x, at.y, heading.x, heading.y]);
                 }
-                m[27] = 0.0;
+                let soon = k..(k + SOON).min(clip.count);
+                m[27] = soon.filter(|j| library.poor(clip.first + j)).count() as f32 / SOON as f32;
                 of_frame[clip.first + k] = moments.len() as u32;
                 moments.push(m);
                 frames.push(((clip.first + k) as u32, c as u16));
@@ -107,6 +111,7 @@ impl Index {
     /// The posture of a moment going another way.
     pub fn question(&self, posture: usize, way: &Way) -> Moment {
         let mut q = self.moments[posture];
+        q[27] = 0.0;
         for j in 0..3 {
             let v = [way.at[j].x, way.at[j].y, way.heading[j].x, way.heading[j].y];
             for (i, x) in v.iter().enumerate() {
@@ -177,5 +182,6 @@ fn measure(moments: &[Moment]) -> (Moment, Moment) {
         group(&[j, j + 1], PATH);
         group(&[j + 2, j + 3], HEADING);
     }
+    (mean[27], scale[27]) = (0.0, POOR);
     (mean, scale)
 }

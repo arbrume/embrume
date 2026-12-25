@@ -9,7 +9,7 @@ pub fn shortest(from: Vec3, to: Vec3) -> Quat {
 
 /// How far a limb of length `long` goes for a goal at `far`: it straightens softly near its end.
 pub fn soft(far: f32, long: f32) -> f32 {
-    let start = long * 0.97;
+    let start = long * 0.988;
     let rest = long * 0.9995 - start;
     if far <= start { far } else { start + rest * (1.0 - (-(far - start) / rest).exp()) }
 }

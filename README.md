@@ -107,9 +107,9 @@ the skeleton of the man and keeps the resting feet from sliding, from:
 
 | Part | Author | Licence |
 |---|---|---|
-| Standing, walking, turning, sidesteps: styles Neutral and Rushed of the [100STYLE dataset](https://doi.org/10.5281/zenodo.8127870) | Ian Mason, Sebastian Starke and Taku Komura | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Running fast, jumping, swimming, sitting, the shape of the hands: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
-| Chopping, casting, paddling, falling and the other actions | made from words by `tools/actions.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
+| Standing, walking, running, turning, sidesteps | made from words and paths by `tools/walks.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
+| Jumping, falling, swimming, sitting, the shape of the hands: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
+| Chopping, casting, paddling, fighting, wading, the postures in cold and storm and the other actions | made from words by `tools/actions.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
 
 The animals in `game/animals` are made by scripts alone, which share `tools/beasts.py`:
 `python tools/deer.py game/animals/deer.glb`, `python tools/bear.py black game/animals/black_bear.glb` and

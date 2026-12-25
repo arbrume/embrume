@@ -137,6 +137,19 @@ impl PersonMover {
         self.mover.rest();
     }
 
+    /// Carries the upper body as in a movement that goes round, over what the legs do: `share` of
+    /// it, and `right` of that in the right arm. An empty name ends it.
+    #[func]
+    fn bear(&mut self, name: GString, share: f32, right: f32) {
+        self.mover.bear(self.library.clip(&name.to_string()), share, right);
+    }
+
+    /// Leans the whole body, sideways and ahead, in radians.
+    #[func]
+    fn bow(&mut self, by: Vector2) {
+        self.mover.bow = Vec2::new(by.x, by.y);
+    }
+
     /// Seconds left of what is being done.
     #[func]
     fn left(&self) -> f32 {

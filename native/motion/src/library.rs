@@ -18,6 +18,9 @@ pub struct Clip {
     /// Whether it carries the person along: a leap aside, a stagger.
     #[serde(default)]
     pub travels: bool,
+    /// The way it goes for each meter of it in the air.
+    #[serde(default)]
+    pub flight: f32,
     pub first: usize,
     pub count: usize,
 }
@@ -171,6 +174,11 @@ impl Library {
 
     pub fn pace(&self, frame: usize) -> Vec3 {
         self.roots[frame]
+    }
+
+    /// Whether a frame is marked as poorly captured: a foot jumps or glides.
+    pub fn poor(&self, frame: usize) -> bool {
+        self.feet[frame] & 4 != 0
     }
 
     /// Places of the bones asked for, seen from the root, in a frame.
