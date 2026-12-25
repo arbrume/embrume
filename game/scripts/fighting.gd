@@ -8,6 +8,8 @@ const DODGE_LONG := 0.42
 const DODGE_SPEED := 6.4
 ## Seconds from the click to the moment the blow lands.
 const WINDUP := 0.20
+## The same for a body that knows how to strike.
+const SWING := 0.40
 
 var player: Player
 ## The guard is up.
@@ -49,7 +51,7 @@ func _act(deed: String, instead := "") -> void:
 		return
 	if player.body.knows(deed):
 		player.body.act(deed)
-	elif instead != "":
+	elif player.body.knows(instead):
 		player.body.act(instead)
 
 
@@ -59,7 +61,7 @@ func armed() -> bool:
 
 ## Raises the guard or lets it down.
 func raise(up: bool) -> void:
-	up = up and not player.busy and stun <= 0.0 and player.boat == null and not player.swimming and player.held() != "rod"
+	up = up and not player.busy and not helpless() and player.boat == null and not player.swimming and player.held() != "rod"
 	if up and not guard:
 		_act("block")
 	guard = up
@@ -67,7 +69,7 @@ func raise(up: bool) -> void:
 
 ## Leaps where the keys point, or back; nothing touches the castaway on the way.
 func dodge() -> bool:
-	if _again > 0.0 or stun > 0.0 or player.busy or player.boat or player.swimming or not player.on_ground():
+	if _again > 0.0 or helpless() or player.busy or player.boat or player.swimming or not player.on_ground():
 		return false
 	if player.stamina < DODGE_COST:
 		player.said.emit("Too tired.")
@@ -75,12 +77,13 @@ func dodge() -> bool:
 	var input := Input.get_vector("left", "right", "forward", "back")
 	_way = Basis(Vector3.UP, player.yaw) * (Vector3(input.x, 0, input.y).normalized() if input != Vector2.ZERO else Vector3.BACK)
 	_dodge = DODGE_LONG
-	_again = DODGE_LONG + 0.25
+	_again = DODGE_LONG + 0.40
 	guard = false
 	_lands = 0.0
 	player.stamina -= DODGE_COST
 	player.landscape.sounds.step(player.landscape.footing(player.position), 6.0)
-	_act("dodge")
+	# Without a movement for the way ahead, the leap below carries the body as it is.
+	_act("dodge_left" if input.x < -0.5 else "dodge_right" if input.x > 0.5 else "dodge_forward" if input.y < 0.0 else "dodge_back")
 	return true
 
 
@@ -90,7 +93,21 @@ func dodging() -> bool:
 
 ## The castaway cannot act: staggering, or in the middle of a leap.
 func helpless() -> bool:
-	return stun > 0.0 or _dodge > 0.0
+	return stun > 0.0 or _dodge > 0.0 or _lying()
+
+
+## On the ground after a fall, or on the way up.
+func _lying() -> bool:
+	return _down or (player.body.has_method("down") and player.body.call("down"))
+
+
+## Gets up; in water or aboard, at once.
+func _up() -> void:
+	_down = false
+	if not player.boat and not player.swimming and player.body.knows("rise"):
+		player.body.act("rise")
+	elif player.body.has_method("keep"):
+		player.body.call("keep", "")
 
 
 ## Share of the usual pace.
@@ -98,12 +115,15 @@ func pace() -> float:
 	return 0.5 if guard else 1.0
 
 
-## The velocity of the walker, changed by a leap.
+## The velocity of the walker, changed by a leap, whose length is a rule of the fight; else by a body
+## that moves by itself.
 func carried(velocity: Vector3) -> Vector3:
+	var along := Vector3.ZERO
 	if _dodge > 0.0:
-		var speed := DODGE_SPEED * smoothstep(0.0, 0.22, _dodge)
-		return Vector3(_way.x * speed, velocity.y, _way.z * speed)
-	return velocity
+		along = _way * DODGE_SPEED * smoothstep(0.0, 0.22, _dodge)
+	elif player.body.has_method("carried"):
+		along = player.body.call("carried")
+	return velocity if along == Vector3.ZERO else Vector3(along.x, velocity.y, along.z)
 
 
 ## Strikes what stands before the castaway; false when nothing there can be struck.
@@ -120,7 +140,7 @@ func strike() -> bool:
 	player.stamina -= Blows.COST[weapon]
 	guard = false
 	_weapon = weapon
-	_lands = WINDUP
+	_lands = SWING if player.body.knows("strike") else WINDUP
 	_act("strike", "chop")
 	return true
 
@@ -166,7 +186,7 @@ func suffer(amount: float, from: Variant) -> float:
 		player.landscape.sounds.hit(linear_to_db(clampf(out.harm / 30.0, 0.25, 1.2)))
 	else:
 		player.landscape.sounds.chop()
-	if from != null and player.boat == null:
+	if from != null and player.boat == null and not (out.stun > 0.0 and player.body.knows("stagger")):
 		player.velocity -= to.normalized() * clampf(out.harm * 0.16, 0.5, 5.0)
 	if out.stun > 0.0:
 		shake(out.stun, out.down)
@@ -177,6 +197,9 @@ func suffer(amount: float, from: Variant) -> float:
 func shake(seconds: float, down := false) -> void:
 	if player.boat:
 		return
+	# Who lies already is not thrown down again.
+	if _lying():
+		return
 	stun = maxf(stun, seconds)
 	guard = false
 	_lands = 0.0
@@ -186,6 +209,8 @@ func shake(seconds: float, down := false) -> void:
 
 ## Ties a bandage about the wounds.
 func bandage() -> bool:
+	if helpless():
+		return false
 	if not player.has("bandage"):
 		player.said.emit("No bandage: one is made of cloth.")
 		return false
@@ -195,7 +220,7 @@ func bandage() -> bool:
 	player.gain("bandage", -1)
 	wounds = maxf(wounds - 35.0, 0.0)
 	player.health = minf(player.health + 12.0, most())
-	_act("take", "take")
+	_act("pluck", "take")
 	player.landscape.sounds.pick()
 	return true
 
@@ -211,9 +236,8 @@ func advance(delta: float, pace: float, fire: float) -> void:
 	_again -= delta
 	if stun > 0.0:
 		stun -= delta
-		if stun <= 0.45 and _down:
-			_down = false
-			_act("rise")
+		if stun <= 0.0 and _down:
+			_up()
 	if _lands > 0.0:
 		_lands -= delta
 		if _lands <= 0.0:
@@ -238,6 +262,9 @@ func advance(delta: float, pace: float, fire: float) -> void:
 func rest(share: float) -> void:
 	wounds *= 1.0 - share
 	stun = 0.0
+	_down = false
+	if player.body.has_method("keep"):
+		player.body.call("keep", "")
 	_dodge = 0.0
 	_lands = 0.0
 	_pain = 0.0

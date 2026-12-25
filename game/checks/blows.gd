@@ -20,7 +20,7 @@ class Dummy extends Node3D:
 
 func _init() -> void:
 	called = "blows"
-	parts = ["rules", "taken", "wounds", "given", "deer", "falls", "kept"]
+	parts = ["rules", "taken", "wounds", "given", "deer", "falls", "thrown", "kept"]
 
 
 func rules() -> void:
@@ -87,7 +87,7 @@ func taken() -> void:
 	await wait(0.1)
 	player.hurt(25.0, ahead_of(2.0), "a bear")
 	check(player.health == 100.0, "and nothing touches the castaway")
-	await wait(0.6)
+	await wait(1.0)
 	var leap := player.position.distance_to(was)
 	check(leap > 1.2 and leap < 4.0, "it leads %.1f m back" % leap)
 	player.stamina = 5.0
@@ -163,14 +163,14 @@ func given() -> void:
 		dummy.global_position = ahead_of(1.8)
 		look_at_point(dummy.middle())
 		player.swing()
-		check(dummy.got.is_empty(), "the blow of the %s takes a moment" % weapon[1])
-		await wait(0.4)
-		check(dummy.got == [weapon[2]] and player.stamina < 97.0 and player.has(weapon[1]), "then lands with %s" % [dummy.got])
-		await wait(0.4)
+		check(dummy.got.is_empty() and player.stamina < 97.0, "the blow of the %s takes a moment, and strength" % weapon[1])
+		await wait(0.55)
+		check(dummy.got == [weapon[2]] and player.has(weapon[1]), "then lands with %s" % [dummy.got])
+		await wait(0.55)
 		dummy.got.clear()
 		player.swing()
 		dummy.global_position = ahead_of(9.0)
-		await wait(0.4)
+		await wait(0.55)
 		check(dummy.got.is_empty(), "and misses one who steps back")
 		await wait(0.3)
 	dummy.global_position = ahead_of(8.0)
@@ -193,7 +193,7 @@ func deer() -> void:
 	var one := herds.add("red_deer", player.position + Vector3(1.9, 0, 0), true)
 	look_at_point(one.node.middle())
 	player.swing()
-	await wait(0.35)
+	await wait(0.55)
 	check(one.health < 40.0 and one.mood == "flee", "an axe wounds a stag, which runs: %.0f left" % one.health)
 	one.node.struck(Blows.SPEAR, player.position)
 	check(one.mood == "dead" and not one.node.is_in_group(Blows.GROUP), "the next blow brings it down")
@@ -210,6 +210,34 @@ func falls() -> void:
 		await wait(1.9)
 		var cost := 100.0 - player.health if game.fallen.markers.is_empty() else 100.0
 		check(cost >= drop[1] and cost <= drop[2], "a fall of %.1f m costs %.0f" % [drop[0], cost])
+	game.fallen.restore([])
+
+
+## Thrown down, one gets up again: on land, struck while lying, in water and after a death.
+func thrown() -> void:
+	var player: Player = game.player
+	var fighting := player.fighting
+	var out := water()
+	var off: Vector3 = ((out - game._beach) * Vector3(1, 0, 1)).normalized()
+	while game.world.height(out.x, out.z) > -4.0:
+		out += off * 4.0
+	for how: String in ["on land", "struck again", "in water", "by a death"]:
+		stand(game._beach)
+		fresh()
+		await wait(1.0)
+		fighting.shake(1.6, true)
+		await wait(0.4)
+		check(fighting.helpless() and not fighting.dodge() and not fighting.guard, "%s: thrown down" % how)
+		match how:
+			"struck again": player.hurt(20.0, ahead_of(2.0), "a bear")
+			"in water": player.position = Vector3(out.x, 0.0, out.z)
+			"by a death": player.ail(500.0, "cold")
+		await wait(4.5)
+		var was := player.position
+		Input.action_press("forward")
+		await wait(1.5)
+		Input.action_release("forward")
+		check(not fighting.helpless() and player.position.distance_to(was) > 0.7, "and up again, %.1f m on" % player.position.distance_to(was))
 	game.fallen.restore([])
 
 
