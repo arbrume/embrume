@@ -10,7 +10,7 @@ extends Node3D
 static var restarted := false
 
 var data := "C:/embrume/data-4"
-var folder := "C:/embrume/worlds/w21r"
+var folder := "C:/embrume/night/world/w21s"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()

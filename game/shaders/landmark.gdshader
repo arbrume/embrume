@@ -19,7 +19,8 @@ varying vec3 own;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	out_way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	own = VERTEX;
+	// The patterns are written for the shapes of `landmark.rs` before they are scaled.
+	own = VERTEX / 1.8;
 	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 }
 

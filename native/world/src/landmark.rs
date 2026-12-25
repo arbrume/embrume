@@ -9,8 +9,10 @@ use rayon::prelude::*;
 
 use crate::grid::{draw, smoothstep};
 
+/// The shapes below are written for a smaller size: this makes them show from 3 km.
+const SCALE: f32 = 1.8;
 /// How far the solids go on under their foot, in meters.
-const ROOT: f32 = 16.0;
+const ROOT: f32 = 16.0 * SCALE;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Form {
@@ -36,12 +38,13 @@ impl Form {
     /// Height over the foot, in meters.
     #[must_use]
     pub fn tall(self) -> f32 {
-        match self {
-            Self::Needle => 78.0,
-            Self::Arch => 58.0,
-            Self::Stump => 52.0,
-            Self::Tower => 74.0,
-        }
+        SCALE
+            * match self {
+                Self::Needle => 78.0,
+                Self::Arch => 58.0,
+                Self::Stump => 52.0,
+                Self::Tower => 74.0,
+            }
     }
 
     /// Half the size of the box that holds it, across and along.
@@ -53,17 +56,22 @@ impl Form {
             Self::Stump => [32.0, 32.0],
             Self::Tower => [24.0, 24.0],
         }
+        .map(|v| v * SCALE)
     }
 
     /// About the distance to the surface, negative inside.
     #[must_use]
     pub fn distance(self, p: [f32; 3]) -> f32 {
-        match self {
-            Self::Needle => needle(p),
-            Self::Arch => arch(p),
-            Self::Stump => stump(p),
-            Self::Tower => tower(p),
-        }
+        let fine = 0.8 * noise(p.map(|v| v / 4.5), 71) + 0.4 * noise(p.map(|v| v / 1.9), 72);
+        let p = p.map(|v| v / SCALE);
+        SCALE
+            * match self {
+                Self::Needle => needle(p),
+                Self::Arch => arch(p),
+                Self::Stump => stump(p),
+                Self::Tower => tower(p),
+            }
+            + if self == Self::Tower { 0.0 } else { fine }
     }
 
     /// The way out of the surface at a place.
@@ -83,15 +91,21 @@ impl Form {
         if p[0].abs() > across + 2.0 || p[2].abs() > along + 2.0 || p[1] > self.tall() + 2.0 {
             return None;
         }
-        let breast = [p[0], p[1] + 1.0, p[2]];
-        let deep = radius - self.distance(breast);
-        (deep > 0.0).then(|| {
+        let mut breast = [p[0], p[1] + 1.0, p[2]];
+        // In a cleft the way out of one side leads into the other: a few steps settle it.
+        for _ in 0..12 {
+            let deep = radius - self.distance(breast);
+            if deep < 0.01 {
+                break;
+            }
             let n = self.normal(breast);
             let l = n[0].hypot(n[2]);
             // Straight above or below a surface any way out is good.
             let out = if l > 0.05 { [n[0] / l, n[2] / l] } else { [1.0, 0.0] };
-            [out[0] * deep, out[1] * deep]
-        })
+            breast = [breast[0] + out[0] * deep, breast[1], breast[2] + out[1] * deep];
+        }
+        let moved = [breast[0] - p[0], breast[2] - p[2]];
+        (moved != [0.0; 2]).then_some(moved)
     }
 }
 
@@ -274,11 +288,11 @@ mod tests {
     #[test]
     fn the_surfaces_are_as_tall_as_told_and_face_out() {
         for form in ALL {
-            let s = surface(form, 1.5);
+            let s = surface(form, 2.0);
             let top = s.points.iter().map(|p| p[1]).fold(0.0, f32::max);
-            assert!((top - form.tall()).abs() < 7.0, "{form:?}: {top}");
+            assert!((top - form.tall()).abs() < 7.0 * SCALE, "{form:?}: {top}");
             let [across, along] = form.reach();
-            let free = s.points.iter().filter(|p| p[1] > -4.0).all(|p| p[0].abs() < across - 0.5 && p[2].abs() < along - 0.5);
+            let free = s.points.iter().filter(|p| p[1] > -4.0 * SCALE).all(|p| p[0].abs() < across - 0.5 && p[2].abs() < along - 0.5);
             assert!(free, "{form:?} is cut off by its box");
             let good = s.triangles.chunks(3).filter(|t| {
                 let [a, b, c] = [0, 1, 2].map(|k| s.points[t[k] as usize]);
@@ -297,17 +311,17 @@ mod tests {
         for form in ALL {
             for k in 0..48 {
                 let (s, c) = (k as f32 * TAU / 48.0).sin_cos();
-                let mut p = [60.0 * c, 0.0, 60.0 * s];
-                for _ in 0..400 {
+                let mut p = [100.0 * c, 0.0, 100.0 * s];
+                for _ in 0..700 {
                     p = [p[0] - 0.15 * c, 0.0, p[2] - 0.15 * s];
                     if let Some(out) = form.push(p, 0.35) {
                         p = [p[0] + out[0], 0.0, p[2] + out[1]];
                     }
                 }
-                assert!(form.distance([p[0], 1.0, p[2]]) > 0.0, "{form:?}: inside at {p:?}");
+                assert!(form.distance([p[0], 1.0, p[2]]) > 0.25, "{form:?}: inside at {p:?}");
             }
         }
-        let through = (0..80).all(|k| Form::Arch.push([1.5, 0.0, k as f32 * 0.5 - 20.0], 0.35).is_none());
+        let through = (0..140).all(|k| Form::Arch.push([2.7, 0.0, k as f32 * 0.5 - 35.0], 0.35).is_none());
         assert!(through);
     }
 }

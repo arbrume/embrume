@@ -22,8 +22,8 @@ const CLIMB: f32 = 0.6;
 const CURVE: f32 = 80_000.0;
 const SEEN: f32 = 2500.0;
 /// From the floor of the crater to its rim, and the way from the middle to the crest.
-const RIM: f32 = 46.0;
-const CREST: f32 = 56.0;
+const RIM: f32 = 78.0;
+const CREST: f32 = 74.0;
 
 /// A place of `world.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -245,7 +245,7 @@ fn tall(form: &str) -> f32 {
 }
 
 /// Way from the middle of the level ground to the middle of the landmark behind it.
-const BEHIND: f32 = 52.0;
+const BEHIND: f32 = 78.0;
 
 struct Search<'a> {
     small: Grid,
@@ -335,7 +335,7 @@ impl Search<'_> {
                 continue;
             }
             let rough = relief(self.h, at, if crater { 90.0 } else { ROUND });
-            if rough > if crater { 60.0 } else { 15.0 } || !self.dry(at[0], at[1], if crater { 110.0 } else { 45.0 }) {
+            if rough > if crater { 60.0 } else { 15.0 } || !self.dry(at[0], at[1], if crater { 130.0 } else { 45.0 }) {
                 continue;
             }
             let (count, mean) = views(&self.small, &self.sea, at, y + 0.6 * tall(m.form));
@@ -346,7 +346,7 @@ impl Search<'_> {
             if !crater {
                 let foot = [at[0] - BEHIND * toward[0], at[1] - BEHIND * toward[1]];
                 let ground = self.h.sample(foot[0], foot[1]);
-                if !(3.0..160.0).contains(&ground) || ground < y - 8.0 || relief(self.h, foot, 16.0) > 14.0 || !self.dry(foot[0], foot[1], 20.0) {
+                if !(3.0..160.0).contains(&ground) || ground < y - 8.0 || relief(self.h, foot, 34.0) > 24.0 || !self.dry(foot[0], foot[1], 45.0) {
                     continue;
                 }
             }
@@ -364,9 +364,9 @@ impl Search<'_> {
             } else {
                 let foot = [at[0] - BEHIND * toward[0], at[1] - BEHIND * toward[1]];
                 // Where the discs meet, the level ground keeps its height.
-                let own = disc(foot, 9.0).map(|p| self.h.sample(p[0], p[1])).sum::<f32>() / 33.0;
-                old.extend(mould(self.h, foot, 34.0, |x, z, y| {
-                    let w = (1.0 - smoothstep(13.0, 34.0, (x - foot[0]).hypot(z - foot[1]))) * smoothstep(ROUND, ROUND + 8.0, (x - at[0]).hypot(z - at[1]));
+                let own = disc(foot, 20.0).map(|p| self.h.sample(p[0], p[1])).sum::<f32>() / 33.0;
+                old.extend(mould(self.h, foot, 62.0, |x, z, y| {
+                    let w = (1.0 - smoothstep(26.0, 62.0, (x - foot[0]).hypot(z - foot[1]))) * smoothstep(ROUND, ROUND + 8.0, (x - at[0]).hypot(z - at[1]));
                     y + (own - y) * w
                 }));
                 foot
@@ -381,7 +381,7 @@ impl Search<'_> {
     /// A cone about a level floor, breached on the side it looks to.
     fn raise(&mut self, at: [f32; 2], toward: [f32; 2], seed: u32) -> Vec<(usize, f32)> {
         let floor = self.h.sample(at[0], at[1]);
-        mould(self.h, at, 190.0, |x, z, old| {
+        mould(self.h, at, 250.0, |x, z, old| {
             let (dx, dz) = (x - at[0], z - at[1]);
             let r = dx.hypot(dz).max(0.1);
             let facing = (dx * toward[0] + dz * toward[1]) / r;
@@ -461,10 +461,10 @@ impl Site {
     fn bare(&self, x: f32, z: f32) -> bool {
         let far = |p: [f32; 2]| gap(p[0], x).hypot(z - p[1]);
         if self.form == "cave" {
-            let apron = [self.place[0] + 11.0 * self.toward[0], self.place[2] + 11.0 * self.toward[1]];
-            return far(apron) < 15.0;
+            let apron = [self.place[0] + 15.0 * self.toward[0], self.place[2] + 15.0 * self.toward[1]];
+            return far(apron) < 21.0;
         }
-        far([self.place[0], self.place[2]]) < ROUND || (self.form != "crater" && far([self.mark[0], self.mark[2]]) < 20.0)
+        far([self.place[0], self.place[2]]) < ROUND || (self.form != "crater" && far([self.mark[0], self.mark[2]]) < 40.0)
     }
 }
 

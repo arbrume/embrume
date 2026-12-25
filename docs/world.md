@@ -28,7 +28,7 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 ### Landmarks (`landmark.rs`, `landmarks.gd`)
 
 A needle of rock, an arch, the stump of a giant tree and a tower of ice stand behind the sites of
-four islands, 52 to 78 m high; the crater smokes. Each solid is a function that gives the distance to its surface.
+four islands, 94 to 140 m high; the crater smokes. Each solid is a function that gives the distance to its surface.
 The picture is cut out of it by surface nets (Gibson 1998), and walkers are pushed out of the same solid.
 
 ## Climate (`climate.rs`)
