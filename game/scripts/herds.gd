@@ -117,12 +117,14 @@ func _bring(cell: Vector2i, here: Dictionary, eye: Vector3) -> void:
 func add(kind: String, at: Vector3, male: bool, cell := Vector2i(1 << 20, 0)) -> Dictionary:
 	var node := Deer.new()
 	add_child(node)
-	node.setup(kind, male)
+	node.setup(kind, male, landscape.world)
 	at.y = landscape.world.height(at.x, at.z)
 	var one := {
 		node = node, cell = cell, at = at, yaw = randf() * TAU, speed = 0.0, mood = "graze", aim = at, wait = randf() * 6.0,
-		home = at, fear = 0.0, health = 1.0, look = 0.0, tilt = 0.0,
+		home = at, fear = 0.0, health = 1.0, late = 0.0,
 	}
+	node.mover.settle(at, one.yaw)
+	node.pose(0.001, at, one.yaw, one.mood)
 	deer.append(one)
 	return one
 
@@ -149,7 +151,9 @@ func notice(one: Dictionary) -> float:
 func _live(one: Dictionary, eye: Vector3, delta: float) -> void:
 	var node: Deer = one.node
 	if one.mood == "dead":
-		node.pose(delta, 0.0, "dead")
+		if node.mover.fallen < 1.0 or one.late < 1.0:
+			one.late += delta
+			node.pose(delta, one.at, one.yaw, "dead")
 		return
 	var alarm := notice(one)
 	one.fear = move_toward(one.fear, 1.0 if alarm > 1.0 else 0.0, delta * (2.2 if alarm > 1.0 else 0.10))
@@ -199,14 +203,13 @@ func _live(one: Dictionary, eye: Vector3, delta: float) -> void:
 			one.speed *= 0.5
 	var ground := landscape.world.height(one.at.x, one.at.z)
 	one.at.y = lerpf(one.at.y, ground, 1.0 - exp(-14.0 * delta)) if absf(one.at.y - ground) < 2.0 else ground
-	if one.at.distance_to(eye) < 320.0:
-		var long: float = 0.45 * node.scale.y
-		var ahead := Vector3(-sin(one.yaw), 0, -cos(one.yaw)) * long
-		var rise: float = landscape.world.height(one.at.x + ahead.x, one.at.z + ahead.z) - landscape.world.height(one.at.x - ahead.x, one.at.z - ahead.z)
-		one.tilt = lerpf(one.tilt, atan2(rise, 2.0 * long), 1.0 - exp(-6.0 * delta))
-		node.global_position = one.at
-		node.global_basis = Basis.from_euler(Vector3(one.tilt, one.yaw, 0)).scaled(node.scale)
-		node.pose(delta, one.speed, one.mood)
+	var far: float = one.at.distance_to(eye)
+	one.late += delta
+	# Far away, a few pictures of the movement per second do.
+	if far < 70.0 or far < 320.0 and one.late > far / 3000.0:
+		node.mover.look = player.position + Vector3(0, 1.5, 0) if one.mood == "alert" and alarm > 0.45 else null
+		node.pose(one.late, one.at, one.yaw, one.mood)
+		one.late = 0.0
 
 
 ## Away from the danger, the herd after the first that runs.
@@ -285,6 +288,8 @@ func _lay(s: Dictionary) -> void:
 
 func _strike(one: Dictionary) -> void:
 	one.mood = "dead"
+	one.late = 0.0
+	one.node.mover.topple(1.0 if randf() < 0.5 else -1.0)
 	landscape.sounds.chop()
 	said.emit("%s down." % Deer.ALL[one.node.kind].name)
 	var name := "%d,%d" % [one.cell.x, one.cell.y]
