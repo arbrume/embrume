@@ -212,8 +212,14 @@ func hunt() -> void:
 	stand(one.at + Vector3(-2.6, 0, 1.0))
 	look_at_point(one.at + Vector3(0, 0.3, 0))
 	await picture("down")
-	var offer := player.offer()
-	print("      ", offer.get("text", "nothing"))
-	if offer.has("act"):
-		offer.act.call()
+	# Spears that lie beside it may come first.
+	for tries in 6:
+		look_at_point(one.at + Vector3(0, 0.3, 0))
+		var offer := player.offer()
+		print("      ", offer.get("text", "nothing"))
+		if offer.has("act"):
+			offer.act.call()
+		await wait(0.1)
+		if player.has("hide"):
+			break
 	check(player.has("venison", Bear.ALL.black_bear.meat) and player.has("hide", 2), "meat and hides: %s" % player.bag)

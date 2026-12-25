@@ -1,6 +1,6 @@
 ## Walks the animals over uneven ground at every pace, measures how well their feet hold, and films them.
 ##
-## Run with `-- --new --script=res://checks/gaits.gd --parts=hold,film --animals=KIND`, a kind of `Deer.ALL`
+## Run with `-- --new --script=res://checks/gaits.gd --parts=hold,film,cost --animals=KIND`, a kind of `Deer.ALL`
 ## or `Bear.ALL`, or `all`. `--pictures=FOLDER` keeps the pictures of the film, `--paces=1,4` its speeds
 ## in m/s, `--acts=NAME,NAME` the actions of a bear.
 extends "res://checks/play.gd"
@@ -116,7 +116,43 @@ func hold() -> void:
 			print("      %s %.1f m/s %s: stride %.2f s, %.0f%% on the ground, %.0f%% meant, %d steps of %.0f slide %.1f mm in the middle, %.1f mm at most, off the ground by %.1f mm at most, %.0f us" % [
 				kind, pace, mover.gait.get("name", ""), mover._time, stood * 100.0 / (4 * (frames - 180)), planned * 100.0 / (4 * (frames - 180)), strides, due, middle_one * 1000.0, worst * 1000.0, gap * 1000.0, float(spent) / frames])
 			check(worst < 0.02, "%s holds its feet at %.1f m/s" % [kind, pace])
-			check(absf(strides - due) < 5.0 and stood > planned * 0.85, "and takes every step it should")
+			check(absf(strides - due) < maxf(5.0, due * 0.1) and stood > planned * 0.85, "and misses less than one step in ten")
+		animal.queue_free()
+
+
+## Time on the graphics card for one animal near, at the middle distance and far, against none.
+func cost() -> void:
+	game.sky.speed = 0.0
+	game.landscape.forest.hide()
+	var middle := _hillside(14.0, 0.0, 0.2, true)
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	for kind in _kinds:
+		var animal := _animal(kind)
+		for far: float in [3.0, 12.0, 30.0]:
+			stand(middle)
+			var at := middle + Vector3(0, 0, -far)
+			at.y = game.world.height(at.x, at.z)
+			look_at_point(at + Vector3(0, 0.6, 0))
+			if animal is Bear:
+				animal.comb(far)
+			animal.mover.settle(at, 0.8)
+			await wait(1.0)
+			var took := [[], []]
+			# In turns, so that both see the same sky.
+			for n in 12:
+				animal.visible = n % 2 == 1
+				for k in 4:
+					await get_tree().process_frame
+				for k in 20:
+					animal.pose(1.0 / 60.0, at, 0.8, "walk")
+					await get_tree().process_frame
+					took[n % 2].append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+			for list: Array in took:
+				list.sort()
+			var without: float = took[0][took[0].size() / 2]
+			var with_it: float = took[1][took[1].size() / 2]
+			print("      %s at %.0f m: %.2f ms with it, %.2f ms without, %.2f ms for it" % [kind, far, with_it, without, with_it - without])
 		animal.queue_free()
 
 

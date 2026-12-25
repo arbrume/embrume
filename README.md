@@ -59,7 +59,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.g
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build.gd  # builds, furnishes, saves and takes down a hut
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bears.gd  # what draws bears, what they do and what drives them off; --parts=home,store,house,guard,carry,fear,hunt plays a part
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gaits.gd --animals=all  # how well the feet of the animals hold; --parts=film --pictures=FOLDER films them
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gaits.gd --animals=all  # how well the feet of the animals hold; --parts=film --pictures=FOLDER films them, --parts=cost measures their time on the graphics card
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great_bear.gd --pictures=FOLDER  # the moves of the great bear, which is not in the world
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutorial.gd  # the tutorial, step by step
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/opening.gd  # the waking, the voice, the music, the light at night; --pictures=FOLDER shows them

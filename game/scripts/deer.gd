@@ -27,11 +27,11 @@ const TALL := 1.2
 const BUILD := {
 	gaits = [
 		{upto = 1.75, beats = [0.0, 0.23, 0.5, 0.73], time = [1.42, -0.27], ground = [0.69, -0.045],
-			lift = 0.10, crouch = 0.022, bob = 0.010, sway = 0.016, heel = 0.75, bob_at = 0.30, narrow = 0.25},
+			lift = 0.10, crouch = 0.034, bob = 0.010, sway = 0.016, heel = 0.75, bob_at = 0.30, narrow = 0.25},
 		{upto = 4.8, beats = [0.0, 0.5, 0.5, 0.0], time = [0.80, -0.045], ground = [0.50, -0.022],
 			lift = 0.15, crouch = 0.045, bob = 0.022, sway = 0.005, heel = 0.9, bob_at = 0.21, narrow = 0.45},
 		{upto = 99.0, beats = [0.0, 0.54, 0.09, 0.64], time = [0.56, -0.009], ground = [0.36, -0.011],
-			lift = 0.24, crouch = 0.055, bob = 0.075, rock = 0.11, flex = 0.30, heel = 1.0, narrow = 0.5},
+			lift = 0.24, crouch = 0.080, bob = 0.070, rock = 0.11, flex = 0.30, heel = 1.0, narrow = 0.5},
 	],
 	toe_hind = Vector3(0, -0.12, -0.05), toe_fore = Vector3(0, -0.12, -0.05),
 	sweep = 0.95, lead_hind = 0.40, lead_fore = 0.48, fold_hind = 0.75, spring_hind = 2.6, fold_fore = -1.45, stoop = 0.13, lie = 0.62, girth = 0.24, nod = 1.6, tail = 1.9,
