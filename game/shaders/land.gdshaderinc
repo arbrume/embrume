@@ -1,6 +1,7 @@
 // The height map and what every shader reads of the world.
 #ifndef LAND
 #define LAND
+#include "res://shaders/horizon.gdshaderinc"
 
 global uniform sampler2D height_map : filter_linear, repeat_disable;
 global uniform sampler2D ground_map : filter_linear, repeat_disable;

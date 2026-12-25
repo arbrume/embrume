@@ -29,6 +29,7 @@ static func at(game: Node, point: Vector2) -> Dictionary:
 	var reach := _march(game, from, way)
 	if reach < FAR:
 		var hit := from + way * reach
+		hit.y += Horizon.sinking_at(hit)
 		var depth: float = game.landscape.depth(hit.x, hit.z)
 		out.surface = "sea" if depth > 0.0 and hit.y > -depth + 0.5 else "ground"
 		out.place = _numbers(hit)
@@ -48,6 +49,7 @@ static func _march(game: Node, from: Vector3, way: Vector3) -> float:
 	var along := 0.0
 	while along < FAR:
 		var p := from + way * along
+		p.y += Horizon.sinking_at(p)
 		var over: float = p.y - game.world.height(p.x, p.z)
 		if game.landscape.depth(p.x, p.z) > 0.0:
 			over = minf(over, p.y - game.landscape.sea_height(p.x, p.z, game.time))
@@ -67,6 +69,7 @@ static func _trees(game: Node, from: Vector3, way: Vector3, reach: float) -> Arr
 			if found.has(int(t.w)):
 				continue
 			var foot := Vector3(t.x, game.world.height(t.x, t.y), t.y)
+			foot.y -= Horizon.sinking_at(foot)
 			var near := Geometry3D.get_closest_points_between_segments(from, from + way * reach, foot, foot + Vector3(0, t.z, 0))
 			var miss := near[0].distance_to(near[1])
 			var look: Dictionary = game.landscape.forest.look(int(t.w))
@@ -75,7 +78,7 @@ static func _trees(game: Node, from: Vector3, way: Vector3, reach: float) -> Arr
 			var species: Dictionary = game.world.species(game.world.tree_species(int(t.w)))
 			found[int(t.w)] = {
 				id = int(t.w), species = species.key, latin = species.latin, height = snappedf(t.z, 0.01),
-				place = _numbers(foot), distance = snappedf(from.distance_to(near[0]), 0.1), from_axis = snappedf(miss, 0.01),
+				place = _numbers(foot + Vector3.UP * Horizon.sinking_at(foot)), distance = snappedf(from.distance_to(near[0]), 0.1), from_axis = snappedf(miss, 0.01),
 				hit_height = snappedf(near[1].y - foot.y, 0.1), model = look.model, scale = snappedf(look.scale, 0.001), yaw = snappedf(look.yaw, 0.001),
 			}
 		along += 12.0
@@ -88,6 +91,7 @@ static func _trees(game: Node, from: Vector3, way: Vector3, reach: float) -> Arr
 static func _things(game: Node, from: Vector3, way: Vector3, reach: float) -> Array:
 	var out := []
 	var look := func(what: String, place: Vector3, size: float) -> void:
+		place.y -= Horizon.sinking_at(place)
 		var near := Geometry3D.get_closest_point_to_segment(place, from, from + way * reach)
 		if near.distance_to(place) < size:
 			out.append({what = what, distance = snappedf(from.distance_to(place), 0.1)})

@@ -6,6 +6,10 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mi
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D ripples : repeat_enable, filter_linear_mipmap_anisotropic;
 
+void vertex() {
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
+}
+
 void fragment() {
 	float fall = UV2.x;
 	float speed = 0.5 + 2.2 * sqrt(fall);

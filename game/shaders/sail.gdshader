@@ -18,6 +18,7 @@ void vertex() {
 		VERTEX.z += sin(down * 25.0) * 0.07 * (furled - 0.5) * 2.0;
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 }
 
 void fragment() {

@@ -21,7 +21,7 @@ func setup(world: EmbrumeWorld, beach: Vector3) -> void:
 	_world = world
 	position = _site(summit(island(beach)))
 	var quad := QuadMesh.new()
-	quad.custom_aabb = AABB(Vector3(-400, 0, -400), Vector3(800, HEIGHT, 800))
+	quad.custom_aabb = AABB(Vector3(-400, -3000, -400), Vector3(800, HEIGHT + 3000, 800))
 	_beam.shader = load("res://shaders/beam.gdshader")
 	_beam.set_shader_parameter("height", HEIGHT)
 	var shaft := MeshInstance3D.new()
@@ -100,13 +100,14 @@ func advance(sky: Sky3D) -> void:
 	_beam.set_shader_parameter("shine", shine)
 	_beam.set_shader_parameter("murk", sky.environment.fog_density)
 	_lamp.light_energy = 0.6 * shine
+	_lamp.position.y = 2.2 - Horizon.sinking_at(position)
 
 
 ## Whether the ground leaves the view free from a place to the light, trees aside.
 func in_sight(eye: Vector3, above := 300.0) -> bool:
 	var to := position + Vector3(0, above, 0)
 	for k in range(1, 64):
-		var at := eye.lerp(to, k / 64.0)
+		var at := Horizon.between(eye, to, k / 64.0)
 		if at.y < _world.height(at.x, at.z):
 			return false
 	return true

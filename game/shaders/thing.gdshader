@@ -14,6 +14,7 @@ void vertex() {
 		open_sky = 0.12 + 0.88 * roof * roof;
 	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 }
 
 void fragment() {

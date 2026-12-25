@@ -56,8 +56,9 @@ void vertex() {
 		tint = mix(vec3(0.095, 0.165, 0.032), vec3(0.42, 0.33, 0.13), clamp(dry, 0.0, 1.0));
 		tint = mix(tint, vec3(0.20, 0.17, 0.06), smoothstep(6.0, 1.0, temperature) * 0.6) * (0.8 + 0.4 * dice.y);
 		sunny = cloud_light(vec3(xz.x, y, xz.y));
-		POSITION = grown <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
+		POSITION = grown <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * VIEW_MATRIX * vec4(sunk(world), 1.0);
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+		MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 		// Blades take the light of the ground they cover, turned a little by their own side.
 		NORMAL = normalize(n + vec3(r * NORMAL.xz, 0.0).xzy * 0.35);
 	}

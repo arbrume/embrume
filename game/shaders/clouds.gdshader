@@ -47,11 +47,7 @@ float henyey(float mu, float g) {
 }
 
 vec4 clouds(vec3 dir, vec3 light, vec3 light_color, vec3 sky_color, float noise) {
-	if (dir.y < 0.012) {
-		return vec4(0.0, 0.0, 0.0, 1.0);
-	}
-	float start = (BASE - eye.y) / dir.y, end = (BASE + 2100.0 - eye.y) / dir.y;
-	start = max(start, 0.0);
+	float start = way_to_layer(dir, max(BASE - eye.y, 0.0)), end = way_to_layer(dir, max(BASE + 2100.0 - eye.y, 1.0));
 	end = min(end, start + 9000.0);
 	if (start > 45000.0) {
 		return vec4(0.0, 0.0, 0.0, 1.0);
@@ -66,6 +62,8 @@ vec4 clouds(vec3 dir, vec3 light, vec3 light_color, vec3 sky_color, float noise)
 	for (int i = 0; i < STEPS; i++) {
 		float t = start + (float(i) + noise) * size;
 		vec3 p = eye + dir * t;
+		// Height over the curved sea.
+		p.y += dot(dir.xz, dir.xz) * t * t * horizon.w;
 		vec4 w = textureLod(weather, p.xz / weather_span + 0.5, 0.0);
 		float here = cloud_density(p, w, t < 14000.0);
 		if (here <= 0.0) {

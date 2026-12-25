@@ -101,6 +101,22 @@ do not feel it.
 
 A boat is cut into columns, each pushed up by the water it displaces (`game/scripts/boat.gd`).
 
+## The curved horizon (`horizon.gd`, `horizon.gdshaderinc`)
+
+Boats go under the horizon hull first, and islands rise summit first. Only the drawing bends: every
+shader that places a point lowers it by the square of its distance to the eye of the player over
+twice a radius, in the shadow passes too. Movement, collisions and `height()` stay flat. The clouds
+hang on the same curve, and their panorama reaches a little below the level of the eye.
+
+The radius is 80 km, chosen by eye and set in `Horizon.radius`. A globe as wide around as the world
+would have 5 km, and would hide almost everything. By arithmetic, the horizon lies 520 m from the
+eyes of a walker on the beach and 9 km from a summit of 500 m; a hill of 200 m shows above the sea
+from 6 km.
+
+Whoever adds a shader calls `sinking()` as `object.gdshader` does. `Horizon.give_room` widens the
+box of every node added to the game, so that nothing is left out of the picture where it is drawn
+below its true place. A line of sight over some hundreds of meters goes through `Horizon.between`.
+
 ## Drawing the forest (`native/godot`)
 
 A worker thread sorts the trees around the camera into one multimesh per model and level: three

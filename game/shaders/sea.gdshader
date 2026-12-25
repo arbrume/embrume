@@ -79,6 +79,7 @@ void vertex() {
 	}
 	world = vec3(rest.x + d.x, d.y + lift, rest.y + d.z);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
@@ -92,7 +93,10 @@ void fragment() {
 	vec2 slope = vec2(0.0);
 	float fold = 1.0;
 	float unseen = 0.0;
-	float texel = away * 0.0011 / max(abs(normalize(CAMERA_POSITION_WORLD - world).y), 0.12);
+	vec3 view = normalize(CAMERA_POSITION_WORLD - sunk(world));
+	// The calm sea leans away from the eye as the world curves.
+	vec2 lean = (world.xz - horizon.xz) * 2.0 * horizon.w;
+	float texel = away * 0.0011 / max(abs(dot(view, normalize(vec3(lean.x, 1.0, lean.y)))), 0.12);
 	for (int i = 0; i < WAVES; i++) {
 		vec4 w = waves[i];
 		float k = length(w.xy);
@@ -111,7 +115,7 @@ void fragment() {
 	float near = exp(-away / 160.0);
 	vec2 r4 = texture(ripples, rest.yx / 71.0 - wind_drift.wz * 0.03 + 0.61).xy * 2.0 - 1.0;
 	slope += ((r1 + r2) * 0.24 * near + r3 * 0.20 * exp(-away / 420.0) + r4 * 0.12 * exp(-away / 1100.0)) * breeze;
-	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+	vec3 n = normalize(vec3(lean.x - slope.x, 1.0, lean.y - slope.y));
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	bool below = !FRONT_FACING;
 	NORMAL = below ? -view_n : view_n;
@@ -122,7 +126,6 @@ void fragment() {
 
 	// Light that crossed the water: refraction, then absorption along its way (Pope and
 	// Fry 1997, with some of the yellow matter of coasts).
-	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	float raw = texture(depth_texture, SCREEN_UV).r;
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	float behind = -p.z / p.w + VERTEX.z;

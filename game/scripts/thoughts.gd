@@ -101,7 +101,7 @@ func beacon_in_view() -> bool:
 	if way.dot(Vector2(ahead.x, ahead.z).normalized()) < 0.85 or not beacon.in_sight(eye):
 		return false
 	# The light shows above the crowns that do not reach the top of the picture.
-	var top := minf(asin(ahead.y) + deg_to_rad(camera.fov * 0.4), atan(Beacon.HEIGHT * 0.5 / maxf(Vector2(to.x, to.z).length(), 1.0)))
+	var top := minf(asin(ahead.y) + deg_to_rad(camera.fov * 0.4), atan((Beacon.HEIGHT * 0.5 - Horizon.sinking_at(beacon.position)) / maxf(Vector2(to.x, to.z).length(), 1.0)))
 	for tree: Vector4 in _game.world.trees_near(eye.x, eye.z, 40.0):
 		var off := Vector2(tree.x - eye.x, tree.y - eye.z)
 		var crown: float = _game.world.height(tree.x, tree.y) + tree.z - eye.y

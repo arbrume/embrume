@@ -80,3 +80,7 @@ ground_map={
 "type": "sampler2D",
 "value": ""
 }
+horizon={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0.00000625)
+}

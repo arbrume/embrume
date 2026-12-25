@@ -16,6 +16,7 @@ varying float open_sky;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 	float roof = textureLod(ground_map, world.xz / WORLD + 0.5, 0.0).b;
 	open_sky = 0.15 + 0.85 * roof * roof;
 }

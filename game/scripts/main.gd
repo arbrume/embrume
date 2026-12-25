@@ -67,6 +67,8 @@ func _ready() -> void:
 	if not world.open(folder):
 		get_tree().quit(1)
 		return
+	if not get_tree().node_added.is_connected(Horizon.give_room):
+		get_tree().node_added.connect(Horizon.give_room)
 	add_child(sky)
 	sky.setup(world.seed())
 	add_child(landscape)

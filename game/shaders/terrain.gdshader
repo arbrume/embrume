@@ -31,6 +31,7 @@ void vertex() {
 	vec2 xz = clipmap(VERTEX, MODEL_MATRIX[3].xyz);
 	world = vec3(xz.x, land_height(xz), xz.y);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 

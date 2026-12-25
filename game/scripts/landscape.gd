@@ -26,6 +26,8 @@ func setup(loaded: EmbrumeWorld, data: String) -> bool:
 	RenderingServer.global_shader_parameter_set("height_map", _keep(world.height_image()))
 	RenderingServer.global_shader_parameter_set("ground_map", _keep(world.ground_image()))
 	RenderingServer.global_shader_parameter_set("noise_map", _keep(_noise()))
+	# The farthest tiles of trees are drawn this much below their true place.
+	forest.sinking = Horizon.sinking(3500.0)
 	add_child(forest)
 	if not forest.open(world, data + "/flora"):
 		return false
@@ -309,6 +311,7 @@ func dry(boats: Array[Boat], eye: Vector3) -> void:
 
 func follow(camera: Camera3D, time: float) -> void:
 	var eye := camera.global_position
+	Horizon.follow(eye)
 	ground.follow(eye)
 	water.follow(eye)
 	forest.follow(eye, -camera.global_basis.z)

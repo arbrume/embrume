@@ -58,6 +58,9 @@ pub struct EmbrumeForest {
     asked: HashSet<usize>,
     #[var]
     quality: f32,
+    /// How far below its true place the farthest tile is drawn, in meters (`Horizon`).
+    #[var]
+    sinking: f32,
 }
 
 fn multimesh(mesh: &Gd<godot::classes::Mesh>) -> Gd<MultiMesh> {
@@ -336,8 +339,8 @@ impl EmbrumeForest {
             node.set_material_override(&material);
             node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             let corner = |k: usize| k as f32 * TILE - SIZE * 0.5;
-            let at = Vector3::new(corner(tile % TILES) - 20.0, -10.0, corner(tile / TILES) - 20.0);
-            node.set_custom_aabb(Aabb::new(at, Vector3::new(TILE + 40.0, 1100.0, TILE + 40.0)));
+            let at = Vector3::new(corner(tile % TILES) - 20.0, -10.0 - self.sinking, corner(tile / TILES) - 20.0);
+            node.set_custom_aabb(Aabb::new(at, Vector3::new(TILE + 40.0, 1100.0 + self.sinking, TILE + 40.0)));
             self.base_mut().add_child(&node);
             self.tiles.insert(tile, Tile { node, count });
         }
