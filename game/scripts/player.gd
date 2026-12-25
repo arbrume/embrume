@@ -316,7 +316,7 @@ func _pose(delta: float) -> void:
 		_facing = boat.global_rotation.y
 		body.advance(delta, "sit" if seated else "idle")
 		return
-	if body.acting() or _swing > 0.0:
+	if body.acting() or _swing > 0.0 or fighting.guard:
 		_facing = lerp_angle(_facing, yaw, 1.0 - exp(-14.0 * delta))
 	elif pace > 0.25:
 		_facing = lerp_angle(_facing, atan2(-velocity.x, -velocity.z), 1.0 - exp(-9.0 * delta))
