@@ -91,6 +91,47 @@ float cloud_shape(vec2 xz, float cover) {
 	return smoothstep(0.80 - 0.68 * cover, 0.98 - 0.52 * cover, n + 0.12 * cover);
 }
 
+// The cave: x, y and z of its mouth and 1 or -1 for its side, then its way in; all 0 without one (`Cave`).
+global uniform vec4 cave_mouth;
+global uniform vec4 cave_way;
+global uniform sampler3D cave_light : filter_linear, repeat_disable;
+global uniform sampler2D cave_hole : filter_linear, repeat_disable;
+// First corner and size of the maps of the cave, as `embrume_world::cave`.
+const vec3 CAVE_LOW = vec3(-8.0, -19.0, -6.0);
+const vec3 CAVE_SIZE = vec3(92.0, 38.0, 17.0);
+
+// A place in the frame of the cave, from 0 to 1 in its box: along, aside and up.
+vec3 in_cave(vec3 at) {
+	vec2 d = at.xz - cave_mouth.xz;
+	vec3 own = vec3(dot(d, cave_way.xy), (d.y * cave_way.x - d.x * cave_way.y) * cave_mouth.w, at.y - cave_mouth.y);
+	return (own - CAVE_LOW) / CAVE_SIZE;
+}
+
+// Share of the light of the sky that comes to a place: 1 in the open.
+float daylight(vec3 at) {
+	vec3 own = in_cave(at);
+	if (cave_mouth.w == 0.0 || any(lessThan(own, vec3(0.02))) || any(greaterThan(own, vec3(0.98)))) {
+		return 1.0;
+	}
+	return textureLod(cave_light, own, 0.0).r;
+}
+
+// The sun and the moon reach no deeper than the first bend.
+float sun_in_cave(vec3 at) {
+	return smoothstep(0.01, 0.08, daylight(at));
+}
+
+// Distance of the ground of the hill to the hollow of the cave, negative where it is cut open.
+float cave_rim(vec2 xz) {
+	vec2 own = in_cave(vec3(xz.x, 0.0, xz.y)).xy;
+	if (cave_mouth.w == 0.0 || any(lessThan(own, vec2(0.0))) || any(greaterThan(own, vec2(1.0)))) {
+		return 99.0;
+	}
+	// The samples stand on the corners of the cells.
+	vec2 size = vec2(textureSize(cave_hole, 0));
+	return textureLod(cave_hole, (own * (size - 1.0) + 0.5) / size, 0.0).r;
+}
+
 // Seconds between the waves that run up a shore.
 const float SURGE = 8.0;
 

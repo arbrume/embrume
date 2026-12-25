@@ -35,6 +35,8 @@ func setup() -> void:
 
 
 func can_make(recipe: Dictionary) -> String:
+	if recipe.get("place", "") == "land" and landscape.cave.near(player.position):
+		return "not in the cave"
 	for key: String in recipe.needs:
 		if not player.has(key, recipe.needs[key]):
 			return "missing: " + Items.ALL[key].name.to_lower()
@@ -291,6 +293,8 @@ func fire_heat(at: Vector3) -> float:
 func cover(at: Vector3) -> Dictionary:
 	if _covered.is_empty() or _covered.at.distance_squared_to(at) > 0.1 or Time.get_ticks_msec() > _covered.until:
 		_covered = building.cover(at)
+		if landscape.cave.holds(at):
+			_covered = {roof = true, walls = 1.0 - 0.8 * landscape.cave.daylight(at)}
 		if in_lean_to(at):
 			_covered = {roof = true, walls = maxf(_covered.walls, 0.88)}
 		_covered.at = at

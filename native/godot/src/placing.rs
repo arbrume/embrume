@@ -304,7 +304,7 @@ impl Placer {
         let [t, m, light, wet] = self.land.ground[at].map(|v| f32::from(v) / 255.0);
         let temperature = -15.0 + 45.0 * t;
         // Nothing in the beds of streams, nor on the shelves of ice and at their foot.
-        if wet > 0.99 || self.land.canopy[at][3] == u8::MAX {
+        if wet > 0.99 || self.land.canopy[at][3] == u8::MAX || self.land.is_bare(x, z) {
             return None;
         }
         let dice = draw(cell[0], cell[1], 907);

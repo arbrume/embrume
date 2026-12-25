@@ -299,9 +299,15 @@ func on_map(at: Vector3) -> Vector2:
 	return _share(at) * _map.size
 
 
-## A small cairn with its day for every bundle.
+## A small cairn with its day for every bundle, and the place that the stone table told of.
 func _draw_marks() -> void:
 	var font := ThemeDB.fallback_font
+	if landscape.cave.clue != null:
+		var there := on_map(landscape.cave.clue)
+		_marks.draw_arc(there, 17.0, 0, TAU, 40, Color(0.95, 0.92, 0.84), 5.0, true)
+		_marks.draw_arc(there, 17.0, 0, TAU, 40, Color(0.72, 0.16, 0.10), 2.5, true)
+		_marks.draw_string_outline(font, there + Vector2(-7, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, 7, Color(0.95, 0.92, 0.84))
+		_marks.draw_string(font, there + Vector2(-7, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color(0.72, 0.16, 0.10))
 	for m in fallen.markers:
 		var at := on_map(m.at)
 		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:

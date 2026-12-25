@@ -15,6 +15,8 @@ var wind := Vector2.ZERO
 var environment := Environment.new()
 var sun := DirectionalLight3D.new()
 var under_water := false
+## How much a cave keeps the air of the open from the eye, from 0 to 1.
+var enclosed := 0.0
 ## Values that take the place of those of the weather, for checks.
 var forced := {}
 
@@ -175,6 +177,7 @@ func _air(eye: Vector3) -> void:
 	var misty := smoothstep(0.15, 0.7, here.fog)
 	environment.fog_aerial_perspective = 0.85 * (1.0 - misty)
 	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.022 * pow(here.fog, 5.0) + 0.00018 * here.rain
+	environment.fog_density *= 1.0 - enclosed
 	environment.fog_light_color = Color(0.62, 0.72, 0.84).lerp(Color(0.70, 0.74, 0.78), gloom)
 	environment.fog_light_energy = 0.9 * lit * (1.0 - 0.6 * gloom) + 0.012
 	environment.fog_sun_scatter = 0.12

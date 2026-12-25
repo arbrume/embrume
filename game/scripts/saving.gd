@@ -28,7 +28,7 @@ static func write(game: Node, copy := "") -> bool:
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
 			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {}), wet = p.wet, wear = p.get("wear", 0.0)}),
 		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, bears = game.bears.killed, said = game.thoughts.said,
-		fallen = game.fallen.written(), heart = player.heart, wounds = player.fighting.wounds,
+		fallen = game.fallen.written(), heart = player.heart, cave = game.landscape.cave.written(), wounds = player.fighting.wounds,
 	}
 	var to := copy if copy != "" else file_of(game)
 	var file := FileAccess.open(to + ".new", FileAccess.WRITE)
@@ -90,6 +90,7 @@ static func read(game: Node, copy := "") -> bool:
 	game.storm.forget()
 	game.fallen.restore(state.get("fallen", []))
 	player.heart = state.get("heart", 0.0)
+	game.landscape.cave.restore(state.get("cave", {}))
 	player.fighting.wounds = state.get("wounds", 0.0)
 	game.tutorial.step = int(state.get("lesson", -1))
 	game.herds.killed = state.get("killed", {})

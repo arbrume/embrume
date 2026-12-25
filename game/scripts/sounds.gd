@@ -25,6 +25,10 @@ var _foot := 1.0
 
 
 func _ready() -> void:
+	# What sounds in a place goes through its echo (`Cave`).
+	if AudioServer.get_bus_index(Cave.BUS) < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, Cave.BUS)
 	var slots: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://sounds/sheets.json"))
 	for sheet: String in slots:
 		takes[sheet] = _cut(load("res://sounds/%s.ogg" % sheet), slots[sheet])
@@ -40,6 +44,7 @@ func _ready() -> void:
 		aims[called] = -80.0
 	for k in 8:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = Cave.BUS
 		add_child(voice)
 		_voices.append(voice)
 	for k in 3:
@@ -128,6 +133,17 @@ func crack(volume := -6.0) -> void:
 
 func tear(volume := -5.0) -> void:
 	_play("tear", volume, 0.1)
+
+
+## Rock that grinds on rock.
+func rumble(volume := 0.0) -> void:
+	for voice in _voices:
+		if not voice.playing:
+			voice.stream = _draw("fall")
+			voice.volume_db = volume
+			voice.pitch_scale = 0.35
+			voice.play()
+			return
 
 
 func pick() -> void:

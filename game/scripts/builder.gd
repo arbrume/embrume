@@ -107,6 +107,8 @@ func follow() -> void:
 		_plan = crafting.building.plan(which, player.sight(), forward, _turn)
 	else:
 		_plan = _spot(which, player.sight(), forward)
+	if landscape.cave.near(player.position) or _plan.has("at") and landscape.cave.near(_plan.at.origin):
+		_plan.problem = "nothing holds in the rock of the cave"
 	var missing := crafting.can_make(facts(which))
 	_plan.missing = missing
 	if _plan.problem == "" and missing != "":
