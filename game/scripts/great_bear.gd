@@ -29,7 +29,8 @@ const PILLAR := 30.0
 const OPEN := 1.5
 ## Half its width among the pillars.
 const GIRTH := 1.0
-## Health per second that comes back while nobody is there.
+## Seconds that somebody has to be gone before it gives up, and health per second that comes back in its sleep.
+const GIVES_UP := 4.0
 const HEALS := 45.0
 ## Attacks between two rests, seconds of a rest, seconds between two attacks: per phase.
 const SPREE := [2, 3, 4]
@@ -76,6 +77,7 @@ var _roars := false
 var _shaking := 0.0
 var _late := 0.0
 var _taken := false
+var _gone := 0.0
 var _voice := AudioStreamPlayer3D.new()
 
 
@@ -144,20 +146,20 @@ func advance(delta: float) -> void:
 	_wait -= delta
 	var to := (player.position - at) * Vector3(1, 0, 1)
 	var away := to.length()
-	var here := _here()
+	_gone = 0.0 if _here() else _gone + delta
+	var here := _gone < GIVES_UP
 	match mood:
 		"asleep":
 			health = minf(health + HEALS * delta, HEALTH)
-			if here and away < WAKES:
+			if _here() and away < WAKES:
 				_wake()
 		"wakes":
 			_turn(to, 1.5, delta)
 			if not bear.busy():
 				_begin_spree()
 		"returns":
-			health = minf(health + HEALS * delta, HEALTH)
 			_go(middle, 2.4, delta)
-			if here and away < WAKES * 1.5:
+			if _here() and away < WAKES * 1.5:
 				phase = _phase()
 				_wake()
 			elif Vector2(at.x - middle.x, at.z - middle.z).length() < 0.8:

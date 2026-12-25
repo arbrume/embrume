@@ -182,11 +182,43 @@ what it can reach.
 
 There is a cave in the hill under the beam of light. Daylight ends at the second bend: carry a **torch**, it
 burns inside by day as well. No rain, wind or snow comes in, and nothing can be built or lit there. Bones and
-marks of claws tell who lives in the hall. A great bear sleeps there; it wakes when you come close, and
-goes back to sleep and heals when you leave. A charge that ends at a pillar stuns it.
+marks of claws tell who lives in the hall. The
+great bear sleeps there.
 
 Behind the hall a slab of stone shuts a chamber until the bear is dead. Its stone table shows the world with
 one island marked in red. E at the table puts a **?** there on your own map.
+
+## Animals of other islands
+
+The first island has none of these. They live where the climate and the plants suit them.
+
+- **Wolves** keep to the northern woods and the tundra, three to five together. By day they look at you from
+  afar and go. At night, or when you are badly hurt, bleeding or worn out, they circle, run in, and bite
+  whoever shows them the back. Turn to the one that comes: it snarls and draws back. The longer it lasts, the
+  bolder they grow. A fire or a torch takes their courage, a blow sends a wolf off, and a pack that loses a
+  third of its wolves gives up.
+- **A sabre-toothed cat** lives alone in dry plains. It creeps up behind you through the grass and lies still
+  when you look at it. If you see it from close by for long enough, it shows its teeth and leaves. Otherwise it
+  growls, gathers itself, and leaps once, straight ahead: roll aside with Q. Hit or miss, it withdraws for
+  minutes. It keeps away from fire.
+
+- **Mammoths** feed in herds on cold plains and in the tundra, and hunt nobody. They turn to you when you come
+  near. Do not stay close, and do not strike one: the whole herd charges, until you are far away.
+
+E takes the meat and hides of any of them.
+
+## The great bear
+
+The great bear sleeps until somebody comes close or strikes it. Every blow is announced:
+
+- **Swipe**: it lifts a paw. Step back or roll with Q.
+- **Charge**: it scrapes the ground, then runs straight ahead. Stand before a pillar and roll aside: it runs
+  into the stone, and blows count half as much again while it staggers.
+- **Slam**, once it is hurt: it rises and falls on both paws, and the ground shakes. Be far away, or in the air.
+
+It rests between its blows, less as it weakens. Leave for more than a few seconds, and it goes
+back to its place and heals. Bring an axe,
+spears and bandages, and enter rested. It does not come back once it is dead; E takes hides, fat and a claw.
 
 ## Boats
 

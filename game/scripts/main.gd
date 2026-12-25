@@ -27,6 +27,7 @@ var shoals := Shoals.new()
 var angling := Angling.new()
 var herds := Herds.new()
 var bears := Bears.new()
+var hunters: Array[Hunters] = [Wolves.new(), SabreCats.new(), Mammoths.new()]
 var tutorial := Tutorial.new()
 var beacon := Beacon.new()
 var music := Music.new()
@@ -197,6 +198,9 @@ func _start_game() -> void:
 	bears.setup(landscape, sky, player, crafting, herds, _beach)
 	bears.said.connect(hud.say)
 	player.bears = bears
+	for pack in hunters:
+		add_child(pack)
+		pack.setup(landscape, sky, player, bears, _beach)
 	crafting.resting.connect(_rest)
 	crafting.home = _beach
 	crafting.beach = _beach
@@ -478,6 +482,8 @@ func _process(delta: float) -> void:
 		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
 		herds.follow(player.position, delta)
 		bears.follow(delta)
+		for pack in hunters:
+			pack.follow(delta)
 		tutorial.follow()
 		thoughts.notice(delta)
 		for boat in crafting.boats:

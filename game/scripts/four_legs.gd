@@ -137,6 +137,18 @@ func setup(bones: Skeleton3D, how: Dictionary, scale: float, ground: Object) -> 
 		_mix[what] = gait.get(what, 0.0)
 
 
+## A trunk hangs and swings with the steps; an action lifts it from the root (`trunk`) or rolls it (`roll_up`).
+func _swing_trunk() -> void:
+	var going := clampf(pace / sqrt(size), 0.0, 1.5)
+	var roll: float = act.get("roll_up", 0.0)
+	var lift: float = act.get("trunk", 0.0)
+	for k in 4:
+		var late := k * 0.55
+		var fore := 0.07 * going * sin(2.0 * _phase * TAU - late) + 0.05 * sin(_clock * 0.9 - late)
+		var aside := 0.06 * going * sin(_phase * TAU - late) + 0.07 * sin(_clock * 0.53 - late)
+		_turn("trunk%d" % (k + 1), _euler(fore + (lift if k == 0 else roll) - _gaze.y * float(k == 0), aside).get_rotation_quaternion())
+
+
 ## Sets all four feet down under the body.
 func settle(where: Vector3, way: float) -> void:
 	at = where
@@ -607,6 +619,8 @@ func _head(delta: float, u: float, chest: Transform3D, pitch: float, bend: float
 		var back: float = maxf(_soft.anger, 0.45 * fast)
 		_turn("ear" + side, _euler(-0.25 * back, out * (0.45 * listen - 0.7 * flick + hear - 0.9 * back)).get_rotation_quaternion())
 	_turn("jaw", _euler(build.get("bite", 0.0) - act.get("jaw", 0.0) - 0.08 * graze_now * maxf(sin(_clock * 7.0), 0.0)).get_rotation_quaternion())
+	if _bone.has("trunk1"):
+		_swing_trunk()
 	# The tail lags behind what the hips do.
 	var pull := Vector2(build.tail * _soft.flag + 0.5 * pow(maxf(sin(_clock * 2.3), 0.0), 30.0) + 0.6 * _mix.bob * sin(2.0 * _phase * TAU),
 		-_spin * 0.12 + 0.35 * sin(_clock * 9.0) * float(sin(_clock * 0.71) > 0.93) * (1.0 - fallen))
