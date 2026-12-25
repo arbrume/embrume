@@ -20,7 +20,7 @@ The world is made by simulation rather than painted:
 - **Climate.** Temperature from latitude and height, rain from the prevailing winds and the
   relief. The map squeezes 78° N to 78° S into its 16 km.
 - **Forests.** Arbrume's ecosystem model grows 28 real species for 250 years; they compete for
-  light, water and warmth. A world holds more than three million trees, each with its own place,
+  light, water and warmth. A world holds nearly six million trees, each with its own place,
   height and species, and each can be felled.
 - **Weather.** Lows and highs cross the map and bring wind, clouds, rain and fog.
 - **Sea.** Waves follow the wind of the last hours. Boats float by the water they displace, and
@@ -34,7 +34,7 @@ You need Rust, Godot 4.7, and Python with NumPy and Pillow. From the root:
 cargo build --release --manifest-path native/Cargo.toml
 mkdir -p game/bin && cp native/target/release/embrume_godot.dll game/bin/
 
-native/target/release/worldgen 21 WORLD            # 6 minutes
+native/target/release/worldgen 21 WORLD            # 7 minutes
 native/target/release/flora WORLD DATA/flora      # 5 minutes
 python tools/ground.py TEXTURES DATA/ground       # Poly Haven textures, see the script
 
