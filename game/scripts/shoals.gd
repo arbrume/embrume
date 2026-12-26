@@ -22,6 +22,7 @@ var _random := RandomNumberGenerator.new()
 
 func setup(land: Landscape) -> void:
 	landscape = land
+	add_to_group(Crossing.CROSSERS)
 	_lines = Array(land.world.streams())
 	for l in _lines.size():
 		var way := 0.0
@@ -85,6 +86,14 @@ func add(kind: String, at: Vector3, home: Dictionary) -> Dictionary:
 	}
 	fish.append(one)
 	return one
+
+
+func cross(by: Vector3) -> void:
+	for one in fish:
+		for key: String in ["at", "aim", "last"]:
+			if one.has(key):
+				one[key] += by
+		one.node.global_position += by
 
 
 func follow(eye: Vector3, feet: Vector3, pace: float, time: float, delta: float) -> void:

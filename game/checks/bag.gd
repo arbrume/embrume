@@ -8,7 +8,7 @@ var bag: Bag
 
 func _init() -> void:
 	called = "bag"
-	parts = ["fibre", "screen", "keys"]
+	parts = ["fibre", "screen", "keys", "wounds"]
 
 
 ## The number of an item's recipe in `Items.RECIPES`.
@@ -46,16 +46,25 @@ func fibre() -> void:
 	close.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(home) < b.at.distance_to(home))
 	print("      the closest is %.0f m away" % close[0].at.distance_to(home))
 	var got := 0
-	for t: Dictionary in close.slice(0, 8):
+	var tried := 0
+	for t: Dictionary in close:
+		if tried == 8:
+			break
 		stand(t.at + Vector3(0.9, 0, 0.6))
 		look_at_point(t.at + Vector3(0, t.height * 0.35, 0))
 		await wait(0.1)
 		if got == 0:
 			await picture("tuft")
 		var offer := player.offer()
+		# A stone beside the tuft goes before it.
+		if offer.get("text", "").begins_with("Take"):
+			continue
+		tried += 1
 		if offer.has("act") and offer.text.begins_with("Pluck"):
 			offer.act.call()
 			got += 1
+		else:
+			print("      not plucked at %s: %s" % [t.at, offer.get("text", "nothing in reach")])
 	check(got >= 7 and player.bag.get("fibre", 0) >= got, "plucked %d of 8 tufts: %s" % [got, player.bag])
 	check(game.landscape.forest.tufts(home, 60.0).size() == close.size() - got, "what is plucked is gone")
 	var file := OS.get_user_data_dir() + "/bag-check.json"
@@ -140,3 +149,23 @@ func keys() -> void:
 		await wait(0.1)
 	check(not game.hud.bag_open and not game.hud.bag.visible, "Tab closes the bag after a click in it")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## The remedy picked is the one used; the key 4 takes the bandages first.
+func wounds() -> void:
+	var player: Player = game.player
+	player.bag.clear()
+	player.gain("bandage", 2)
+	player.gain("salve", 2)
+	player.fighting.rest(1.0)
+	player.fighting.wounds = 70.0
+	game.hud.bag.use("salve")
+	check(player.bag.bandage == 2 and player.bag.salve == 1 and player.fighting.wounds < 1.0, "salve picked in the bag: left %s" % player.bag)
+	player.fighting.wounds = 70.0
+	game.hud.bag.use("bandage")
+	check(player.bag.bandage == 1 and player.bag.salve == 1, "a bandage picked: left %s" % player.bag)
+	player.fighting.wounds = 70.0
+	player.fighting.bandage()
+	check(not player.has("bandage") and player.bag.salve == 1, "the key takes the last bandage: left %s" % player.bag)
+	player.fighting.bandage()
+	check(not player.has("salve"), "then the salve")

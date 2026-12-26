@@ -12,10 +12,17 @@ var ground := Clipmap.new()
 var water := Clipmap.new()
 var water_material := ShaderMaterial.new()
 var sounds := Sounds.new()
+var ice := Ice.new()
+var cave := Cave.new()
+var landmarks := Landmarks.new()
+## Time of the waves that are drawn.
+var sea_time := 0.0
 
 var _ground_material := ShaderMaterial.new()
 var _materials := {}
 var _data := ""
+var _grass := Grass.new()
+var _streams: Node3D
 ## Values of the noise texture, for what is told of the ground without the shaders.
 var _dice := PackedFloat32Array()
 
@@ -26,6 +33,8 @@ func setup(loaded: EmbrumeWorld, data: String) -> bool:
 	RenderingServer.global_shader_parameter_set("height_map", _keep(world.height_image()))
 	RenderingServer.global_shader_parameter_set("ground_map", _keep(world.ground_image()))
 	RenderingServer.global_shader_parameter_set("noise_map", _keep(_noise()))
+	# The farthest tiles of trees are drawn this much below their true place.
+	forest.sinking = Horizon.sinking(3500.0)
 	add_child(forest)
 	if not forest.open(world, data + "/flora"):
 		return false
@@ -33,12 +42,18 @@ func setup(loaded: EmbrumeWorld, data: String) -> bool:
 		push_error("no ground textures in %s/ground" % data)
 		return false
 	water_material.shader = load("res://shaders/sea.gdshader")
+	water_material.set_shader_parameter("currents", EmbrumeWorld.currents(129))
 	water_material.set_shader_parameter("ripples", ImageTexture.create_from_image(EmbrumeNoise.ripples()))
 	add_child(ground)
 	add_child(water)
-	add_child(Grass.new())
+	add_child(_grass)
 	add_child(sounds)
+	add_child(ice)
+	add_child(cave)
 	_add_streams()
+	ice.setup(self)
+	add_child(landmarks)
+	landmarks.setup(self)
 	ground.setup(_ground_material, 10, 0.5, true)
 	water.setup(water_material, 11, 0.25, false)
 	return true
@@ -106,7 +121,13 @@ func _setup_ground(folder: String) -> bool:
 	var canopy := ImageTexture.create_from_image(world.canopy_image())
 	material.set_shader_parameter("canopy_map", canopy)
 	material.set_shader_parameter("species_map", canopy)
+	water_material.set_shader_parameter("canopy_map", canopy)
 	return true
+
+
+## A parameter of the material of the ground, for what shares its textures.
+func ground_parameter(name: String) -> Variant:
+	return _ground_material.get_shader_parameter(name)
 
 
 ## A plain material in the light of the place it stands in (`object.gdshader`).
@@ -161,6 +182,25 @@ func thatch_material() -> Material:
 	return _materials["thatch"]
 
 
+## Rock of the cave, with the pictures and in the light of the hills.
+func rock_material() -> Material:
+	if not _materials.has("rock"):
+		var material := ShaderMaterial.new()
+		material.shader = load("res://shaders/cave.gdshader")
+		for key: String in ["ground_a", "ground_b", "tile_size"]:
+			material.set_shader_parameter(key, _ground_material.get_shader_parameter(key))
+		_materials["rock"] = material
+	return _materials["rock"]
+
+
+## The same rock, of boulders on the hill.
+func boulder_material() -> Material:
+	if not _materials.has("boulder"):
+		_materials["boulder"] = rock_material().duplicate()
+		_materials["boulder"].set_shader_parameter("loose", true)
+	return _materials["boulder"]
+
+
 func _picture(path: String) -> Texture2D:
 	var image := Image.load_from_file("%s/%s.png" % [_data, path])
 	image.generate_mipmaps()
@@ -200,14 +240,50 @@ func _add_streams() -> void:
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	_streams = node
+
+
+## Height of the ground for somebody at a place: the floor of the cave in it, else the land.
+func ground_at(at: Vector3) -> float:
+	return cave.rock.floor(at) if cave.holds(at) else world.height(at.x, at.z)
+
+
+## Upward direction of that ground.
+func slant(at: Vector3) -> Vector3:
+	return land_at(at).normal(at.x, at.z)
+
+
+## What tells the `height(x, z)` and the `normal(x, z)` of the ground about a place.
+func land_at(at: Vector3) -> RefCounted:
+	return cave.rock if cave.holds(at) else world
+
+
+## Where a walker at a place comes to stand, on or beside what lies there.
+func rest(at: Vector3) -> Vector3:
+	return Vector3(at.x, cave.rock.floor(at), at.z) if cave.holds(at) else forest.stand(at)
+
+
+## Whether a place is in the ground or closer to it than `margin` meters.
+func buried(at: Vector3, margin := 0.0) -> bool:
+	return cave.rock.clearance(at) < margin if cave.near(at) else at.y < world.height(at.x, at.z) + margin
+
+
+## Shows or hides all that cannot be seen from within the hill.
+func show_open(shown: bool) -> void:
+	for part: Node3D in [forest, ground, water, _grass, _streams, ice]:
+		part.visible = shown
 
 
 ## What a foot at `at` comes down on: the second half of the name of a sheet of steps. The ground
 ## is told as `terrain.gdshader` paints it.
 func footing(at: Vector3) -> String:
+	if cave.holds(at):
+		return "stone" if _value_noise(Vector2(at.x, at.z) / 2.1) > 0.35 else "gravel"
 	# No sheet is of steps on wood: those on stone, as hard, stand for stumps and trunks too.
 	if forest.under(at) != "":
 		return "stone"
+	if ice.top(at) > -INF:
+		return "snow"
 	var y := world.height(at.x, at.z)
 	if y < 0.02:
 		return "water"
@@ -280,8 +356,11 @@ func listen(delta: float, eye: Vector3, sky: Sky3D) -> void:
 	_here.muffled = sky.under_water
 	_here.day = sky.day_light()
 	_here.dawn = 0.5 + smoothstep(4.0, 0.0, absf(fposmod(sky.hours, 24.0) - 6.5)) + 0.5 * smoothstep(3.0, 0.0, absf(fposmod(sky.hours, 24.0) - 19.0))
-	sounds.ambience(_here)
-	sounds.birds(delta, eye, _here)
+	var heard := _here.duplicate()
+	for key: String in ["surf", "stream", "wind", "rain", "land", "trees"]:
+		heard[key] *= cave.openness(eye)
+	sounds.ambience(heard)
+	sounds.birds(delta, eye, heard)
 
 
 ## Depth of the water over a place, in meters; negative on land.
@@ -289,8 +368,13 @@ func depth(x: float, z: float) -> float:
 	return -world.height(x, z)
 
 
+## Current of the water over a place, in meters per second.
+func current(at: Vector3) -> Vector3:
+	return Vector3(world.current(at.x, at.z), 0, 0)
+
+
 func sea_height(x: float, z: float, time: float) -> float:
-	return sea.height(x, z, maxf(depth(x, z), 0.0), time)
+	return sea.height(x, z, world.felt_depth(x, z), time)
 
 
 ## Keeps the sea out of the nearest hulls (`HULLS` of the shader).
@@ -309,9 +393,12 @@ func dry(boats: Array[Boat], eye: Vector3) -> void:
 
 func follow(camera: Camera3D, time: float) -> void:
 	var eye := camera.global_position
+	Horizon.follow(eye)
 	ground.follow(eye)
 	water.follow(eye)
 	forest.follow(eye, -camera.global_basis.z)
+	sea_time = time
+	ice.follow(eye, time)
 	water_material.set_shader_parameter("waves", sea.waves(time))
 	water_material.set_shader_parameter("significant", sea.significant_height())
 	# Close to the run-up of Stockdon and others (2006) on a beach of 1 in 12, with a little swell.

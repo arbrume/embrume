@@ -109,6 +109,14 @@ static func top(kind: String, at: Vector3) -> float:
 	return -INF
 
 
+## The same for a foot, which rests on the single treads of the stairs.
+static func tread(kind: String, at: Vector3) -> float:
+	var y := top(kind, at)
+	if kind != "stairs" or y == -INF:
+		return y
+	return (clampf(floorf(y / (STEP * 0.2)), 0.0, 9.0) + 0.5) * STEP * 0.2 + 0.105
+
+
 static func mesh(kind: String, land: Landscape) -> ArrayMesh:
 	var kit := Kit.new()
 	var cut := land.wood_material("cut")
@@ -173,6 +181,13 @@ static func mesh(kind: String, land: Landscape) -> ArrayMesh:
 			for t: float in [0.05, 0.35, 0.65, 0.95]:
 				kit.pole(low.lerp(high, t) + Vector3(-1.02, 0.06, 0), low.lerp(high, t) + Vector3(1.02, 0.06, 0), 0.03, cut)
 			thatch(kit, low, high, 2.02, land)
+		"broken":
+			# Poles that came loose and splintered, before the middle of what they belong to.
+			for k in 7:
+				var at := Vector3(-0.75 + k * 0.25, 0.35 * sin(k * 2.7), 0.13 + 0.03 * (k % 2))
+				var long := Vector3(0.16 * sin(k * 4.1), 0.42 + 0.2 * sin(k * 1.9), 0.06 * sin(k * 3.3))
+				kit.pole(at - long, at + long, 0.035, bark, cut, 0.35)
+				kit.pole(at + long * 0.8, at + long * 1.35 + Vector3(0.07 * sin(k * 5.0), 0, 0.05), 0.016, cut, null, 0.2)
 		"stairs":
 			for x: float in [-0.78, 0.78]:
 				kit.board(Vector3(x, 0.0, 1.0), Vector3(x, tall, -1.0), Vector2(0.07, 0.26), Vector3.UP, planks)

@@ -342,8 +342,8 @@ func pluck() -> void:
 			await get_tree().process_frame
 		hold("forward", false)
 		await wait(0.3)
-		player.body.act("take")
-		await wait(0.35)
+		player.body.act("gather")
+		await wait(0.5)
 		for cell: Variant in game.gathering._shown.keys():
 			if game.gathering._shown[cell].global_position.distance_to(at) < 0.1:
 				game.gathering.take(cell)
@@ -827,7 +827,7 @@ func coast(toward: Vector3) -> Vector3:
 	var score := -INF
 	for k in 6000:
 		var p := Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 80.0
-		if absf(p.z) > 3800.0 or absf(p.x) > 7000.0 or game.world.height(p.x, p.z) > -8.0:
+		if absf(p.z) > 3800.0 or absf(p.x) > 12000.0 or game.world.height(p.x, p.z) > -8.0:
 			continue
 		var worth := 0.0
 		for far in range(200, 2600, 200):
@@ -870,7 +870,7 @@ func dugout() -> void:
 	for k in 9000:
 		var p := Vector3(cos(k * 2.4) * sqrt(k) * 70.0, 0, 5200.0 + fmod(k * 0.618, 1.0) * 2200.0)
 		var deep: float = -game.world.height(p.x, p.z)
-		if absf(p.x) < 7000.0 and deep > 1.6 and deep < 4.0 and game.world.height(p.x + 60.0, p.z) > 1.0 and game.world.height(p.x, p.z + 40.0) < -1.0 and game.world.height(p.x, p.z - 40.0) < -1.0:
+		if absf(p.x) < 12000.0 and deep > 1.6 and deep < 4.0 and game.world.height(p.x + 60.0, p.z) > 1.0 and game.world.height(p.x, p.z + 40.0) < -1.0 and game.world.height(p.x, p.z - 40.0) < -1.0:
 			best = p
 			break
 	weather(best, "fair", 10.0)
@@ -888,7 +888,7 @@ func reef() -> void:
 	for k in 9000:
 		var p := Vector3(cos(k * 2.4) * sqrt(k) * 70.0, 0, 5200.0 + fmod(k * 0.618, 1.0) * 2200.0)
 		var deep: float = -game.world.height(p.x, p.z)
-		if absf(p.x) < 7000.0 and deep > 3.2 and deep < 5.0:
+		if absf(p.x) < 12000.0 and deep > 3.2 and deep < 5.0:
 			best = p
 			break
 	game.playing = false

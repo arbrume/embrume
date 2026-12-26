@@ -4,29 +4,34 @@ The game reads these folders. None is kept in git.
 
 | Folder | Made by | Size |
 |---|---|---|
-| world | `worldgen SEED FOLDER` | about 150 MB |
+| world | `worldgen SEED FOLDER` | about 250 MB |
 | `DATA/flora` | `flora WORLD DATA/flora` | about 2.3 GB |
 | `DATA/ground`, `DATA/wood` | `python tools/ground.py TEXTURES DATA/ground` | about 100 MB |
 | `DATA/music`, `DATA/voices` | recorded apart, optional: without them the game has no music, and the castaway's words are only written | about 60 MB |
 
 All numbers are little-endian. x points east, z south and y up; the origin is the middle of
-the map, a square of 16 384 m, and the sea lies at height 0. Rows run from north to south.
+the map, and the sea lies at height 0. Rows run from north to south.
+
+The world is 32 768 m wide and 16 384 m deep, and it is round: x repeats, so the last column of
+every map lies beside the first, while z stops at the poles. `wrap` and `gap` of `grid.rs`, also
+in `EmbrumeWorld` for the scripts and in `land.gdshaderinc` for the shaders, bring a place into the
+map and give the shortest way between two.
 
 ## World
 
 | File | Content |
 |---|---|
-| `world.json` | seed, sizes, number of trees, species, streams; written last |
-| `heights.bin` | 4096 × 4096 `f32`, meters |
-| `ground.bin` | 2048 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20; 255 marks the bed of a stream) |
-| `biome.bin` | 2048 × 2048 bytes, the order of `Biome` in `climate.rs` |
-| `canopy.bin` | 2048 × 2048 × 4 bytes: height of the canopy in 0.25 m, cover, most common species + 1, unused |
+| `world.json` | seed, sizes, number of trees, species, streams, sites; written last |
+| `heights.bin` | 8192 × 4096 `f32`, meters |
+| `ground.bin` | 4096 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20; 255 marks the bed of a stream) |
+| `biome.bin` | 4096 × 2048 bytes, the order of `Biome` in `climate.rs` |
+| `canopy.bin` | 4096 × 2048 × 4 bytes: height of the canopy in 0.25 m, cover, most common species + 1, ice: the share of the sea under floes × 200, and 255 on a shelf |
 | `trees.bin` | see below |
 
 Heights between the samples follow a Catmull-Rom surface. `Grid::sample_cubic` in Rust and
 `land_height` in the shaders must agree, or things float above the ground.
 
-`trees.bin` starts with 64 × 64 + 1 `u32`, the index of the first tree of each tile of 256 m,
+`trees.bin` starts with 128 × 64 + 1 `u32`, the index of the first tree of each tile of 256 m,
 then holds trees of 8 bytes, the tallest of a tile first:
 
 | Field | Type | Unit |
@@ -42,6 +47,38 @@ only fits the world it was made in, and its file is named after a hash of the la
 `world.json` gives each species its height and diameter when grown, and the density of its
 wood, green and dry, in kg/m³. Rafts float on the first and hulls on the second. A stream is a
 list of `[x, level, z, width]`.
+
+`sites` holds one special place for each main island, chosen by `sites.rs`; `EmbrumeWorld.sites()`
+gives them to the scripts, with vectors for places and directions:
+
+| Key | In the scripts | Content |
+|---|---|---|
+| `id` | `id` | the island: `first`, `boreal`, `dry`, `tropics`, `south`, `ice` |
+| `form` | `form` | `cave`, `stump`, `needle`, `crater`, `arch`, `tower` |
+| `climate` | `climate` | `temperate`, `boreal`, `savanna`, `tropical`, `polar` |
+| `place` | `place: Vector3` | middle of level ground of 40 × 40 m; for the cave, its threshold |
+| `toward` | `direction: Vector3` | the way it looks, level and of length 1: the hill or the landmark is behind |
+| `beach` | `beach: Vector3` | a landing for boats from which one can walk there |
+| `mark` | `mark: Vector3` | foot of the landmark; for the cave, the summit of its hill; for the crater, its middle |
+| `tall` | `tall` | height of the landmark over its foot, 0 for the cave |
+
+A world made before the sites has none, and the list is empty.
+
+### Floating ice
+
+No file lists the floes and the icebergs: `native/world/src/ice.rs` makes them from the place
+alone, the same at every visit and for everybody.
+
+- The shelves are ground, in `heights.bin`, with the biome `Ice`. `inside(x, z)` tells how far a
+  place lies behind their front, and `pack(x, z)` the share of the sea under floes.
+- Floes: the sea is cut into cells of 26 m, with one floe at most in each, more often and larger
+  where the pack is close. A floe is a polygon of nine corners with a height over the water
+  (`Floe::of`).
+- Icebergs: the same in cells of 420 m, up to about 1.7 km before the front, where the sea is deep
+  enough (`Berg::of`). Each has one of six shapes, which `berg.rs` makes, a radius, a height and a
+  turn.
+- `EmbrumeIce` gives them to the game: `floes` and `bergs` to draw a strip of the map, `floe` for
+  what lies under a place, `touch` for what stops a hull or a swimmer.
 
 ## Plants
 
@@ -68,6 +105,24 @@ finds by offset and length. The structures are in `native/world/src/flora.rs`.
 
 `ground.json` lists the layers in the order the terrain shader indexes them. `NAME_a.png` is
 colour and height; `NAME_b.png` is normal x and y, roughness and occlusion.
+
+## Movements of people
+
+`game/characters/people.motion`, made by `tools/gait.py`: `EMBMOVE1`, the length of a JSON text as
+`u32`, and the text, which names the bones, their parents and places, the open and the closed hand, and
+the clips with their first frame and their number of frames. Then, for all frames of all clips, 30 a
+second:
+
+| Part | Type | Unit |
+|---|---|---|
+| turn of each bone to its parent | 4 × `i16`, a quaternion x, y, z, w | 1/32 767 |
+| place of the pelvis from the root | 3 × `f32` | meters |
+| speed of the root sideways and ahead, and its turning | 3 × `f32` | m/s, m/s, rad/s |
+| feet that bear weight | `u8`, bit 0 the left, bit 1 the right; bit 2: poorly captured, avoided | |
+
+`native/motion` plays them. It looks about seven times a second for the captured moment that best
+goes on with the posture and the way the keys ask for, holds the resting feet where they stand, and
+bends the legs to the slope or the step under them.
 
 ## Music and voices
 

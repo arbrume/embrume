@@ -415,9 +415,20 @@ name = "embrume-godot"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "embrume-motion",
  "embrume-world",
+ "glam 0.34.4",
  "godot",
  "rayon",
+ "serde_json",
+]
+
+[[package]]
+name = "embrume-motion"
+version = "0.1.0"
+dependencies = [
+ "glam 0.34.4",
+ "serde",
  "serde_json",
 ]
 

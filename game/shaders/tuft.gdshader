@@ -10,10 +10,11 @@ void vertex() {
 	world = settle((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, MODEL_MATRIX);
 	if (!IN_SHADOW_PASS) {
 		sunny = cloud_light(foot);
-		float roof = textureLod(ground_map, foot.xz / WORLD + 0.5, 0.0).b;
+		float roof = textureLod(ground_map, on_map(foot.xz), 0.0).b;
 		open_sky = 0.12 + 0.88 * roof * roof;
 	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 }
 
 void fragment() {

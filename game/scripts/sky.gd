@@ -15,6 +15,10 @@ var wind := Vector2.ZERO
 var environment := Environment.new()
 var sun := DirectionalLight3D.new()
 var under_water := false
+## How much a cave keeps the air of the open from the eye, from 0 to 1.
+var enclosed := 0.0
+## Values that take the place of those of the weather, for checks.
+var forced := {}
 
 var _material := ShaderMaterial.new()
 var _clouds := Clouds.new()
@@ -69,10 +73,11 @@ func setup(world_seed: int) -> void:
 	add_child(sun)
 
 
-## Direction to the sun: latitude of the place, a day of late spring.
+## Direction to the sun: latitude of the place, positive in the north, on a day of late spring in both
+## halves of the world. About the equator the one season turns into the other.
 func sun_direction(latitude: float, at: float) -> Vector3:
 	var hour_angle := (at / 24.0 - 0.5) * TAU
-	var tilt := deg_to_rad(17.0)
+	var tilt := deg_to_rad(17.0 * clampf(latitude / 20.0, -1.0, 1.0))
 	var lat := deg_to_rad(latitude)
 	var up := sin(lat) * sin(tilt) + cos(lat) * cos(tilt) * cos(hour_angle)
 	var east := -cos(tilt) * sin(hour_angle)
@@ -80,9 +85,16 @@ func sun_direction(latitude: float, at: float) -> Vector3:
 	return Vector3(east, up, -north).normalized()
 
 
+## The weather at a place and an hour.
+func weather_at(x: float, z: float, at: float) -> Dictionary:
+	var out := weather.at(x, z, at)
+	out.merge(forced, true)
+	return out
+
+
 func advance(delta: float, eye: Vector3, world: EmbrumeWorld, time: float) -> void:
 	hours += delta * speed / HOUR
-	here = weather.at(eye.x, eye.z, hours)
+	here = weather_at(eye.x, eye.z, hours)
 	wind = here.wind
 	_latitude = world.latitude(eye.z).x
 	_drift += wind * 1.6 * delta * maxf(speed, 1.0)
@@ -112,7 +124,7 @@ func advance(delta: float, eye: Vector3, world: EmbrumeWorld, time: float) -> vo
 
 
 func settle(eye: Vector3) -> void:
-	here = weather.at(eye.x, eye.z, hours)
+	here = weather_at(eye.x, eye.z, hours)
 	_wetness = clampf(here.rain * 1.2, 0.0, 1.0)
 	_map_age = INF
 	_clouds.redraw()
@@ -164,7 +176,8 @@ func _air(eye: Vector3) -> void:
 	var lit := day_light()
 	var misty := smoothstep(0.15, 0.7, here.fog)
 	environment.fog_aerial_perspective = 0.85 * (1.0 - misty)
-	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.00018 * here.rain
+	environment.fog_density = 0.000014 * haze + 0.0045 * pow(here.fog, 2.0) + 0.022 * pow(here.fog, 5.0) + 0.00018 * here.rain
+	environment.fog_density *= 1.0 - enclosed
 	environment.fog_light_color = Color(0.62, 0.72, 0.84).lerp(Color(0.70, 0.74, 0.78), gloom)
 	environment.fog_light_energy = 0.9 * lit * (1.0 - 0.6 * gloom) + 0.012
 	environment.fog_sun_scatter = 0.12

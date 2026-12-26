@@ -1,10 +1,11 @@
 // The height map and what every shader reads of the world.
 #ifndef LAND
 #define LAND
+#include "res://shaders/horizon.gdshaderinc"
 
-global uniform sampler2D height_map : filter_linear, repeat_disable;
-global uniform sampler2D ground_map : filter_linear, repeat_disable;
-global uniform sampler2D weather_map : filter_linear, repeat_disable;
+global uniform sampler2D height_map : filter_linear, repeat_enable;
+global uniform sampler2D ground_map : filter_linear, repeat_enable;
+global uniform sampler2D weather_map : filter_linear, repeat_enable;
 global uniform sampler2D noise_map : filter_linear, repeat_enable;
 global uniform float weather_span;
 global uniform vec2 cloud_drift;
@@ -18,7 +19,10 @@ global uniform float wetness;
 // Height the waves run up the shores to, in meters.
 global uniform float run_up;
 
-const float WORLD = 16384.0;
+// Where a place is on the maps, which repeat in x: beyond the poles their last row goes on.
+vec2 on_map(vec2 xz) {
+	return vec2(xz.x / WORLD_WIDTH + 0.5, clamp(xz.y / WORLD_DEPTH + 0.5, 0.00025, 0.99975));
+}
 
 float hash12(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -37,6 +41,15 @@ float fractal(vec2 p) {
 	return 0.5 * value_noise(p) + 0.27 * value_noise(p * 2.03 + 17.1) + 0.15 * value_noise(p * 4.1 + 5.3) + 0.08 * value_noise(p * 8.3 + 1.7);
 }
 
+// The same with features of `size` meters, closed around the world: the last two features before the
+// seam turn into those that lead up to it from the other side.
+float fractal_around(vec2 xz, float size, vec2 from) {
+	vec2 at = vec2(wrap(xz.x), xz.y);
+	float n = fractal(at / size + from);
+	float turn = smoothstep(0.5 * WORLD_WIDTH - 2.0 * size, 0.5 * WORLD_WIDTH, at.x);
+	return turn > 0.0 ? mix(n, fractal(vec2(at.x - WORLD_WIDTH, at.y) / size + from), turn) : n;
+}
+
 vec4 catmull(float t) {
 	float a = t * t, b = a * t;
 	return 0.5 * vec4(-b + 2.0 * a - t, 3.0 * b - 5.0 * a + 2.0, -3.0 * b + 4.0 * a + t, b - a);
@@ -45,14 +58,15 @@ vec4 catmull(float t) {
 // The same Catmull-Rom surface as `Grid::sample_cubic`, which the player walks on.
 float land_height(vec2 xz) {
 	ivec2 size = textureSize(height_map, 0);
-	vec2 u = clamp((xz / WORLD + 0.5) * vec2(size) - 0.5, vec2(0.0), vec2(size) - 1.001);
-	ivec2 i = ivec2(u);
+	float apart = WORLD_WIDTH / float(size.x);
+	vec2 u = vec2(xz.x / apart - 0.5, clamp((xz.y + 0.5 * WORLD_DEPTH) / apart - 0.5, 0.0, float(size.y - 1)));
+	ivec2 i = ivec2(floor(u)) + ivec2(size.x / 2, 0);
 	vec4 wx = catmull(fract(u.x)), wz = catmull(fract(u.y));
 	float sum = 0.0;
 	for (int b = 0; b < 4; b++) {
 		vec4 row;
 		for (int a = 0; a < 4; a++) {
-			row[a] = texelFetch(height_map, clamp(i + ivec2(a - 1, b - 1), ivec2(0), size - 1), 0).r;
+			row[a] = texelFetch(height_map, ivec2((i.x + a - 1 + size.x) % size.x, clamp(i.y + b - 1, 0, size.y - 1)), 0).r;
 		}
 		sum += wz[b] * dot(row, wx);
 	}
@@ -60,21 +74,62 @@ float land_height(vec2 xz) {
 }
 
 float land_height_fast(vec2 xz) {
-	return textureLod(height_map, xz / WORLD + 0.5, 0.0).r;
+	return textureLod(height_map, on_map(xz), 0.0).r;
 }
 
 vec3 land_normal(vec2 xz, float g) {
-	vec2 uv = xz / WORLD + 0.5, d = vec2(g / WORLD, 0.0);
-	float dx = textureLod(height_map, uv + d.xy, 0.0).r - textureLod(height_map, uv - d.xy, 0.0).r;
-	float dz = textureLod(height_map, uv + d.yx, 0.0).r - textureLod(height_map, uv - d.yx, 0.0).r;
+	vec2 d = vec2(g, 0.0);
+	float dx = land_height_fast(xz + d.xy) - land_height_fast(xz - d.xy);
+	float dz = land_height_fast(xz + d.yx) - land_height_fast(xz - d.yx);
 	return normalize(vec3(-dx, 2.0 * g, -dz));
 }
 
 // Cover of the clouds over a place: what the sky draws and what shades the ground.
 float cloud_shape(vec2 xz, float cover) {
 	vec2 p = xz - cloud_drift;
-	float n = fractal(p / 2600.0) * 0.72 + 0.28 * fractal(p / 610.0 + 9.0);
+	float n = fractal_around(p, 2600.0, vec2(0.0)) * 0.72 + 0.28 * fractal_around(p, 610.0, vec2(9.0));
 	return smoothstep(0.80 - 0.68 * cover, 0.98 - 0.52 * cover, n + 0.12 * cover);
+}
+
+// The cave: x, y and z of its mouth and 1 or -1 for its side, then its way in; all 0 without one (`Cave`).
+global uniform vec4 cave_mouth;
+global uniform vec4 cave_way;
+global uniform sampler3D cave_light : filter_linear, repeat_disable;
+global uniform sampler2D cave_hole : filter_linear, repeat_disable;
+// First corner and size of the maps of the cave, as `embrume_world::cave`.
+const vec3 CAVE_LOW = vec3(-8.0, -19.0, -6.0);
+const vec3 CAVE_SIZE = vec3(92.0, 38.0, 17.0);
+
+// A place in the frame of the cave, from 0 to 1 in its box: along, aside and up.
+vec3 in_cave(vec3 at) {
+	vec2 d = at.xz - cave_mouth.xz;
+	vec3 own = vec3(dot(d, cave_way.xy), (d.y * cave_way.x - d.x * cave_way.y) * cave_mouth.w, at.y - cave_mouth.y);
+	return (own - CAVE_LOW) / CAVE_SIZE;
+}
+
+// Share of the light of the sky that comes to a place: 1 in the open.
+float daylight(vec3 at) {
+	vec3 own = in_cave(at);
+	if (cave_mouth.w == 0.0 || any(lessThan(own, vec3(0.02))) || any(greaterThan(own, vec3(0.98)))) {
+		return 1.0;
+	}
+	return textureLod(cave_light, own, 0.0).r;
+}
+
+// The sun and the moon reach no deeper than the first bend.
+float sun_in_cave(vec3 at) {
+	return smoothstep(0.01, 0.08, daylight(at));
+}
+
+// Distance of the ground of the hill to the hollow of the cave, negative where it is cut open.
+float cave_rim(vec2 xz) {
+	vec2 own = in_cave(vec3(xz.x, 0.0, xz.y)).xy;
+	if (cave_mouth.w == 0.0 || any(lessThan(own, vec2(0.0))) || any(greaterThan(own, vec2(1.0)))) {
+		return 99.0;
+	}
+	// The samples stand on the corners of the cells.
+	vec2 size = vec2(textureSize(cave_hole, 0));
+	return textureLod(cave_hole, (own * (size - 1.0) + 0.5) / size, 0.0).r;
 }
 
 // Seconds between the waves that run up a shore.
@@ -82,7 +137,7 @@ const float SURGE = 8.0;
 
 // Where a shore is in the run of its waves: the share of the wave done, and its strength.
 vec2 surge(vec2 xz) {
-	float turn = clock / SURGE + 2.2 * fractal(xz / 85.0);
+	float turn = clock / SURGE + 2.2 * fractal(vec2(wrap(xz.x), xz.y) / 85.0);
 	return vec2(fract(turn), mix(0.55, 1.0, hash12(vec2(floor(turn), 7.0))));
 }
 
@@ -93,8 +148,13 @@ float swash(vec2 now) {
 	return run_up * now.y * up * back;
 }
 
+// Where a place is on the map of the weather, as wide as the world and `weather_span` from north to south.
+vec2 on_weather(vec2 xz) {
+	return vec2(xz.x / WORLD_WIDTH + 0.5, clamp(xz.y / weather_span + 0.5, 0.006, 0.994));
+}
+
 vec4 weather_at(vec2 xz) {
-	return textureLod(weather_map, xz / weather_span + 0.5, 0.0);
+	return textureLod(weather_map, on_weather(xz), 0.0);
 }
 
 const float CLOUD_BASE = 1350.0;

@@ -23,10 +23,13 @@ static func write(game: Node, copy := "") -> bool:
 		trunks = game.woods.timber().map(func(t: Dictionary) -> Dictionary:
 			return {species = t.species, diameter = t.diameter, height = t.height, foot = _three(t.foot), way = _three(t.way), volume = t.volume}),
 		boats = crafting.boats.map(func(b: Boat) -> Dictionary:
-			return {kind = b.kind, species = b.species, at = _three(b.global_position), yaw = b.global_rotation.y}),
+			return {kind = b.kind, species = b.species, at = _three(b.global_position), yaw = b.global_rotation.y,
+				fits = b.fits.keys(), hull = b.hull, tear = b.tear, stone = b.stone, anchor = null if b.anchor == null else _three(b.anchor)}),
 		places = crafting.places.map(func(p: Dictionary) -> Dictionary:
-			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {})}),
-		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, said = game.thoughts.said,
+			return {kind = p.kind, at = _three(p.node.global_position), yaw = p.yaw, fuel = p.get("fuel", 0.0), store = p.get("store", {}), wet = p.wet, wear = p.get("wear", 0.0)}),
+		houses = crafting.building.written(), tool = player.tool, lesson = game.tutorial.step, killed = game.herds.killed, bears = game.bears.killed, said = game.thoughts.said, waiting = game.thoughts.waiting,
+		stations = game.stations.written(), known = player.known.keys(), heat = player.heat,
+		fallen = game.fallen.written(), heart = player.heart, cave = game.landscape.cave.written(), wounds = player.fighting.wounds,
 	}
 	var to := copy if copy != "" else file_of(game)
 	var file := FileAccess.open(to + ".new", FileAccess.WRITE)
@@ -74,25 +77,44 @@ static func read(game: Node, copy := "") -> bool:
 		game.woods.lay(int(t.species), t.diameter, t.height, _vector(t.foot), _vector(t.way))
 		game.woods.trunks[-1].volume = t.volume
 	for b: Dictionary in state.boats:
-		game.crafting.launch(b.kind, int(b.species), _vector(b.at), b.yaw)
+		var boat: Boat = game.crafting.launch(b.kind, int(b.species), _vector(b.at), b.yaw)
+		for what: String in b.get("fits", []):
+			Fitting.fit(boat, what)
+		boat.hull = b.get("hull", 0.0)
+		boat.tear = b.get("tear", 0.0)
+		boat.stone = b.get("stone", false)
+		if b.get("anchor") != null:
+			boat.drop(_vector(b.anchor))
 	for p: Dictionary in state.places:
 		if Furniture.ALL.has(p.kind):
-			game.crafting.put(p.kind, _vector(p.at), p.yaw, {fuel = p.fuel, store = p.store} if p.has("fuel") else {})
+			game.crafting.put(p.kind, _vector(p.at), p.yaw, {fuel = p.fuel, store = p.store, wet = p.get("wet", 0.0), wear = p.get("wear", 0.0)} if p.has("fuel") else {})
 	game.crafting.building.restore(state.get("houses", []))
 	player.tool = state.get("tool", "axe")
+	game.stations.restore(state.get("stations", {}))
+	for key: String in state.get("known", []):
+		player.known[key] = true
+	player.heat = state.get("heat", 0.0)
+	game.storm.forget()
+	game.fallen.restore(state.get("fallen", []))
+	player.heart = state.get("heart", 0.0)
+	player.fighting.wounds = state.get("wounds", 0.0)
 	game.tutorial.step = int(state.get("lesson", -1))
 	game.herds.killed = state.get("killed", {})
+	game.bears.killed = state.get("bears", {})
+	game.landscape.cave.restore(state.get("cave", {}))
 	# A game from before the voice has its waking behind it.
 	game.thoughts.said.assign(state.get("said", Thoughts.WAKING))
+	game.thoughts.waiting.assign(state.get("waiting", []))
 	game.crafting.home = _vector(state.home)
 	if int(state.aboard) >= 0:
 		player.board(game.crafting.boats[int(state.aboard)])
-	game.hud.explored.set_data(128, 128, false, Image.FORMAT_L8, Marshalls.base64_to_raw(state.explored))
+	game.hud.explored.set_data(256, 128, false, Image.FORMAT_L8, Marshalls.base64_to_raw(state.explored))
 	return true
 
 
 static func _three(v: Vector3) -> Array:
-	return [v.x, v.y, v.z]
+	var at := Crossing.true_place(v)
+	return [at.x, at.y, at.z]
 
 
 static func _vector(a: Array) -> Vector3:

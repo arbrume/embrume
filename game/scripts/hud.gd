@@ -3,6 +3,8 @@ class_name Hud
 extends CanvasLayer
 
 const INK := Color(0.95, 0.94, 0.90)
+## Colour of the current on the compass.
+const STREAM := Color(0.45, 0.90, 0.70)
 const SHADE := Color(0.05, 0.07, 0.08, 0.62)
 
 var player: Player
@@ -29,6 +31,15 @@ var _marker := Polygon2D.new()
 var _explored_texture: ImageTexture
 var _dial := Control.new()
 var builder: Builder
+var fallen: Fallen
+var stations: Stations
+## Marks on the map: where bundles lie.
+var _marks := Control.new()
+var _wounds := ColorRect.new()
+## The last place that the castaway could tell on the map.
+var _known := Vector3.INF
+## What helps or ails the castaway.
+var _state := Label.new()
 var _bar := PanelContainer.new()
 var _bar_lines: Array[Label] = []
 var _tools := Label.new()
@@ -42,7 +53,7 @@ func setup(who: Player, air: Sky3D, land: Landscape, craft: Crafting) -> void:
 	sky = air
 	landscape = land
 	crafting = craft
-	explored = Image.create(128, 128, false, Image.FORMAT_L8)
+	explored = Image.create(256, 128, false, Image.FORMAT_L8)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,6 +102,11 @@ func _build_gauges(root: Control) -> void:
 		row.add_child(label)
 		row.add_child(bar)
 		column.add_child(row)
+		if g[0] == "health":
+			# What wounds take away is struck out from the right.
+			_wounds.color = Color(0.20, 0.03, 0.03, 0.85)
+			_wounds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.add_child(_wounds)
 		_gauges[g[0]] = bar
 
 
@@ -162,8 +178,25 @@ func _draw_dial() -> void:
 	var long := clampf(5.0 + sky.wind.length() * 0.9, 6.0, 20.0)
 	var color := Color(0.60, 0.82, 0.95)
 	_dial.draw_line(-to * long, to * long, color, 2.5, true)
+	_arrow(to, long, color)
+	var stream := _stream()
+	if absf(stream) > 0.1:
+		var along := Vector2(signf(stream), 0).rotated(turn)
+		var reach := clampf(8.0 + absf(stream) * 4.0, 8.0, 20.0)
+		for k: float in [-3.0, 3.0]:
+			var beside := Vector2(-along.y, along.x) * k
+			_dial.draw_line(beside - along * reach, beside + along * reach, STREAM, 1.5, true)
+		_arrow(along, reach, STREAM)
+
+
+func _arrow(to: Vector2, long: float, color: Color) -> void:
 	var side := Vector2(-to.y, to.x)
 	_dial.draw_colored_polygon(PackedVector2Array([to * (long + 6), to * long + side * 5, to * long - side * 5]), color)
+
+
+## Current that carries the player, towards the east; 0 on land.
+func _stream() -> float:
+	return landscape.current(player.position).x if player.boat or player.swimming else 0.0
 
 
 func _panel_at(root: Control, panel: PanelContainer, inside: Control) -> void:
@@ -197,9 +230,14 @@ func _build_bar(root: Control) -> void:
 	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_bar.offset_bottom = -26
+	_state = _label(15)
+	_state.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_state.position = Vector2(28, -304)
+	_state.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(_state)
 	_tools = _label(15)
 	_tools.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_tools.position = Vector2(28, -262)
+	_tools.position = Vector2(28, -276)
 	_tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_tools)
 
@@ -229,8 +267,8 @@ func teach(title: String, text: String) -> void:
 
 func _build_map(root: Control) -> void:
 	_map.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_map.size = Vector2(960, 960)
-	_map.position += Vector2(-480, -480)
+	_map.size = Vector2(1840, 920)
+	_map.position += Vector2(-920, -460)
 	_map.texture = ImageTexture.create_from_image(landscape.world.map_image())
 	_map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var material := ShaderMaterial.new()
@@ -241,8 +279,63 @@ func _build_map(root: Control) -> void:
 	_map.visible = false
 	_marker.polygon = PackedVector2Array([Vector2(0, -11), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)])
 	_marker.color = Color(0.85, 0.2, 0.12)
+	_marks.draw.connect(_draw_marks)
+	_map.add_child(_marks)
 	_map.add_child(_marker)
 	root.add_child(_map)
+
+
+## What helps or ails the castaway now, in some words each.
+func _states() -> Array[String]:
+	var out: Array[String] = []
+	if player.fighting.wounds > 5.0:
+		out.append("Wounded" + ("   [4] bandage" if player.has("bandage") else "   [4] salve" if player.has("salve") else ""))
+	if player.heat > 35.0:
+		out.append("Hot, %d %%" % roundi(player.heat))
+	if player.heart > 0.0:
+		out.append("Heartened, %d min" % ceili(player.heart / 60.0))
+	return out
+
+
+## Where a place of the world is on the map.
+func on_map(at: Vector3) -> Vector2:
+	return _share(at) * _map.size
+
+
+## Stations seen, boats with a pennant, the place that the stone table told of, and a small cairn with its day for every bundle.
+func _draw_marks() -> void:
+	var font := ThemeDB.fallback_font
+	var ink := Color(0.24, 0.12, 0.10)
+	var paper := Color(0.95, 0.92, 0.84)
+	var signs: Array = []
+	for kind: String in stations.all:
+		if stations.all[kind].known:
+			signs.append([on_map(stations.all[kind].at), Graph.STATIONS[kind].name, ink])
+	for boat: Boat in crafting.boats:
+		if boat.fits.has("pennant"):
+			signs.append([on_map(boat.global_position), Boat.KINDS[boat.kind].name, Color(0.72, 0.08, 0.06)])
+	for s: Array in signs:
+		var rim := PackedVector2Array([s[0] + Vector2(0, -8), s[0] + Vector2(8, 0), s[0] + Vector2(0, 8), s[0] + Vector2(-8, 0)])
+		_marks.draw_colored_polygon(rim, paper)
+		_marks.draw_colored_polygon(Transform2D(0.0, Vector2(0.65, 0.65), 0.0, s[0] * 0.35) * rim, s[2])
+		_marks.draw_string_outline(font, s[0] + Vector2(12, 5), s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, paper)
+		_marks.draw_string(font, s[0] + Vector2(12, 5), s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, s[2])
+	if landscape.cave.clue != null:
+		var there := on_map(landscape.cave.clue)
+		_marks.draw_arc(there, 17.0, 0, TAU, 40, Color(0.95, 0.92, 0.84), 5.0, true)
+		_marks.draw_arc(there, 17.0, 0, TAU, 40, Color(0.72, 0.16, 0.10), 2.5, true)
+		_marks.draw_string_outline(font, there + Vector2(-7, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, 7, Color(0.95, 0.92, 0.84))
+		_marks.draw_string(font, there + Vector2(-7, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color(0.72, 0.16, 0.10))
+	for m in fallen.markers:
+		var at := on_map(m.at)
+		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:
+			_marks.draw_circle(at + stone[0], stone[1] + 1.5, Color(0.95, 0.92, 0.84))
+		for stone: Array in [[Vector2(-5, 3), 4.5], [Vector2(5, 3), 4.5], [Vector2(0, -3), 4.0]]:
+			_marks.draw_circle(at + stone[0], stone[1], Color(0.24, 0.20, 0.18))
+		_marks.draw_line(at + Vector2(0, -5), at + Vector2(0, -19), Color(0.24, 0.20, 0.18), 1.5, true)
+		_marks.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -19), at + Vector2(10, -16), at + Vector2(0, -12)]), Color(0.72, 0.16, 0.10))
+		_marks.draw_string_outline(font, at + Vector2(13, 6), "Day %d" % m.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.95, 0.92, 0.84))
+		_marks.draw_string(font, at + Vector2(13, 6), "Day %d" % m.day, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.24, 0.12, 0.10))
 
 
 func say(text: String) -> void:
@@ -289,15 +382,22 @@ func open_map(open: bool) -> void:
 		_explored_texture.update(explored)
 
 
+## Where the player is on the chart, from its north-west corner to `(1, 1)`.
+func _share(at: Vector3) -> Vector2:
+	return Vector2(EmbrumeWorld.wrap(at.x), at.z) / EmbrumeWorld.size() + Vector2(0.5, 0.5)
+
+
 func _explore() -> void:
-	var at := Vector2(player.position.x, player.position.z) / 16384.0 * 128.0 + Vector2(64, 64)
+	var at := _share(player.position) * Vector2(256, 128)
 	# From a height one sees farther.
 	var reach := 5.0 + clampf(player.position.y / 60.0, 0.0, 9.0)
 	for j in range(maxi(int(at.y - reach), 0), mini(int(at.y + reach) + 1, 128)):
-		for i in range(maxi(int(at.x - reach), 0), mini(int(at.x + reach) + 1, 128)):
+		for i in range(int(at.x - reach), int(at.x + reach) + 1):
 			var share := 1.0 - smoothstep(reach * 0.6, reach, at.distance_to(Vector2(i + 0.5, j + 0.5)))
-			if share > explored.get_pixel(i, j).r:
-				explored.set_pixel(i, j, Color(share, share, share))
+			# The chart goes around the world.
+			var column := posmod(i, 256)
+			if share > explored.get_pixel(column, j).r:
+				explored.set_pixel(column, j, Color(share, share, share))
 
 
 func advance(delta: float) -> void:
@@ -312,14 +412,20 @@ func advance(delta: float) -> void:
 			_bar_lines[k].text = words[k]
 	var owned: Array[String] = []
 	for k in Player.TOOLS.size():
-		if player.has(Player.TOOLS[k]):
-			var name: String = Items.ALL[Player.TOOLS[k]].name
+		if player.owns(Player.TOOLS[k]):
+			var name: String = Items.ALL[("bronze_" if player.bronze(Player.TOOLS[k]) else "") + Player.TOOLS[k]].name
 			owned.append("[%d] %s" % [k + 1, name if player.held() != Player.TOOLS[k] else "▸" + name + "◂"])
 	_tools.text = "   ".join(owned)
 	_tools.visible = not builder.active
 	var offer := {} if builder.active else player.offer()
 	var action := "[E]  " if offer.has("act") else ""
-	_hint.text = "" if bag_open or map_open or offer.is_empty() else action + offer.text
+	var mend := Mending.offer(player)
+	var hints: Array[String] = []
+	if not offer.is_empty():
+		hints.append(action + offer.text)
+	if not mend.is_empty():
+		hints.append(("[G]  " if mend.has("act") else "") + mend.text)
+	_hint.text = "" if bag_open or map_open else "\n".join(hints)
 	var here: Dictionary = sky.here
 	var clock := fposmod(sky.hours, 24.0)
 	var words := "Fair" if here.cover < 0.3 else "Scattered clouds" if here.cover < 0.6 else "Overcast"
@@ -327,6 +433,8 @@ func advance(delta: float) -> void:
 		words = "Heavy rain" if here.rain > 6.0 else "Rain"
 	if here.fog > 0.4:
 		words = "Fog"
+	if sky.wind.length() > Storm.RISING:
+		words = "Storm" if sky.wind.length() > 18.0 else "Gale"
 	_air.text = "Day %d, %02d:%02d\n%s\n%.0f °C, feels like %.0f °C\nWind %.0f m/s from %s\n%.0f hPa" % [
 		int(sky.hours / 24.0) + 1, int(clock), int(fposmod(clock * 60.0, 60.0)), words,
 		here.temperature - EmbrumeWorld.lapse() * maxf(player.position.y, 0.0), player.felt, sky.wind.length(), _compass(here.bearing), here.pressure]
@@ -336,14 +444,34 @@ func advance(delta: float) -> void:
 		_boat.text = "%s\n%.1f knots" % [kind.name, boat.speed_knots()]
 		if kind.sail > 0.0:
 			_boat.text += "\nSail %d %%  [R hoist, F lower]\nWind at %d° from the bow" % [roundi(boat.sail * 100.0), roundi(boat.wind_angle())]
+		var stream := _stream()
+		if absf(stream) > 0.1:
+			_boat.text += "\nCurrent %.1f knots to the %s" % [absf(stream) * 1.944, "east" if stream > 0.0 else "west"]
 		if boat.bilge > 5.0:
 			_boat.text += "\nWater in the hull: %d kg" % roundi(boat.bilge)
+		if boat.hull > 0.05:
+			_boat.text += "\nHull %d %% damaged" % roundi(boat.hull * 100.0)
+		if boat.tear > 0.05:
+			_boat.text += "\nSail %d %% torn" % roundi(boat.tear * 100.0)
+		if boat.anchor != null:
+			_boat.text += "\nAt anchor  [C weigh]"
+		elif boat.stone or player.has("anchor"):
+			_boat.text += "\n[C cast the anchor]"
 	else:
 		_boat.text = ""
+	var room: Vector2 = _gauges.health.size
+	_wounds.size = Vector2(room.x * player.fighting.wounds / 100.0, room.y)
+	_wounds.position = Vector2(room.x - _wounds.size.x, 0)
+	_state.text = "   ".join(_states())
 	_dial.queue_redraw()
-	_explore()
+	if here.fog < 0.55 or _known == Vector3.INF:
+		_explore()
+		_known = player.position
 	if map_open:
-		_marker.position = (Vector2(player.position.x, player.position.z) / 16384.0 + Vector2(0.5, 0.5)) * _map.size
+		# In a thick fog one knows only where one was before it.
+		_marker.modulate.a = 1.0 if here.fog < 0.55 else 0.45
+		_marker.position = on_map(_known)
+		_marks.queue_redraw()
 		_marker.rotation = -player.camera.global_rotation.y
 
 

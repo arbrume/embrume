@@ -4,7 +4,7 @@ use rayon::prelude::*;
 use serde::Serialize;
 
 use crate::climate::{Climate, humidity};
-use crate::grid::{Grid, SIZE, fbm, smoothstep, to_world};
+use crate::grid::{DEPTH, Grid, fbm, smoothstep, to_x, to_z, wrap};
 use crate::terrain::{accumulate, drainage};
 
 /// Mean flow from which a stream is drawn, in cubic meters per second.
@@ -21,7 +21,7 @@ pub struct Stream {
 /// Water on and in the ground.
 pub struct Water {
     pub streams: Vec<Stream>,
-    /// Topographic wetness index, about 3 on crests to 15 on valley floors, 2 048 samples.
+    /// Topographic wetness index, about 3 on crests to 15 on valley floors, 4 096 columns.
     pub wetness: Grid,
 }
 
@@ -40,14 +40,14 @@ fn depth(q: f32) -> f32 {
 
 /// Cuts streams, valley floors and beaches into `h` and returns the streams.
 pub fn shape(h: &mut Grid, climate: &Climate, seed: u32) -> Water {
-    let coarse = h.reduced(h.n / 2048);
-    let (n, cell) = (coarse.n, coarse.cell());
+    let coarse = h.reduced(h.n / 4096);
+    let (n, cell, cells) = (coarse.n, coarse.cell(), coarse.v.len());
     let d = drainage(&coarse, 0.0);
     let runoff = |k: usize| {
         if coarse.v[k] <= 0.0 {
             return 0.0;
         }
-        let (x, z) = (to_world(k % n, cell), to_world(k / n, cell));
+        let (x, z) = (to_x(k % n, cell), to_z(k / n, cell));
         let (t, p) = (climate.temperature.sample(x, z), climate.rain.sample(x, z));
         // Budyko (1974): the share of the rain that the climate evaporates.
         let phi = 1.0 / humidity(t, p).max(0.05);
@@ -60,7 +60,7 @@ pub fn shape(h: &mut Grid, climate: &Climate, seed: u32) -> Water {
 
     // Bed of every cell: that of the stream it drains to, and its height above it.
     let mut bed = coarse.v.clone();
-    let mut size = vec![0.0_f32; n * n];
+    let mut size = vec![0.0_f32; cells];
     for &k in &d.order {
         let (k, r) = (k as usize, d.receiver[k as usize] as usize);
         if coarse.v[k] <= 0.0 {
@@ -82,7 +82,7 @@ pub fn shape(h: &mut Grid, climate: &Climate, seed: u32) -> Water {
     carve(h, &streams);
     let wetness = Grid {
         n,
-        v: (0..n * n)
+        v: (0..cells)
             .into_par_iter()
             .map(|k| {
                 let [gx, gz] = coarse.gradient(k % n, k / n);
@@ -100,7 +100,7 @@ fn flatten(h: &mut Grid, bed: &Grid, size: &Grid, relief: &Grid, seed: u32) {
     // Open shores are cut into cliffs, sheltered ones keep their sand.
     let sea = relief.reduced(8).map(|v| f32::from(v < 0.0)).blurred(40);
     h.v.par_iter_mut().enumerate().for_each(|(k, y)| {
-        let (x, z) = (to_world(k % n, cell), to_world(k / n, cell));
+        let (x, z) = (to_x(k % n, cell), to_z(k / n, cell));
         let q = size.sample(x, z);
         if *y > 0.0 && q > 0.0 {
             let floor = 3.0 + 22.0 * q.powf(0.45);
@@ -110,7 +110,7 @@ fn flatten(h: &mut Grid, bed: &Grid, size: &Grid, relief: &Grid, seed: u32) {
                 *y = b + above * above / floor;
             }
         }
-        let open = sea.sample(x, z) + 0.35 * fbm(x / 700.0, z / 700.0, 3, seed ^ 51);
+        let open = sea.sample(x, z) + 0.35 * fbm(x, z, 700.0, 3, seed ^ 51);
         let reach = 7.0 * (1.0 - smoothstep(0.45, 0.8, open));
         if reach > 0.1 && y.abs() < reach {
             *y *= 0.12 + 0.88 * (y.abs() / reach);
@@ -122,8 +122,8 @@ fn flatten(h: &mut Grid, bed: &Grid, size: &Grid, relief: &Grid, seed: u32) {
 fn trace(order: &[u32], receiver: &[u32], flow: &[f32], coarse: &Grid, h: &Grid) -> Vec<Stream> {
     let (n, cell) = (coarse.n, coarse.cell());
     let is_stream = |k: usize| flow[k] > STREAM && coarse.v[k] > 0.0;
-    let mut feeders = vec![0u8; n * n];
-    for k in (0..n * n).filter(|k| is_stream(*k)) {
+    let mut feeders = vec![0u8; coarse.v.len()];
+    for k in (0..coarse.v.len()).filter(|k| is_stream(*k)) {
         let r = receiver[k] as usize;
         feeders[r] = feeders[r].saturating_add(u8::from(r != k));
     }
@@ -153,9 +153,11 @@ fn trace(order: &[u32], receiver: &[u32], flow: &[f32], coarse: &Grid, h: &Grid)
     streams
 }
 
-/// The cells of a reach as a smooth line whose water never flows up.
+/// The cells of a reach as a smooth line whose water never flows up. A line that crosses the
+/// seam goes on beyond it, instead of coming back around the world.
 fn smooth(cells: &[usize], flow: &[f32], n: usize, cell: f32, h: &Grid) -> Stream {
-    let mut line: Vec<[f32; 2]> = cells.iter().map(|k| [to_world(k % n, cell), to_world(k / n, cell)]).collect();
+    let from = to_x(cells[0] % n, cell);
+    let mut line: Vec<[f32; 2]> = cells.iter().map(|k| [from + wrap(to_x(k % n, cell) - from), to_z(k / n, cell)]).collect();
     for _ in 0..4 {
         let old = line.clone();
         for i in 1..line.len() - 1 {
@@ -188,17 +190,17 @@ fn carve(h: &mut Grid, streams: &[Stream]) {
             let p: [f32; 4] = std::array::from_fn(|c| a[c] + (b[c] - a[c]) * t);
             let q = ((p[3] - WIDTH[0]) / WIDTH[1]).powi(2);
             let (half, bank) = (p[3] * 0.5 + 1.0, p[3] * 0.5 + 9.0);
-            let (ci, cj) = ((p[0] + SIZE * 0.5) / cell - 0.5, (p[2] + SIZE * 0.5) / cell - 0.5);
+            let (ci, cj) = (p[0] / cell - 0.5 + n as f32 * 0.5, (p[2] + DEPTH * 0.5) / cell - 0.5);
             let r = (bank / cell).ceil() as i32;
             for dj in -r..=r {
                 for di in -r..=r {
                     let (i, j) = (ci.round() as i32 + di, cj.round() as i32 + dj);
-                    if i < 0 || j < 0 || i >= n as i32 || j >= n as i32 {
+                    if j < 0 || j >= n as i32 / 2 {
                         continue;
                     }
                     let away = ((i as f32 - ci) * cell).hypot((j as f32 - cj) * cell);
                     let limit = p[1] - depth(q) + 5.0 * smoothstep(half, bank, away) + if away > bank { 1.0e6 } else { 0.0 };
-                    let y = &mut h.v[j as usize * n + i as usize];
+                    let y = &mut h.v[j as usize * n + i.rem_euclid(n as i32) as usize];
                     *y = y.min(limit);
                 }
             }

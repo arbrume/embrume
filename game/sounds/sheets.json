@@ -16,5 +16,8 @@
  "song_woodpecker": 3.55,
  "chop": 0.6,
  "twig": 0.2,
- "fall": 3.5
+ "fall": 3.5,
+ "hit": 0.4,
+ "crack": 1.1,
+ "tear": 1.0
 }

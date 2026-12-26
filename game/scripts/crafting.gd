@@ -7,6 +7,8 @@ signal said(text: String)
 signal opened(place: Dictionary)
 ## A boat was made from the bag.
 signal launched
+## Food was cooked or smoked at a place.
+signal cooked(at: Vector3)
 ## The castaway lies down on a bed for the night.
 signal resting(bed: Dictionary)
 
@@ -18,7 +20,11 @@ var boats: Array[Boat] = []
 var places: Array[Dictionary] = []
 ## Where the castaway wakes after dying.
 var home := Vector3.ZERO
+## Where they wake while no bed and no lean-to stands.
+var beach := Vector3.ZERO
 var building := Building.new()
+var storm: Storm
+var stations: Stations
 
 var _clock := INF
 var _covered := {}
@@ -30,11 +36,19 @@ func setup() -> void:
 
 
 func can_make(recipe: Dictionary) -> String:
+	if recipe.get("place", "") == "land" and landscape.cave.near(player.position):
+		return "not in the cave"
 	for key: String in recipe.needs:
 		if not player.has(key, recipe.needs[key]):
 			return "missing: " + Items.ALL[key].name.to_lower()
 	if recipe.has("any") and _any(recipe.any) == "":
 		return "missing: " + recipe.any
+	if recipe.has("tool") and not player.has(recipe.tool):
+		return "needs a " + Items.ALL[recipe.tool].name.to_lower()
+	if recipe.has("boats") and Fitting.fits(recipe, self) == null:
+		return "needs a boat close by that has none yet: " + " or ".join(recipe.boats.map(func(k: String) -> String: return Boat.KINDS[k].name.to_lower()))
+	if recipe.has("hours"):
+		return stations.problem(recipe.by, player.position)
 	if recipe.has("by") and not workshop(recipe.by):
 		return "needs a %s nearby" % Furniture.ALL[recipe.by].name.to_lower()
 	if recipe.has("fire") and fire_heat(player.position) <= 0.05:
@@ -74,9 +88,14 @@ func needs_of(recipe: Dictionary, times := 1) -> Array[Dictionary]:
 		for t in _timber(recipe):
 			sum += t.volume
 		out.append({icon = "timber", name = "Felled trunks nearby", have = "%.1f / %.1f m³" % [sum, recipe.timber], met = sum >= recipe.timber})
+	if recipe.has("tool"):
+		out.append(_counted(recipe.tool, Items.ALL[recipe.tool].name + ", kept", player.bag.get(recipe.tool, 0), 1))
+	if recipe.has("boats"):
+		var there := Fitting.fits(recipe, self) != null
+		out.append({icon = recipe.boats[-1], name = "A boat close by, without one", have = "yes" if there else "no", met = there})
 	if recipe.has("by"):
-		var near := workshop(recipe.by)
-		out.append({icon = recipe.by, name = Furniture.ALL[recipe.by].name + " nearby", have = "yes" if near else "no", met = near})
+		var near := stations.problem(recipe.by, player.position) == "" if recipe.has("hours") else workshop(recipe.by)
+		out.append({icon = recipe.by, name = Items.work(recipe.by) + (", ready" if recipe.has("hours") else " nearby"), have = "yes" if near else "no", met = near})
 	if recipe.has("fire"):
 		var warm := fire_heat(player.position) > 0.05
 		out.append({icon = "campfire", name = "Burning fire nearby", have = "yes" if warm else "no", met = warm})
@@ -94,9 +113,11 @@ static func _counted(key: String, name: String, have: int, need: int) -> Diction
 func most(recipe: Dictionary) -> int:
 	if can_make(recipe) != "":
 		return 0
-	if recipe.has("place"):
+	if recipe.has("place") or recipe.has("boats"):
 		return 1
 	var count := _sum(recipe.any) if recipe.has("any") else 999
+	if recipe.has("hours"):
+		count = Graph.STATIONS[recipe.by].batch
 	for key: String in recipe.needs:
 		count = mini(count, player.bag.get(key, 0) / recipe.needs[key])
 	return count
@@ -115,11 +136,25 @@ func make(recipe: Dictionary, times := 1) -> void:
 	if problem != "":
 		said.emit(recipe.name + ": " + problem)
 		return
+	if recipe.has("hours"):
+		_load(recipe, mini(times, most(recipe)))
+		return
 	var made := 0
 	for k in mini(times, most(recipe)):
 		made += _make_one(recipe)
+	if recipe.get("group", "") == "Food":
+		cooked.emit(player.position)
 	landscape.sounds.chop()
 	said.emit("Made: " + ("%d × " % made if made > 1 else "") + recipe.name.to_lower())
+
+
+## Loads a station, which gives the things back after some hours.
+func _load(recipe: Dictionary, times: int) -> void:
+	for key: String in recipe.needs:
+		player.gain(key, -recipe.needs[key] * times)
+	stations.fill(recipe.by, recipe, times * int(recipe.makes))
+	landscape.sounds.pick()
+	said.emit("%s: %d × %s in %d hours." % [Items.work(recipe.by), times * int(recipe.makes), recipe.name.to_lower(), roundi(recipe.hours)])
 
 
 ## Makes a thing once and tells how many came of it.
@@ -130,10 +165,13 @@ func _make_one(recipe: Dictionary) -> int:
 		player.gain(used, -1)
 		# A portion is about 350 g; a spit loses none of it to the embers.
 		count = maxi(roundi(Items.ALL[used].mass / 0.35), 1)
-	if recipe.has("fire") and workshop("spit"):
+	if recipe.get("group", "") == "Food" and recipe.has("fire") and workshop("spit"):
 		count += 1
 	for key: String in recipe.needs:
 		player.gain(key, -recipe.needs[key])
+	if recipe.has("boats"):
+		Fitting.fit(Fitting.fits(recipe, self), recipe.key)
+		return 1
 	match recipe.get("place", ""):
 		"":
 			player.gain(recipe.key, count)
@@ -194,6 +232,7 @@ func launch(kind: String, species: int, at: Vector3, yaw: float) -> Boat:
 	add_child(boat)
 	boat.setup(kind, species, landscape, sky)
 	boat.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	boat.said.connect(said.emit)
 	boats.append(boat)
 	return boat
 
@@ -219,11 +258,26 @@ func put(kind: String, at: Vector3, yaw: float, more := {}) -> Dictionary:
 		place.store = {}
 		for key: String in more.get("store", {}):
 			place.store[key] = int(more.store[key])
+	place.wet = float(more.get("wet", 0.0))
+	if more.get("wear", 0.0) > 0.0:
+		set_wear(place, more.wear)
 	if kind == "shelter":
 		home = at + Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.0)
 	places.append(place)
 	_covered.clear()
 	return place
+
+
+## The place by the last bed or lean-to that still stands, or the first beach.
+func waking_place() -> Vector3:
+	var beds := places.filter(func(p: Dictionary) -> bool: return p.kind == "shelter" or p.kind == "bed")
+	if beds.any(func(p: Dictionary) -> bool: return p.node.global_position.distance_to(home) < 2.0):
+		return home
+	home = beach
+	if not beds.is_empty():
+		var last: Node3D = beds[-1].node
+		home = last.global_transform * (Vector3(0, 0, 1.0) if beds[-1].kind == "shelter" else Vector3(0.9, 0, 0))
+	return home
 
 
 ## Burns the fires down with the hours; rain eats those without a roof.
@@ -232,7 +286,7 @@ func advance() -> void:
 	_clock = sky.hours
 	for p in places:
 		if p.has("fuel"):
-			var drowned: bool = sky.here.get("rain", 0.0) > 0.5 and p.fuel > 0.0 and not _roofed(p)
+			var drowned: bool = sky.here.get("rain", 0.0) > 0.5 and p.fuel > 0.0 and not roofed(p)
 			p.fuel = maxf(p.fuel - past * (1.6 if drowned else 1.0), 0.0)
 			p.node.get_node("burning").visible = p.fuel > 0.0
 	# Shadows of a fire draw all that stands about it six times: only the closest one casts them.
@@ -246,9 +300,10 @@ func advance() -> void:
 		closest.get_node("burning/light").shadow_enabled = true
 
 
-func _roofed(place: Dictionary) -> bool:
-	if not place.has("roofed") or building.houses.size() + places.size() != place.seen:
-		place.seen = building.houses.size() + places.size()
+## Whether a thing stands under the roof of a building.
+func roofed(place: Dictionary) -> bool:
+	if not place.has("roofed") or building.changes != place.seen:
+		place.seen = building.changes
 		place.roofed = building.cover(place.node.global_position).roof
 	return place.roofed
 
@@ -260,13 +315,15 @@ func fire_heat(at: Vector3) -> float:
 		var warms: float = Furniture.ALL[p.kind].get("warms", 0.0)
 		if warms > 0.0 and p.fuel > 0.0:
 			heat = maxf(heat, 1.0 - smoothstep(warms * 0.25, warms, p.node.global_position.distance_to(at)))
-	return heat
+	return maxf(heat, stations.warmth(at))
 
 
 ## What keeps the weather off a place: a roof or not, and the share of the wind that is stopped.
 func cover(at: Vector3) -> Dictionary:
 	if _covered.is_empty() or _covered.at.distance_squared_to(at) > 0.1 or Time.get_ticks_msec() > _covered.until:
 		_covered = building.cover(at)
+		if landscape.cave.holds(at):
+			_covered = {roof = true, walls = 1.0 - 0.8 * landscape.cave.daylight(at)}
 		if in_lean_to(at):
 			_covered = {roof = true, walls = maxf(_covered.walls, 0.88)}
 		_covered.at = at
@@ -304,6 +361,13 @@ func thing(eye: Vector3, forward: Vector3) -> Dictionary:
 ## What the action key does with a thing: a text, and an action when there is one.
 func offer(p: Dictionary) -> Dictionary:
 	var what: Dictionary = Furniture.ALL[p.kind]
+	if p.has("fuel") and p.wet > 0.0 and p.fuel <= 0.0:
+		if storm and storm.too_wild(p):
+			return {text = "%s — put out by the storm, and nothing burns in this" % what.name}
+		return {text = "%s — put out by the storm: light it again" % what.name, act = func() -> void:
+			p.fuel = p.wet
+			p.wet = 0.0
+			landscape.sounds.pick()}
 	if p.has("fuel"):
 		var burns := "%s — burns %d h more" % [what.name, ceili(p.fuel)] if p.fuel > 0.0 else "%s — burnt out" % what.name
 		var room := floori((what.most - p.fuel) / what.stick)
@@ -328,8 +392,25 @@ func feed(p: Dictionary) -> void:
 	var what: Dictionary = Furniture.ALL[p.kind]
 	var count := mini(mini(floori((what.most - p.fuel) / what.stick), 4), player.bag.get("stick", 0))
 	player.gain("stick", -count)
-	p.fuel += count * what.stick
+	p.fuel += count * what.stick + p.wet
+	p.wet = 0.0
 	landscape.sounds.pick()
+
+
+## Marks a thing as worn by storms, from 0 to 1, and shows it.
+func set_wear(p: Dictionary, worn: float) -> void:
+	p.wear = clampf(worn, 0.0, 1.0)
+	p.node.basis = Basis(Vector3.UP, p.yaw) * Basis.from_euler(Vector3(-0.10 * p.wear, 0, 0.16 * p.wear))
+	for part in p.node.get_children():
+		if part is MeshInstance3D:
+			part.set_instance_shader_parameter("wear", p.wear)
+
+
+## A thing that a storm took: nothing of it comes back.
+func lose(p: Dictionary) -> void:
+	p.node.queue_free()
+	places.erase(p)
+	_covered.clear()
 
 
 ## Takes a thing away: what it was made of and what it held come back to the bag, but not the
@@ -398,7 +479,8 @@ func sleep() -> void:
 	sky.hours += slept
 	sky.settle(player.position)
 	player.food = maxf(player.food - slept * 1.6, 5.0)
-	player.health = minf(player.health + 30.0, 100.0)
+	player.fighting.rest(minf(slept * 0.08, 0.75))
+	player.health = minf(player.health + 30.0, player.fighting.most())
 	player.stamina = 100.0
 	player.warmth = maxf(player.warmth, 55.0)
 	player.soaked = 0.0

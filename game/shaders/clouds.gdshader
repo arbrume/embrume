@@ -9,7 +9,7 @@ render_mode unshaded, blend_disabled;
 uniform sampler3D cloud_noise : repeat_enable, filter_linear;
 uniform vec3 moon_direction = vec3(0.0, 1.0, 0.0);
 // The moment drawn: all the strips of a panorama must show the same.
-uniform sampler2D weather : filter_linear, repeat_disable;
+uniform sampler2D weather : filter_linear, repeat_enable;
 uniform vec3 eye;
 uniform vec3 light_direction;
 uniform vec2 drift;
@@ -17,6 +17,9 @@ uniform float moment;
 uniform vec2 panorama_size;
 
 const float BASE = 1350.0;
+// Sides of the noises, about 1900 and 430 m: a whole number of them goes around the world.
+const float WIDE = WORLD_WIDTH / 17.0;
+const float SMALL = WORLD_WIDTH / 76.0;
 
 float cloud_density(vec3 p, vec4 w, bool detailed) {
 	float cover = w.r, layer = w.g;
@@ -33,10 +36,10 @@ float cloud_density(vec3 p, vec4 w, bool detailed) {
 	if (body <= 0.0) {
 		return 0.0;
 	}
-	float n = texture(cloud_noise, q / 1900.0).r;
+	float n = texture(cloud_noise, q / WIDE).r;
 	body = clamp((body - (1.0 - n) * mix(0.95, 0.6, layer)) / 0.35, 0.0, 1.0);
 	if (detailed && body > 0.0) {
-		float small = texture(cloud_noise, q / 430.0 + vec3(0.0, -moment * 0.004, 0.0)).g;
+		float small = texture(cloud_noise, q / SMALL + vec3(0.0, -moment * 0.004, 0.0)).g;
 		body = clamp(body - (1.0 - small) * 0.42 * (1.0 - body * 0.6), 0.0, 1.0);
 	}
 	return body * 0.045 * mix(1.0, 1.4, layer);
@@ -47,11 +50,7 @@ float henyey(float mu, float g) {
 }
 
 vec4 clouds(vec3 dir, vec3 light, vec3 light_color, vec3 sky_color, float noise) {
-	if (dir.y < 0.012) {
-		return vec4(0.0, 0.0, 0.0, 1.0);
-	}
-	float start = (BASE - eye.y) / dir.y, end = (BASE + 2100.0 - eye.y) / dir.y;
-	start = max(start, 0.0);
+	float start = way_to_layer(dir, max(BASE - eye.y, 0.0)), end = way_to_layer(dir, max(BASE + 2100.0 - eye.y, 1.0));
 	end = min(end, start + 9000.0);
 	if (start > 45000.0) {
 		return vec4(0.0, 0.0, 0.0, 1.0);
@@ -66,7 +65,9 @@ vec4 clouds(vec3 dir, vec3 light, vec3 light_color, vec3 sky_color, float noise)
 	for (int i = 0; i < STEPS; i++) {
 		float t = start + (float(i) + noise) * size;
 		vec3 p = eye + dir * t;
-		vec4 w = textureLod(weather, p.xz / weather_span + 0.5, 0.0);
+		// Height over the curved sea.
+		p.y += dot(dir.xz, dir.xz) * t * t * horizon.w;
+		vec4 w = textureLod(weather, on_weather(p.xz), 0.0);
 		float here = cloud_density(p, w, t < 14000.0);
 		if (here <= 0.0) {
 			continue;

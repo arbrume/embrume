@@ -245,6 +245,12 @@ def sheet(takes: list[np.ndarray], slot: float) -> np.ndarray:
     return out
 
 
+def write_harm(source: Path, out: Path, slots: dict[str, float]) -> None:
+    for name, (takes, slot) in harm(source).items():
+        write(out / f"{name}.ogg", 0.2 * sheet([x / loudness(x) for x in takes], slot))
+        slots[name] = slot
+
+
 def hits(rng: np.random.Generator, source: Path) -> dict[str, tuple[list[np.ndarray], float]]:
     """Blows of the axe, falling trees, snapping twigs."""
     blows = [trim(read(p), 0.5) for p in sorted(source.glob("wood/**/impactwood*"))]
@@ -268,9 +274,43 @@ def hits(rng: np.random.Generator, source: Path) -> dict[str, tuple[list[np.ndar
     return {"chop": (chops, 0.6), "twig": (twigs, 0.2), "fall": (falls, 3.5)}
 
 
+def harm(source: Path) -> dict[str, tuple[list[np.ndarray], float]]:
+    """Blows on a body, wood that gives way, cloth that tears."""
+    rng = np.random.default_rng(11)
+    cracks = [trim(read(p), 0.8) for p in sorted(source.glob("wood/**/crack*"))]
+    bodies, breaks, tears = [], [], []
+    for _ in range(6):
+        out = np.zeros(int(0.4 * RATE))
+        add(out, thump(rng, rng.uniform(58, 80)) * 1.6, 0.003)
+        slap = noise(rng, 0.09, 250, 1800)
+        add(out, unit(slap) * 0.30 * np.exp(-np.arange(len(slap)) / RATE * 55), 0.0)
+        cloth = noise(rng, 0.2, 700, 3200)
+        add(out, unit(cloth) * 0.05 * np.exp(-np.arange(len(cloth)) / RATE * 18), 0.03)
+        bodies.append(out)
+    for k in range(6):
+        out = np.zeros(int(1.1 * RATE))
+        for _ in range(3):
+            add(out, resample(cracks[rng.integers(len(cracks))], rng.uniform(0.55, 0.85)) * rng.uniform(0.4, 1.0), rng.uniform(0, 0.25))
+        add(out, thump(rng, 52) * 2.0, 0.08)
+        breaks.append(band(out, 60, 5000))
+    for _ in range(4):
+        size = int(rng.uniform(0.6, 0.9) * RATE)
+        rip = noise(rng, size / RATE, 900, 7000)[:size]
+        # Threads that part one after the other, faster and faster.
+        beat = np.sin(2 * np.pi * np.cumsum(np.linspace(38, 95, len(rip))) / RATE)
+        tears.append(unit(rip) * (0.35 + 0.65 * np.clip(beat, 0, 1)) * np.hanning(len(rip)) ** 0.5)
+    return {"hit": (bodies, 0.4), "crack": (breaks, 1.1), "tear": (tears, 1.0)}
+
+
 def main() -> None:
     source, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
+    if "--harm" in sys.argv:
+        # Only the sheets of `harm`, beside those that are there.
+        slots = json.loads((out / "sheets.json").read_text(encoding="utf-8"))
+        write_harm(source, out, slots)
+        (out / "sheets.json").write_text(json.dumps(slots, indent=1) + "\n", encoding="utf-8", newline="\n")
+        return
     rng = np.random.default_rng(7)
     slots = {}
     bits = [trim(read(p)) for p in sorted(source.glob("nature/**/Foliage*.wav"))]
@@ -293,6 +333,7 @@ def main() -> None:
     for name, (takes, slot) in hits(rng, source).items():
         write(out / f"{name}.ogg", 0.2 * sheet([x / loudness(x) for x in takes], slot))
         slots[name] = slot
+    write_harm(source, out, slots)
     for name, x in loops(rng, source).items():
         write(out / f"{name}.ogg", x, 0.1)
     (out / "sheets.json").write_text(json.dumps(slots, indent=1) + "\n", encoding="utf-8", newline="\n")

@@ -1,14 +1,14 @@
 //! `worldgen SEED OUT_DIR`: generates a world, with maps to look at. `YEARS` in the
-//! environment sets the age of the forests; with 0 it stops at the map of the biomes.
+//! environment sets the age of the forests; with 0 it stops at the heights and the map of the biomes.
 use std::path::PathBuf;
 use std::time::Instant;
 
 use embrume_world::climate::{Biome, Climate};
 use embrume_world::forest::{self, Forests};
-use embrume_world::grid::{Grid, SIZE, to_world};
+use embrume_world::grid::{Grid, cell_of, to_x, to_z};
 use embrume_world::species::PLANTS;
 use embrume_world::water::{self, Water};
-use embrume_world::{image, pack, terrain};
+use embrume_world::{ice, image, pack, sites, terrain};
 
 const USAGE: &str = "usage: worldgen SEED OUT_DIR";
 
@@ -21,20 +21,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut heights = terrain::terrain(&terrain::TerrainOptions { seed, ..Default::default() });
     let climate = Climate::new(&heights, seed);
     let water = water::shape(&mut heights, &climate, seed);
+    ice::lay(&mut heights);
     eprintln!("terrain and water {:.1?}: {} reaches", start.elapsed(), water.streams.len());
+    let places = sites::choose(&mut heights, &water, seed);
+    for s in &places {
+        eprintln!("site {} {} at {:.0?}, looks {:.2?}, landing {:.0?}, mark {:.0?}", s.id, s.form, s.place, s.toward, s.beach, s.mark);
+    }
     let small = heights.reduced(4);
     describe_land(&small);
     draw_biomes(&small, &climate, &water, &out)?;
     let years = std::env::var("YEARS").map_or(250, |y| y.parse().unwrap_or(250));
     if years == 0 {
+        std::fs::write(out.join("heights.bin"), bytemuck::cast_slice(&heights.v))?;
         return Ok(());
     }
-    let forests = forest::grow(&heights, &climate, &water, years, &mut |w, n| {
+    let mut forests = forest::grow(&heights, &climate, &water, years, &mut |w, n| {
         eprintln!("  window {w}/{n} {:.1?}", start.elapsed());
     })?;
+    sites::clear(&places, &mut forests.trees, &mut forests.light);
     eprintln!("forest {:.1?}: {} trees, {} saplings", start.elapsed(), forests.trees.len(), forests.saplings.len());
     draw_species(&small, &forests, &out)?;
-    pack::World { seed, heights: &heights, climate: &climate, water: &water, forests: &forests }.write(&out)?;
+    pack::World { seed, heights: &heights, climate: &climate, water: &water, forests: &forests, sites: &places }.write(&out)?;
     eprintln!("written {:.1?}", start.elapsed());
     Ok(())
 }
@@ -61,13 +68,12 @@ fn describe_land(small: &Grid) {
 fn draw_biomes(small: &Grid, climate: &Climate, water: &Water, out: &std::path::Path) -> std::io::Result<()> {
     let cell = small.cell();
     let biome = |k: usize| {
-        let (x, z) = (to_world(k % small.n, cell), to_world(k / small.n, cell));
+        let (x, z) = (to_x(k % small.n, cell), to_z(k / small.n, cell));
         pack::biome_at(climate, x, z, small.v[k], water.wetness.sample(x, z), pack::slope(small, x, z))
     };
     let mut map = image::shaded(small, |k| biome(k).color());
     for p in water.streams.iter().flat_map(|s| &s.points) {
-        let at = |v: f32| (((v + SIZE * 0.5) / cell) as usize).min(small.n - 1);
-        map[at(p[2]) * small.n + at(p[0])] = [70, 130, 200];
+        map[cell_of(p[0], p[2], small.n)] = [70, 130, 200];
     }
     image::write_rgb(&out.join("biomes.png"), small.n, &map)?;
     let mut count = [0_usize; Biome::ALL.len()];

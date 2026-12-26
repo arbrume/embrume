@@ -10,7 +10,7 @@ extends Node3D
 static var restarted := false
 
 var data := "C:/embrume/data-4"
-var folder := "C:/embrume/worlds/w21"
+var folder := "C:/embrume/worlds/w21s"
 var world := EmbrumeWorld.new()
 var sky := Sky3D.new()
 var landscape := Landscape.new()
@@ -26,10 +26,16 @@ var builder := Builder.new()
 var shoals := Shoals.new()
 var angling := Angling.new()
 var herds := Herds.new()
+var bears := Bears.new()
+var hunters: Array[Hunters] = [Wolves.new(), SabreCats.new(), Mammoths.new()]
 var tutorial := Tutorial.new()
 var beacon := Beacon.new()
 var music := Music.new()
 var thoughts := Thoughts.new()
+var crossing := Crossing.new()
+var fallen := Fallen.new()
+var storm := Storm.new()
+var stations := Stations.new()
 var time := 0.0
 var playing := false
 var ready_to_run := false
@@ -67,6 +73,8 @@ func _ready() -> void:
 	if not world.open(folder):
 		get_tree().quit(1)
 		return
+	if not get_tree().node_added.is_connected(Horizon.give_room):
+		get_tree().node_added.connect(Horizon.give_room)
 	add_child(sky)
 	sky.setup(world.seed())
 	add_child(landscape)
@@ -96,7 +104,7 @@ func _bind_keys() -> void:
 	var keys := {
 		forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, run = KEY_SHIFT, use = KEY_E,
 		hoist = KEY_R, lower = KEY_F, bag = KEY_TAB, map = KEY_M, save = KEY_F5, faster = KEY_T,
-		view = KEY_V, build = KEY_B, remove = KEY_X, skip = KEY_N,
+		view = KEY_V, build = KEY_B, remove = KEY_X, skip = KEY_N, dodge = KEY_Q, mend = KEY_G, anchor = KEY_C,
 	}
 	for action: String in keys:
 		if InputMap.has_action(action):
@@ -132,6 +140,21 @@ func _start_game() -> void:
 	player.angling = angling
 	player.herds = herds
 	player.setup(landscape, sky, camera)
+	add_child(crossing)
+	crossing.setup(player)
+	add_child(fallen)
+	fallen.setup(landscape, crafting.building)
+	player.fallen = fallen
+	hud.fallen = fallen
+	add_child(storm)
+	storm.setup(landscape, sky, crafting, player)
+	player.storm = storm
+	crafting.storm = storm
+	add_child(stations)
+	stations.setup(landscape, sky, _sites())
+	stations.said.connect(hud.say)
+	for one: Object in [player, crafting, hud]:
+		one.stations = stations
 	add_child(shoals)
 	shoals.setup(landscape)
 	add_child(angling)
@@ -143,7 +166,7 @@ func _start_game() -> void:
 	hud.builder = builder
 	add_child(hud)
 	hud.setup(player, sky, landscape, crafting)
-	for source: Node in [angling, herds, builder]:
+	for source: Node in [angling, herds, builder, fallen, storm]:
 		source.said.connect(hud.say)
 	add_child(tutorial)
 	tutorial.setup(self)
@@ -168,13 +191,25 @@ func _start_game() -> void:
 		else:
 			tutorial.stop())
 	woods.fell_down.connect(func(at: Vector3, mass: float) -> void:
+		bears.noise(at, 110.0)
 		landscape.sounds.crash(clampf(mass / 900.0 - 8.0, -14.0, 2.0) - at.distance_to(player.position) * 0.12))
 	_beach = first_beach()
 	add_child(beacon)
 	beacon.setup(world, _beach)
 	player.beacon = beacon
+	landscape.cave.setup(landscape, beacon.position, _beach)
+	landscape.cave.said.connect(hud.say)
+	landscape.cave.populate(player)
+	add_child(bears)
+	bears.setup(landscape, sky, player, crafting, herds, _beach)
+	bears.said.connect(hud.say)
+	player.bears = bears
+	for pack in hunters:
+		add_child(pack)
+		pack.setup(landscape, sky, player, bears, _beach)
 	crafting.resting.connect(_rest)
 	crafting.home = _beach
+	crafting.beach = _beach
 	player.position = crafting.home
 	player.yaw = PI
 	if not taken.is_empty():
@@ -210,18 +245,26 @@ func _start_game() -> void:
 		script.run(self)
 
 
+## The special places that the generator wrote for this world, if any.
+func _sites() -> Array:
+	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/world.json"))
+	return state.get("sites", []) if state is Dictionary else []
+
+
 ## Lets the castaway come to on the beach.
 func _wake() -> void:
 	_wakes = false
 	playing = false
 	hud.gauges(false)
 	hud.visible = true
-	player.visible = false
 	player.put_away()
+	# Only the shadow of the body, as when one looks through its eyes.
+	player.body.seen(false)
+	player.body.armed("")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_waking = Waking.new()
 	add_child(_waking)
-	_waking.setup(camera, player.position, player.yaw)
+	_waking.setup(camera, player.position, player.yaw, player.body)
 	music.begin("waking")
 	for key in Thoughts.WAKING:
 		thoughts.say(key)
@@ -292,20 +335,20 @@ func _choose() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## A low sandy shore of the temperate zone to begin on.
+## A low sandy shore in the south of the temperate island, whose hill hides the ice.
 func first_beach() -> Vector3:
 	var random := RandomNumberGenerator.new()
 	random.seed = world.seed()
 	var best := Vector3(0, -INF, 0)
 	var score := -INF
 	for k in 60000:
-		var at := Vector2(random.randf_range(-6500, 6500), random.randf_range(-2600, 900))
+		var at := Vector2(random.randf_range(-2700, 500), random.randf_range(-4300, -2950))
 		var y := world.height(at.x, at.y)
 		if y < 1.2 or y > 2.2:
 			continue
 		var flat := world.normal(at.x, at.y).y
 		var ground := world.ground(at.x, at.y)
-		var worth := flat * 30.0 + minf(ground.y, 0.6)
+		var worth := flat * 30.0 + minf(ground.y, 0.6) - (0.0 if landscape.footing(Vector3(at.x, y, at.y)) == "sand" else 4.0)
 		# Water deep enough for a boat close by.
 		for a in 8:
 			var d := -world.height(at.x + cos(a * PI / 4) * 32.0, at.y + sin(a * PI / 4) * 32.0)
@@ -322,7 +365,8 @@ func _sand_near(from: Vector3) -> Vector3:
 	for k in 40000:
 		var at := from + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 3.0
 		at.y = world.height(at.x, at.z)
-		if at.y > 1.2 and at.y < 2.0 and world.normal(at.x, at.z).y > 0.985 and _floats(at) and _all_sand(at):
+		if (at.y > 1.2 and at.y < 2.0 and world.normal(at.x, at.z).y > 0.985 and _floats(at) and _all_sand(at)
+				and world.trees_near(at.x, at.z, 6.0).is_empty()):
 			return at
 	return from
 
@@ -361,6 +405,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
 			player.swing()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		player.fighting.raise(event.pressed and not hud.bag_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	elif event.is_action_pressed("mend"):
+		var mend := Mending.offer(player)
+		if mend.has("act"):
+			mend.act.call()
+	elif event.is_action_pressed("anchor"):
+		Seaworthy.turn_anchor(player)
+	elif event.is_action_pressed("dodge"):
+		player.fighting.dodge()
 	elif event.is_action_pressed("use"):
 		var offer := player.offer()
 		if offer.has("act"):
@@ -378,6 +432,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		tutorial.skip()
 	elif event is InputEventKey and event.pressed and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_3:
 		player.take_tool(event.physical_keycode - KEY_1)
+	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_4:
+		player.fighting.bandage()
 	elif event.is_action_pressed("map"):
 		hud.open_map(not hud.map_open)
 	elif event.is_action_pressed("save"):
@@ -425,15 +481,22 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	time += delta
 	if playing:
+		crossing.advance()
 		player.busy = hud.bag_open or _resting != null
 		player.third = menu.values.third
 		player.time = time
 		player.advance(delta)
 		gathering.follow(player.position)
 		crafting.advance()
+		fallen.advance(sky.hours, time, delta)
+		storm.advance(delta)
+		stations.advance(player.position, delta)
 		builder.follow()
 		shoals.follow(player.head(), player.position, Vector2(player.velocity.x, player.velocity.z).length(), time, delta)
 		herds.follow(player.position, delta)
+		bears.follow(delta)
+		for pack in hunters:
+			pack.follow(delta)
 		tutorial.follow()
 		thoughts.notice(delta)
 		for boat in crafting.boats:
@@ -444,16 +507,25 @@ func _process(delta: float) -> void:
 	sky.under_water = eye.y < surface
 	sky.advance(delta, eye, world, time)
 	if _choice == null or player.body == null:
-		landscape.sea.blow(sky.wind, delta * maxf(sky.speed, 1.0))
+		# While this game waits to take over from another, there is no storm yet.
+		var wind := storm.sea_wind() if storm.sky else sky.wind
+		landscape.sea.blow(wind, delta * maxf(sky.speed, 1.0))
 	landscape.follow(camera, time)
 	landscape.dry(crafting.boats, eye)
 	beacon.advance(sky)
 	if playing or _waking:
 		_accompany(delta)
-	rain.follow(eye, sky, playing and crafting.sheltered(player.position))
+	landscape.cave.advance(delta, eye, sky)
+	rain.follow(eye, sky, playing and _covered())
 	if playing:
 		hud.advance(delta)
 	landscape.listen(delta, eye, sky)
+
+
+## Whether no rain falls about the castaway; in the mouth of the cave it still shows.
+func _covered() -> bool:
+	var at := player.position
+	return landscape.cave.daylight(at) < Cave.DARK if landscape.cave.holds(at) else crafting.sheltered(at)
 
 
 ## The voice of the castaway, and the music for the place and the weather.
@@ -462,7 +534,7 @@ func _accompany(delta: float) -> void:
 	music.hushed = thoughts.speaking()
 	music.advance(delta, {
 		aboard = player.boat != null, wind = sky.wind.length(), rain = sky.here.rain, fog = sky.here.fog, day = sky.day_light(),
-		hour = fposmod(sky.hours, 24.0), light = thoughts.beacon_in_view(), landfall = music.landfall(player.boat, world, delta),
+		hour = fposmod(sky.hours, 24.0), light = thoughts.beacon_in_view(), landfall = music.landfall(player.boat, world, delta), fight = landscape.cave.fighting(),
 	})
 
 

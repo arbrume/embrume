@@ -15,7 +15,7 @@ const SHARE := 0.55
 const REGROW := 4.0
 ## Names of `Biome::ALL`.
 const BIOMES: Array[String] = ["Sea", "Beach", "Tundra", "Boreal", "TemperateRainforest", "TemperateForest", "Mediterranean",
-	"Steppe", "Savanna", "TropicalDryForest", "TropicalRainforest", "Wetland", "Rock", "Snow"]
+	"Steppe", "Savanna", "TropicalDryForest", "TropicalRainforest", "Wetland", "Rock", "Snow", "Ice"]
 
 var landscape: Landscape
 var sky: Sky3D
@@ -62,7 +62,7 @@ func herd(cell: Vector2i) -> Dictionary:
 
 
 func _walkable(x: float, z: float) -> bool:
-	return landscape.world.height(x, z) > 1.2 and landscape.world.normal(x, z).y > 0.80 and landscape.world.ground(x, z).w < 15.0
+	return landscape.world.height(x, z) > 1.2 and landscape.world.normal(x, z).y > 0.80 and landscape.world.ground(x, z).w < 15.0 and not landscape.world.bare(x, z)
 
 
 func follow(eye: Vector3, delta: float) -> void:
@@ -117,12 +117,17 @@ func _bring(cell: Vector2i, here: Dictionary, eye: Vector3) -> void:
 func add(kind: String, at: Vector3, male: bool, cell := Vector2i(1 << 20, 0)) -> Dictionary:
 	var node := Deer.new()
 	add_child(node)
-	node.setup(kind, male)
+	node.setup(kind, male, landscape.world)
 	at.y = landscape.world.height(at.x, at.z)
 	var one := {
 		node = node, cell = cell, at = at, yaw = randf() * TAU, speed = 0.0, mood = "graze", aim = at, wait = randf() * 6.0,
-		home = at, fear = 0.0, health = 1.0, look = 0.0, tilt = 0.0,
+		home = at, fear = 0.0, health = 40.0 * Deer.ALL[kind].size, late = 0.0,
 	}
+	node.global_position = at
+	node.answer = _struck.bind(one)
+	node.add_to_group(Blows.GROUP)
+	node.mover.settle(at, one.yaw)
+	node.pose(0.001, at, one.yaw, one.mood)
 	deer.append(one)
 	return one
 
@@ -149,7 +154,9 @@ func notice(one: Dictionary) -> float:
 func _live(one: Dictionary, eye: Vector3, delta: float) -> void:
 	var node: Deer = one.node
 	if one.mood == "dead":
-		node.pose(delta, 0.0, "dead")
+		if node.mover.fallen < 1.0 or one.late < 1.0:
+			one.late += delta
+			node.pose(delta, one.at, one.yaw, "dead")
 		return
 	var alarm := notice(one)
 	one.fear = move_toward(one.fear, 1.0 if alarm > 1.0 else 0.0, delta * (2.2 if alarm > 1.0 else 0.10))
@@ -199,14 +206,13 @@ func _live(one: Dictionary, eye: Vector3, delta: float) -> void:
 			one.speed *= 0.5
 	var ground := landscape.world.height(one.at.x, one.at.z)
 	one.at.y = lerpf(one.at.y, ground, 1.0 - exp(-14.0 * delta)) if absf(one.at.y - ground) < 2.0 else ground
-	if one.at.distance_to(eye) < 320.0:
-		var long: float = 0.45 * node.scale.y
-		var ahead := Vector3(-sin(one.yaw), 0, -cos(one.yaw)) * long
-		var rise: float = landscape.world.height(one.at.x + ahead.x, one.at.z + ahead.z) - landscape.world.height(one.at.x - ahead.x, one.at.z - ahead.z)
-		one.tilt = lerpf(one.tilt, atan2(rise, 2.0 * long), 1.0 - exp(-6.0 * delta))
-		node.global_position = one.at
-		node.global_basis = Basis.from_euler(Vector3(one.tilt, one.yaw, 0)).scaled(node.scale)
-		node.pose(delta, one.speed, one.mood)
+	var far: float = one.at.distance_to(eye)
+	one.late += delta
+	# Far away, a few pictures of the movement per second do.
+	if far < 70.0 or far < 320.0 and one.late > far / 3000.0:
+		node.mover.look = player.position + Vector3(0, 1.5, 0) if one.mood == "alert" and alarm > 0.45 else null
+		node.pose(one.late, one.at, one.yaw, one.mood)
+		one.late = 0.0
 
 
 ## Away from the danger, the herd after the first that runs.
@@ -243,13 +249,16 @@ func _steer(one: Dictionary, heading: float) -> float:
 
 ## Throws the spear in the hand.
 func throw(from: Vector3, forward: Vector3) -> bool:
-	if not player.has("spear"):
+	if not player.owns("spear"):
 		return false
-	player.gain("spear", -1)
+	var bronze := player.bronze("spear")
+	player.gain("bronze_spear" if bronze else "spear", -1)
 	var node := MeshInstance3D.new()
 	node.mesh = _spear_mesh
+	if bronze:
+		node.set_surface_override_material(node.mesh.get_surface_count() - 1, Player.bronze_metal())
 	add_child(node)
-	_spears.append({node = node, at = from + forward * 0.6, way = forward * 19.0 + Vector3.UP * 1.2, stuck = false})
+	_spears.append({node = node, at = from + forward * 0.6, way = forward * 19.0 + Vector3.UP * 1.2, stuck = false, bronze = bronze})
 	return true
 
 
@@ -260,19 +269,18 @@ func _fly(delta: float) -> void:
 		var was: Vector3 = s.at
 		s.way.y -= 9.81 * delta
 		s.at += s.way * delta
-		for one in deer:
-			if one.mood == "dead":
-				continue
-			var size: float = one.node.scale.y
-			var chest: Vector3 = one.at + Vector3(0, 0.95 * size, 0)
-			if Geometry3D.get_closest_point_to_segment(chest, was, s.at).distance_to(chest) < 0.42 * size + 0.1:
-				_strike(one)
-				s.stuck = true
-				s.at = Vector3(chest.x, landscape.world.height(chest.x + 1.0, chest.z) + 0.25, chest.z) + Vector3(1.0, 0, 0)
-				break
-		var ground := landscape.world.height(s.at.x, s.at.z)
-		if not s.stuck and s.at.y < ground + 0.35:
-			s.at.y = ground + 0.35
+		var prey := Blows.between(get_tree().get_nodes_in_group(Blows.GROUP), was, s.at)
+		if prey:
+			var chest: Vector3 = prey.middle()
+			landscape.sounds.hit(-3.0)
+			Fighting.mark(self, chest)
+			prey.struck(Blows.THROWN * (Blows.BRONZE if s.bronze else 1.0), was)
+			s.stuck = true
+			s.at = chest + Vector3(1.0, 0, 0)
+			s.at.y = landscape.ground_at(s.at) + 0.25
+		var ground := landscape.ground_at(s.at)
+		if not s.stuck and (s.at.y < ground + 0.35 or landscape.buried(s.at)):
+			s.at.y = maxf(s.at.y, ground + 0.35) if landscape.cave.holds(s.at) else ground + 0.35
 			s.stuck = true
 		_lay(s)
 
@@ -283,9 +291,17 @@ func _lay(s: Dictionary) -> void:
 	s.node.global_transform = Transform3D(Basis(side, up, side.cross(up)), s.at)
 
 
-func _strike(one: Dictionary) -> void:
+## A blow on a deer: it falls, or runs with the wound.
+func _struck(amount: float, _from: Vector3, one: Dictionary) -> void:
+	one.health -= amount
+	if one.health > 0.0:
+		one.fear = 1.0
+		_scatter(one)
+		return
 	one.mood = "dead"
-	landscape.sounds.chop()
+	one.node.remove_from_group(Blows.GROUP)
+	one.late = 0.0
+	one.node.mover.topple(1.0 if randf() < 0.5 else -1.0)
 	said.emit("%s down." % Deer.ALL[one.node.kind].name)
 	var name := "%d,%d" % [one.cell.x, one.cell.y]
 	killed[name] = {count = int(killed.get(name, {}).get("count", 0)) + 1, hour = sky.hours}
@@ -300,7 +316,7 @@ func offer(eye: Vector3, forward: Vector3) -> Dictionary:
 		var to: Vector3 = s.at - eye
 		if s.stuck and to.length() < 3.2 and to.normalized().dot(forward) > 0.88:
 			return {text = "Take: spear", act = func() -> void:
-				player.gain("spear")
+				player.gain("bronze_spear" if s.bronze else "spear")
 				s.node.queue_free()
 				_spears.erase(s)}
 	for one in deer:
@@ -309,7 +325,7 @@ func offer(eye: Vector3, forward: Vector3) -> Dictionary:
 			return {text = "Take the meat and the hide", act = func() -> void:
 				player.gain("venison", Deer.ALL[one.node.kind].meat)
 				player.gain("hide")
-				player.body.act("take")
+				player.body.act("gather")
 				one.node.queue_free()
 				deer.erase(one)}
 		if one.mood != "dead" and to.length() < 60.0 and (one.at + Vector3(0, 0.9 * one.node.scale.y, 0) - eye).normalized().dot(forward) > 0.998:

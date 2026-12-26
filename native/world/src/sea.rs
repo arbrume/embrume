@@ -4,7 +4,7 @@
 //! relax towards the JONSWAP spectrum (Hasselmann et al. 1973) of the present wind.
 use std::f32::consts::{PI, TAU};
 
-use crate::grid::draw;
+use crate::grid::{WIDTH, draw, smoothstep};
 
 /// Number of waves, as in `shaders/sea.gdshader`.
 pub const WAVES: usize = 60;
@@ -64,8 +64,12 @@ impl Sea {
             let k = omega * omega / GRAVITY;
             // Each ring is turned by the golden ratio, so that no direction is favoured.
             let angle = (spoke as f32 + 0.5 * d(1)) / FAN as f32 * TAU + ring as f32 * 0.618 * TAU;
+            // A whole number of waves goes around the world, so that the sea closes at its seam.
+            let turns = (k * angle.cos() * WIDTH / TAU).round();
+            let k = [turns * TAU / WIDTH, k * angle.sin()];
+            let omega = (GRAVITY * k[0].hypot(k[1])).sqrt();
             let band = omega_at(ring as f32 / lengths as f32) - omega_at((ring + 1) as f32 / lengths as f32);
-            Wave { k: [k * angle.cos(), k * angle.sin()], omega, phase: TAU * d(2), band, amplitude: 0.0 }
+            Wave { k, omega, phase: TAU * d(2), band, amplitude: 0.0 }
         });
         Self { waves }
     }
@@ -114,6 +118,18 @@ impl Sea {
         d
     }
 
+    /// How high the waves lift a plate of `radius` meters: it rides the long ones and lies on
+    /// the short ones. As `heave` in `shaders/ice.gdshader`.
+    #[must_use]
+    pub fn heave(&self, x: f32, z: f32, depth: f32, radius: f32, t: f32) -> f32 {
+        let of = |w: &Wave| {
+            let k = w.k[0].hypot(w.k[1]);
+            let a = w.amplitude * Self::shoal(k, depth) * smoothstep(2.2, 0.6, k * radius);
+            a * (w.k[0] * x + w.k[1] * z - w.omega * t + w.phase).cos()
+        };
+        self.waves.iter().map(of).sum()
+    }
+
     /// Height of the surface over a place, whose water moved there from elsewhere.
     #[must_use]
     pub fn height(&self, x: f32, z: f32, depth: f32, t: f32) -> f32 {
@@ -152,6 +168,17 @@ mod tests {
         sea.blow([10.0, 0.0], 1000.0);
         let along = |s: f32| sea.waves.iter().filter(|w| w.k[0] * s > 0.0).map(|w| w.amplitude.powi(2)).sum::<f32>();
         assert!(along(1.0) > 10.0 * along(-1.0));
+    }
+
+    #[test]
+    fn the_sea_closes_around_the_world() {
+        let mut sea = Sea::new();
+        sea.blow([12.0, 3.0], 5000.0);
+        for k in 0..500 {
+            let (d, z, t) = (k as f32 * 0.13 - 30.0, k as f32 * 17.0 - 4000.0, k as f32 * 1.7);
+            let (a, b) = (sea.height(WIDTH * 0.5 + d, z, 90.0, t), sea.height(d - WIDTH * 0.5, z, 90.0, t));
+            assert!((a - b).abs() < 0.01, "{a} and {b} m");
+        }
     }
 
     #[test]

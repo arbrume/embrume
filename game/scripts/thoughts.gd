@@ -11,18 +11,19 @@ const LINES := {
 	plan = "Okay. Water, food, fire. Then answers.",
 	light = "What is that? A light… going straight up. Somebody put that there.",
 	hill = "It's gone. So it only shows at night. That hill, then.",
+	cave = "The light came from in here… And something is breathing.",
 	weather = "The sky is turning. I do not want to be out on the water for this.",
 	leaving = "Nobody knows what's out there. Me least of all. Let's go.",
 }
 ## What is said on waking, before anything else.
 const WAKING: Array[String] = ["sand", "how", "hello", "plan"]
 
-## The things already said.
+## The things already said, and those still to say, which a saved game keeps too.
 var said: Array[String] = []
+var waiting: Array[String] = []
 
 var _game: Node
 var _voice := AudioStreamPlayer.new()
-var _queue: Array[String] = []
 var _left := 0.0
 var _pause := 0.0
 var _since := {}
@@ -37,11 +38,15 @@ func speaking() -> bool:
 	return _left > 0.0
 
 
+## Whether something was said, or is about to be.
+func knows(key: String) -> bool:
+	return key in said or key in waiting
+
+
 ## Says something soon, unless it was said before.
 func say(key: String) -> void:
-	if not key in said:
-		said.append(key)
-		_queue.append(key)
+	if not knows(key):
+		waiting.append(key)
 
 
 func advance(delta: float) -> void:
@@ -52,11 +57,12 @@ func advance(delta: float) -> void:
 			_game.hud.speak("")
 		return
 	_pause -= delta
-	if _pause <= 0.0 and not _queue.is_empty():
-		_speak(_queue.pop_front())
+	if _pause <= 0.0 and not waiting.is_empty():
+		_speak(waiting.pop_front())
 
 
 func _speak(key: String) -> void:
+	said.append(key)
 	var file := "%s/voices/%s/%s.mp3" % [_game.data, _game.player.body.who, key]
 	_left = 1.5 + LINES[key].length() / 14.0
 	if FileAccess.file_exists(file):
@@ -77,14 +83,16 @@ func notice(delta: float) -> void:
 	var player: Player = _game.player
 	var sky: Sky3D = _game.sky
 	var beacon: Beacon = _game.beacon
-	if not "light" in said and _lasting("light", beacon_in_view(), 1.0, delta):
+	if not knows("light") and _lasting("light", beacon_in_view(), 1.0, delta):
 		say("light")
-	if "light" in said and not "hill" in said and _lasting("hill", beacon.shine <= 0.0 and sky.day_light() > 0.4 and beacon.in_sight(_game.camera.global_position), 3.0, delta):
+	if knows("light") and not knows("hill") and _lasting("hill", beacon.shine <= 0.0 and sky.day_light() > 0.4 and beacon.in_sight(_game.camera.global_position), 3.0, delta):
 		say("hill")
+	if not knows("cave") and _lasting("cave", _game.landscape.cave.holds(player.position) and _game.landscape.cave.daylight(player.position) < 0.08, 1.5, delta):
+		say("cave")
 	var bad: bool = sky.wind.length() > 11.0 or sky.here.rain > 6.0
-	if not "weather" in said and _lasting("weather", bad and player.boat == null and player.position.y < 12.0, 5.0, delta):
+	if not knows("weather") and _lasting("weather", bad and player.boat == null and player.position.y < 12.0, 5.0, delta):
 		say("weather")
-	if not "leaving" in said and _lasting("leaving", player.boat != null and player.boat.speed_knots() > 1.0, 8.0, delta):
+	if not knows("leaving") and _lasting("leaving", player.boat != null and player.boat.speed_knots() > 1.0, 8.0, delta):
 		say("leaving")
 
 
@@ -101,7 +109,7 @@ func beacon_in_view() -> bool:
 	if way.dot(Vector2(ahead.x, ahead.z).normalized()) < 0.85 or not beacon.in_sight(eye):
 		return false
 	# The light shows above the crowns that do not reach the top of the picture.
-	var top := minf(asin(ahead.y) + deg_to_rad(camera.fov * 0.4), atan(Beacon.HEIGHT * 0.5 / maxf(Vector2(to.x, to.z).length(), 1.0)))
+	var top := minf(asin(ahead.y) + deg_to_rad(camera.fov * 0.4), atan((Beacon.HEIGHT * 0.5 - Horizon.sinking_at(beacon.position)) / maxf(Vector2(to.x, to.z).length(), 1.0)))
 	for tree: Vector4 in _game.world.trees_near(eye.x, eye.z, 40.0):
 		var off := Vector2(tree.x - eye.x, tree.y - eye.z)
 		var crown: float = _game.world.height(tree.x, tree.y) + tree.z - eye.y

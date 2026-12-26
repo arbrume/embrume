@@ -9,7 +9,7 @@ use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, QuadMesh, ShaderMaterial};
 use godot::prelude::*;
 use embrume_world::floor::THINGS;
-use embrume_world::grid::SIZE;
+use embrume_world::grid::{DEPTH, WIDTH, gap};
 use embrume_world::pack::{TILE, TILES};
 
 use crate::models::Models;
@@ -53,11 +53,24 @@ pub struct EmbrumeForest {
     /// One node per mesh of the models, in the order of [`Placer::slot`].
     near: Vec<Gd<MultiMeshInstance3D>>,
     waiting: bool,
+    /// Where the eye was, in x, when those nodes were filled.
+    placed: f32,
     last: Option<View>,
     tiles: HashMap<usize, Tile>,
     asked: HashSet<usize>,
     #[var]
     quality: f32,
+    /// How far below its true place the farthest tile is drawn, in meters (`Horizon`).
+    #[var]
+    sinking: f32,
+}
+
+/// Moves a node whose plants stand about `own` by whole turns around the world, next to the eye.
+fn copy_near(node: &mut Gd<MultiMeshInstance3D>, own: f32, eye: f32) {
+    let by = eye + gap(eye, own) - own;
+    if (node.get_position().x - by).abs() > 1.0 {
+        node.set_position(Vector3::new(by, 0.0, 0.0));
+    }
 }
 
 fn multimesh(mesh: &Gd<godot::classes::Mesh>) -> Gd<MultiMesh> {
@@ -166,10 +179,10 @@ impl EmbrumeForest {
         self.stream(eye);
     }
 
-    /// True once every tile in sight is drawn.
+    /// True once every tile in sight is drawn; at sea there may be none.
     #[func]
     fn settled(&self) -> bool {
-        self.asked.is_empty() && !self.waiting && !self.tiles.is_empty()
+        self.asked.is_empty() && !self.waiting && self.last.is_some()
     }
 
     /// Fells a tree: it is no longer drawn.
@@ -180,6 +193,15 @@ impl EmbrumeForest {
         if let Some(t) = tile.filter(|t| self.tiles.contains_key(t)) {
             self.send(Ask::Tile(t));
         }
+    }
+
+    /// Looks at the ground anew, after a part of it was cleared.
+    #[func]
+    fn refresh(&mut self) {
+        if let Some(p) = &self.placer {
+            p.scenery.forget();
+        }
+        self.last = None;
     }
 
     /// The tufts of grass that give fibre around a place: cell, foot, kind and height.
@@ -311,6 +333,7 @@ impl EmbrumeForest {
             match a {
                 Answer::Near(slots) => {
                     self.waiting = false;
+                    self.placed = self.last.map_or(0.0, |l| l.eye.x);
                     for (node, data) in self.near.iter_mut().zip(&slots) {
                         node.set_visible(!data.is_empty());
                         if let Some(mut m) = node.get_multimesh().filter(|_| !data.is_empty()) {
@@ -335,9 +358,9 @@ impl EmbrumeForest {
             node.set_multimesh(&multimesh(&quad.upcast()));
             node.set_material_override(&material);
             node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-            let corner = |k: usize| k as f32 * TILE - SIZE * 0.5;
-            let at = Vector3::new(corner(tile % TILES) - 20.0, -10.0, corner(tile / TILES) - 20.0);
-            node.set_custom_aabb(Aabb::new(at, Vector3::new(TILE + 40.0, 1100.0, TILE + 40.0)));
+            let corner = |k: usize| k as f32 * TILE - 20.0;
+            let at = Vector3::new(corner(tile % TILES) - WIDTH * 0.5, -10.0 - self.sinking, corner(tile / TILES) - DEPTH * 0.5);
+            node.set_custom_aabb(Aabb::new(at, Vector3::new(TILE + 40.0, 1100.0 + self.sinking, TILE + 40.0)));
             self.base_mut().add_child(&node);
             self.tiles.insert(tile, Tile { node, count });
         }
@@ -353,9 +376,12 @@ impl EmbrumeForest {
     /// Asks for the tiles that came into range, drops those that left it, and thins the
     /// far ones.
     fn stream(&mut self, eye: Vector3) {
+        for node in &mut self.near {
+            copy_near(node, self.placed, eye.x);
+        }
         let Some(land) = self.world.as_ref().and_then(|w| w.bind().land()) else { return };
-        let center = |k: usize| (k as f32 + 0.5) * TILE - SIZE * 0.5;
-        let away = |t: usize| (center(t % TILES) - eye.x).hypot(center(t / TILES) - eye.z);
+        let center = |k: usize| (k as f32 + 0.5) * TILE;
+        let away = |t: usize| gap(eye.x, center(t % TILES) - WIDTH * 0.5).hypot(center(t / TILES) - DEPTH * 0.5 - eye.z);
         let far = FAR * self.quality.max(0.3);
         let mut wanted: Vec<(f32, usize)> = Land::tiles_near(eye.x, eye.z, far)
             .filter(|t| !self.tiles.contains_key(t) && !self.asked.contains(t) && !land.tile(*t).is_empty())
@@ -374,6 +400,8 @@ impl EmbrumeForest {
                 tile.node.queue_free();
                 return false;
             }
+            let own = center(*t % TILES) - WIDTH * 0.5;
+            copy_near(&mut tile.node, own, eye.x);
             let share = (FULL / (d - TILE).max(1.0)).clamp(0.0, 1.0).powf(1.3);
             if let Some(mut m) = tile.node.get_multimesh().filter(|m| m.get_instance_count() > 0) {
                 m.set_visible_instance_count((tile.count as f32 * share).ceil() as i32);

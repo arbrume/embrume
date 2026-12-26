@@ -32,6 +32,7 @@ var _whole := true
 
 
 func setup(sky: ShaderMaterial) -> void:
+	add_to_group(Crossing.CROSSERS)
 	_sky = sky
 	_pen.shader = load("res://shaders/clouds.gdshader")
 	var noise := ImageTexture3D.new()
@@ -58,6 +59,12 @@ func setup(sky: ShaderMaterial) -> void:
 ## Draws the next panorama at once, for a sky that has jumped to another hour or place.
 func redraw() -> void:
 	_whole = true
+
+
+## The same clouds hang over the other side of the seam.
+func cross(by: Vector3) -> void:
+	for k in _eyes.size():
+		_eyes[k] += by
 
 
 func advance(eye: Vector3, drift: Vector2, time: float) -> void:

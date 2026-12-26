@@ -5,9 +5,10 @@ use std::sync::{Arc, RwLock};
 use godot::classes::{Image, image};
 use godot::prelude::*;
 use embrume_world::climate::{Biome, latitude, seasonality};
-use embrume_world::grid::{Grid, SIZE};
-use embrume_world::pack::{MAPS, Meta, TEMPERATURE, TILE, TILES, Tree, read_trees};
+use embrume_world::grid::{DEPTH, Grid, WIDTH, cell_of, gap, smoothstep, wrap};
+use embrume_world::pack::{MAP_CELLS, MAPS, Meta, PACK, TEMPERATURE, TILE, TILES, Tree, read_trees};
 
+use crate::cave::Clearing;
 use crate::edges;
 
 /// What the threads share of a world.
@@ -21,6 +22,8 @@ pub struct Land {
     pub first: Vec<u32>,
     /// The trees by tile; a felled tree has no height.
     pub trees: RwLock<Vec<Tree>>,
+    /// Ground kept clear of plants and rocks: the mouth of the cave.
+    pub bare: RwLock<Option<Clearing>>,
     /// Hash of the heights and of the trees: a saved game only fits the world it was made in.
     pub mark: u64,
 }
@@ -37,9 +40,9 @@ impl Land {
         let meta: Meta = serde_json::from_slice(&read("world.json")?)?;
         let heights = Grid { n: meta.height_samples, v: bytemuck::pod_collect_to_vec(&read("heights.bin")?) };
         let (ground, biome, canopy) = (read("ground.bin")?, read("biome.bin")?, read("canopy.bin")?);
-        let cells = MAPS * MAPS;
-        if heights.v.len() != heights.n * heights.n || [ground.len(), canopy.len()] != [4 * cells; 2] || biome.len() != cells {
-            return Err("a map of the world has the wrong size".into());
+        let sizes = [heights.v.len(), ground.len(), canopy.len(), biome.len()];
+        if (meta.width, meta.depth) != (WIDTH, DEPTH) || sizes != [heights.n * heights.n / 2, 4 * MAP_CELLS, 4 * MAP_CELLS, MAP_CELLS] {
+            return Err("the world or one of its maps has the wrong size".into());
         }
         let (first, mut trees) = read_trees(&folder.join("trees.bin"))?;
         let mark = mark(bytemuck::cast_slice(&trees), mark(bytemuck::cast_slice(&heights.v), 0xcbf2_9ce4_8422_2325));
@@ -54,6 +57,7 @@ impl Land {
             canopy: bytemuck::pod_collect_to_vec(&canopy),
             first,
             trees: RwLock::new(trees),
+            bare: RwLock::default(),
         })
     }
 
@@ -69,8 +73,36 @@ impl Land {
     }
 
     pub fn cell(x: f32, z: f32) -> usize {
-        let at = |v: f32| (((v / SIZE + 0.5) * MAPS as f32).max(0.0) as usize).min(MAPS - 1);
-        at(z) * MAPS + at(x)
+        cell_of(x, z, MAPS)
+    }
+
+    /// Depth of the sea as the waves feel it: among the floes they die down as in shallows. As
+    /// `felt_depth` in the shaders.
+    pub fn felt_depth(&self, x: f32, z: f32) -> f32 {
+        (-self.height(x, z)).max(0.0) * (1.0 - 0.998 * smoothstep(0.15, 0.7, self.pack(x, z)))
+    }
+
+    /// Current towards the east: whole in the open sea, none where the floes that lie still begin.
+    pub fn current(&self, x: f32, z: f32) -> f32 {
+        embrume_world::current::at(z, -self.height(x, z)) * (1.0 - smoothstep(0.02, 0.2, self.pack(x, z)))
+    }
+
+    /// Share of floes, as `pack` in the shaders.
+    fn pack(&self, x: f32, z: f32) -> f32 {
+        if z.abs() < 5000.0 {
+            return 0.0;
+        }
+        let cell = WIDTH / MAPS as f32;
+        let (u, v) = (x / cell - 0.5, (z / cell - 0.5).clamp(-0.25 * MAPS as f32, 0.25 * MAPS as f32 - 1.0));
+        let (s, t) = (u - u.floor(), v - v.floor());
+        let at = |i: f32, j: f32| f32::from(self.canopy[cell_of((u.floor() + i + 0.5) * cell, (v.floor() + j + 0.5) * cell, MAPS)][3]);
+        let ice = (at(0.0, 0.0) * (1.0 - s) + at(1.0, 0.0) * s) * (1.0 - t) + (at(0.0, 1.0) * (1.0 - s) + at(1.0, 1.0) * s) * t;
+        ice / PACK
+    }
+
+    /// Whether nothing may grow or lie at a place.
+    pub fn is_bare(&self, x: f32, z: f32) -> bool {
+        self.bare.read().is_ok_and(|b| b.as_ref().is_some_and(|b| b.holds(x, z)))
     }
 
     /// Range of the trees of a tile.
@@ -80,15 +112,17 @@ impl Land {
 
     /// Place of a tree of a tile, from the center of the map.
     pub fn place(tile: usize, t: &Tree) -> (f32, f32) {
-        let at = |k: usize, v: u16| (k as f32 + f32::from(v) / 65536.0) * TILE - SIZE * 0.5;
-        (at(tile % TILES, t.x), at(tile / TILES, t.z))
+        let at = |k: usize, v: u16| (k as f32 + f32::from(v) / 65536.0) * TILE;
+        (at(tile % TILES, t.x) - WIDTH * 0.5, at(tile / TILES, t.z) - DEPTH * 0.5)
     }
 
-    /// Tiles that a disc touches.
+    /// Tiles that a disc touches, also across the seam.
     pub fn tiles_near(x: f32, z: f32, radius: f32) -> impl Iterator<Item = usize> {
-        let at = |v: f32| (((v + SIZE * 0.5) / TILE).floor().max(0.0) as usize).min(TILES - 1);
-        let (i0, i1, j0, j1) = (at(x - radius), at(x + radius), at(z - radius), at(z + radius));
-        (j0..=j1).flat_map(move |j| (i0..=i1).map(move |i| j * TILES + i))
+        let row = |v: f32| (((v + DEPTH * 0.5) / TILE).floor().max(0.0) as usize).min(TILES / 2 - 1);
+        let column = |v: f32| ((v + WIDTH * 0.5) / TILE).floor() as i32;
+        let (i0, j0, j1) = (column(x - radius), row(z - radius), row(z + radius));
+        let i1 = column(x + radius).min(i0 + TILES as i32 - 1);
+        (j0..=j1).flat_map(move |j| (i0..=i1).map(move |i| j * TILES + i.rem_euclid(TILES as i32) as usize))
     }
 }
 
@@ -140,6 +174,18 @@ impl EmbrumeWorld {
         self.land.as_ref().map_or(0.0, |l| l.height(x, z))
     }
 
+    /// Depth of the sea as the waves feel it, less than the true one among floes; 0 on land.
+    #[func]
+    fn felt_depth(&self, x: f32, z: f32) -> f32 {
+        self.land.as_ref().map_or(0.0, |l| l.felt_depth(x, z))
+    }
+
+    /// Whether the ground is kept clear, as in the mouth of the cave.
+    #[func]
+    fn bare(&self, x: f32, z: f32) -> bool {
+        self.land.as_ref().is_some_and(|l| l.is_bare(x, z))
+    }
+
     #[func]
     fn normal(&self, x: f32, z: f32) -> Vector3 {
         self.land.as_ref().map_or(Vector3::UP, |l| l.normal(x, z))
@@ -157,6 +203,38 @@ impl EmbrumeWorld {
         let Some(l) = &self.land else { return Vector4::ZERO };
         let [t, m, light, w] = l.ground[Land::cell(x, z)].map(|v| f32::from(v) / 255.0);
         Vector4::new(TEMPERATURE[0] + t * (TEMPERATURE[1] - TEMPERATURE[0]), m, light, w * 20.0)
+    }
+
+    /// Current of the sea at a place, in meters per second towards the east; it dies among the
+    /// floes and in shallows.
+    #[func]
+    fn current(&self, x: f32, z: f32) -> f32 {
+        self.land.as_ref().map_or(0.0, |l| l.current(x, z))
+    }
+
+    /// Current of the open sea on rows from the north to the south edge of the world, for the shader.
+    #[func]
+    fn currents(rows: i32) -> PackedFloat32Array {
+        let z = |k: i32| (k as f32 / (rows - 1) as f32 - 0.5) * DEPTH;
+        (0..rows).map(|k| embrume_world::current::at(z(k), f32::MAX)).collect()
+    }
+
+    /// Way around the world and from north to south, in meters.
+    #[func]
+    fn size() -> Vector2 {
+        Vector2::new(WIDTH, DEPTH)
+    }
+
+    /// The same place with x in the range of the world, which repeats from west to east.
+    #[func]
+    fn wrap(x: f32) -> f32 {
+        wrap(x)
+    }
+
+    /// Shortest way from `a` to `b` in x, positive towards the east.
+    #[func]
+    fn gap(a: f32, b: f32) -> f32 {
+        gap(a, b)
     }
 
     /// Fall of temperature with altitude, in degrees Celsius per meter.
@@ -178,7 +256,7 @@ impl EmbrumeWorld {
         let l = self.land.as_ref()?;
         let bytes = PackedByteArray::from(bytemuck::cast_slice::<f32, u8>(&l.heights.v));
         let n = l.heights.n as i32;
-        Image::create_from_data(n, n, false, image::Format::RF, &bytes)
+        Image::create_from_data(n, n / 2, false, image::Format::RF, &bytes)
     }
 
     /// Temperature, moisture, light and wetness as an RGBA image.
@@ -195,28 +273,28 @@ impl EmbrumeWorld {
 
     fn map(texels: &[[u8; 4]]) -> Option<Gd<Image>> {
         let bytes = PackedByteArray::from(bytemuck::cast_slice::<[u8; 4], u8>(texels));
-        Image::create_from_data(MAPS as i32, MAPS as i32, false, image::Format::RGBA8, &bytes)
+        Image::create_from_data(MAPS as i32, MAPS as i32 / 2, false, image::Format::RGBA8, &bytes)
     }
 
     /// Codes of the biomes, one byte per texel.
     #[func]
     fn biome_image(&self) -> Option<Gd<Image>> {
         let bytes = PackedByteArray::from(self.land.as_ref()?.biome.as_slice());
-        Image::create_from_data(MAPS as i32, MAPS as i32, false, image::Format::R8, &bytes)
+        Image::create_from_data(MAPS as i32, MAPS as i32 / 2, false, image::Format::R8, &bytes)
     }
 
-    /// The chart of the islands: biomes under a hill shade, 1024 texels per side.
+    /// The chart of the islands: biomes under a hill shade, 2048 x 1024 texels.
     #[func]
     fn map_image(&self) -> Option<Gd<Image>> {
         let l = self.land.as_ref()?;
-        let small = l.heights.reduced(l.heights.n / 1024);
-        let k = MAPS / 1024;
+        let small = l.heights.reduced(l.heights.n / 2048);
+        let k = MAPS / 2048;
         let texels = embrume_world::image::shaded(&small, |c| {
-            let code = l.biome[(c / 1024) * k * MAPS + (c % 1024) * k];
+            let code = l.biome[(c / 2048) * k * MAPS + (c % 2048) * k];
             Biome::ALL.get(usize::from(code)).map_or([0.5; 3], |b| b.color())
         });
         let bytes: PackedByteArray = texels.iter().flatten().copied().collect();
-        Image::create_from_data(1024, 1024, false, image::Format::RGB8, &bytes)
+        Image::create_from_data(2048, 1024, false, image::Format::RGB8, &bytes)
     }
 
     /// The streams, each a line of (x, level, z, width).
@@ -224,6 +302,26 @@ impl EmbrumeWorld {
     fn streams(&self) -> Array<PackedVector4Array> {
         let lines = self.land.iter().flat_map(|l| &l.meta.streams);
         lines.map(|s| s.iter().map(|p| Vector4::new(p[0], p[1], p[2], p[3])).collect()).collect()
+    }
+
+    /// The special places, one on each main island (`docs/data.md`).
+    #[func]
+    fn sites(&self) -> Array<VarDictionary> {
+        let on = |p: [f32; 3]| Vector3::new(p[0], p[1], p[2]);
+        let all = self.land.iter().flat_map(|l| &l.meta.sites);
+        all.map(|s| {
+            let mut out = VarDictionary::new();
+            out.set("id", s.id.as_str());
+            out.set("form", s.form.as_str());
+            out.set("climate", s.climate.as_str());
+            out.set("place", on(s.place));
+            out.set("direction", Vector3::new(s.toward[0], 0.0, s.toward[1]));
+            out.set("beach", on(s.beach));
+            out.set("mark", on(s.mark));
+            out.set("tall", s.tall);
+            out
+        })
+        .collect()
     }
 
     /// Name, height, diameter and wood densities of a species.
@@ -242,18 +340,18 @@ impl EmbrumeWorld {
         out
     }
 
-    /// Standing trees within `radius`: (x, z, height, id) each.
+    /// Standing trees within `radius`, at their copy nearest to the place: (x, z, height, id) each.
     #[func]
-    fn trees_near(&self, x: f32, z: f32, radius: f32) -> PackedVector4Array {
+    pub fn trees_near(&self, x: f32, z: f32, radius: f32) -> PackedVector4Array {
         let Some(l) = &self.land else { return PackedVector4Array::new() };
         let Ok(trees) = l.trees.read() else { return PackedVector4Array::new() };
         let mut out = PackedVector4Array::new();
         for tile in Land::tiles_near(x, z, radius) {
             for k in l.tile(tile).filter(|k| trees[*k].height > 0) {
                 let (a, b) = Land::place(tile, &trees[k]);
-                if (a - x).hypot(b - z) < radius {
+                if gap(x, a).hypot(b - z) < radius {
                     // An id fits a float exactly up to 16.7 million trees.
-                    out.push(Vector4::new(a, b, f32::from(trees[k].height) * 0.01, k as f32));
+                    out.push(Vector4::new(x + gap(x, a), b, f32::from(trees[k].height) * 0.01, k as f32));
                 }
             }
         }

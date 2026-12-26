@@ -82,8 +82,8 @@ func _place(kind: String) -> Vector3:
 	var best := Vector3.INF
 	var score := -INF
 	for k in 60000:
-		var x := _random.randf_range(-7600, 7600)
-		var z := _random.randf_range(-7600, 7600)
+		var x := _random.randf_range(-12900, 12900)
+		var z := _random.randf_range(-7300, 7300)
 		var worth := _worth(parts, x, z)
 		if worth > score:
 			var view := _land_view(x, z) if parts[0] == "clearing" else _open_view(x, z)
@@ -101,7 +101,7 @@ func _worth(parts: PackedStringArray, x: float, z: float) -> float:
 		"summit":
 			return y
 		"shallows":
-			return -absf(y + 4.5) - absf(_world.latitude(z).x - 45.0) * 0.1 if y < 0.0 else -INF
+			return -absf(y + 4.5) - absf(absf(_world.latitude(z).x) - 45.0) * 0.1 if y < 0.0 else -INF
 		"sea":
 			# Deep water in the middle latitudes, islands all around.
 			if y > -25.0 or absf(z) > 4000.0:

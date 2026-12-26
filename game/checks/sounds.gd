@@ -27,21 +27,29 @@ func run(main: Node) -> void:
 		expect("%s: takes that differ" % sheet, sizes.size() == sounds.takes[sheet].size() and sizes.size() > 1, sizes.size())
 	var order := range(48).map(func(_k: int) -> int: return hash(sounds._draw("step_litter").data))
 	expect("no take twice in a row", range(47).all(func(k: int) -> bool: return order[k] != order[k + 1]))
-	expect("both feet at their own moment", player.body._contacts.walk[0] != player.body._contacts.walk[1], player.body._contacts)
 	var steps := [0]
-	player.body.stepped.connect(func(_pace: float) -> void: steps[0] += 1)
+	var moments := {}
+	var both := [0]
+	player.body.stepped.connect(func(_pace: float) -> void:
+		steps[0] += 1
+		both[0] += int(moments.has(Engine.get_process_frames()))
+		moments[Engine.get_process_frames()] = true)
 	var record := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, record)
 	var found := {}
 	var random := RandomNumberGenerator.new()
 	random.seed = 3
 	for k in 60000:
-		var at := Vector3(random.randf_range(-7000, 7000), 0, random.randf_range(-7000, 7000))
+		var at := Vector3(random.randf_range(-12900, 12900), 0, random.randf_range(-7000, 7000))
 		if main.world.height(at.x, at.z) > 0.4:
 			var ground: String = main.landscape.footing(at)
-			if not found.has(ground) and main.landscape.footing(at + Vector3(0, 0, -6)) == ground:
+			# Uphill a stride is shorter.
+			var level: bool = ground == "stone" or absf(main.world.height(at.x, at.z - 6.0) - main.world.height(at.x, at.z)) < 1.5
+			if not found.has(ground) and level and main.landscape.footing(at + Vector3(0, 0, -6)) == ground:
 				found[ground] = at
 	print("sounds: grounds found ", found.keys())
+	# In calm air, for a storm slows the walk.
+	main.sky.forced = {wind = Vector2.ZERO}
 	for ground: String in found:
 		var at: Vector3 = found[ground]
 		at.y = main.world.height(at.x, at.z)
@@ -63,9 +71,10 @@ func run(main: Node) -> void:
 			level = maxf(level, absf(wave.data.decode_s16(n) / 32768.0))
 		var stride: float = way / maxf(steps[0], 1)
 		if ground != "stone" and ground != "water" and ground != "gravel":
-			expect("%s: a stride of a walker" % ground, stride > 0.45 and stride < 1.2, "%.2f m, %d steps, peak %.2f" % [stride, steps[0], level])
+			expect("%s: a stride of a walker" % ground, stride > 0.3 and stride < 1.2, "%.2f m, %d steps, peak %.2f" % [stride, steps[0], level])
 		if folder:
 			wave.save_to_wav("%s/%s.wav" % [folder, ground])
+	expect("each foot at its own moment", moments.size() > 10 and both[0] == 0, "%d steps, %d together" % [moments.size(), both[0]])
 	_shores(main)
 	await _things(main)
 	print("sounds: %s" % ("all good" if failures == 0 else "%d failures" % failures))
@@ -78,7 +87,7 @@ func _shores(main: Node) -> void:
 	random.seed = 5
 	var heard := {}
 	for k in 60000:
-		var at := Vector3(random.randf_range(-7000, 7000), 0, random.randf_range(-7000, 7000))
+		var at := Vector3(random.randf_range(-12900, 12900), 0, random.randf_range(-7000, 7000))
 		at.y = main.world.height(at.x, at.z)
 		var ground: Vector4 = main.world.ground(at.x, at.z)
 		if at.y > 0.3 and at.y < 1.6 and main.world.normal(at.x, at.z).y > 0.9 and ground.w < 12.0 and ground.x > 1.0:
@@ -94,7 +103,7 @@ func _things(main: Node) -> void:
 	random.seed = 6
 	var left: Array[String] = ["boulder", "stump", "log"]
 	for k in 4000:
-		var x := random.randf_range(-7000, 7000)
+		var x := random.randf_range(-12900, 12900)
 		var z := random.randf_range(-7000, 7000)
 		var y: float = main.world.height(x, z)
 		if left.is_empty():

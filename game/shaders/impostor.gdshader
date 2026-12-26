@@ -54,7 +54,8 @@ void vertex() {
 	vec3 center = foot + vec3(0.0, INSTANCE_CUSTOM.y * scale, 0.0);
 	vec3 eye = CAMERA_POSITION_WORLD;
 	float away = distance(eye.xz, foot.xz);
-	vec3 to_eye = normalize(eye - center);
+	vec3 lower = vec3(0.0, sinking(foot.xz), 0.0);
+	vec3 to_eye = normalize(eye + lower - center);
 	vec3 right = cross(vec3(0.0, 1.0, 0.0), to_eye);
 	right = dot(right, right) < 1e-8 ? vec3(1.0, 0.0, 0.0) : normalize(right);
 	vec3 up = cross(to_eye, right);
@@ -77,9 +78,10 @@ void vertex() {
 	uv_b = frame_uv(cell_b, local, view, radius);
 	uv_c = frame_uv(cell_c, local, view, radius);
 	sunny = cloud_light(center);
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world - lower, 1.0);
 	NORMAL = to_eye;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(foot.xz);
 	if (away < start * 0.9) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	}

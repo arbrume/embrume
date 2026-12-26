@@ -8,9 +8,9 @@ use rayon::prelude::*;
 
 use crate::grid::Grid;
 
-/// Writes `n` x `n` RGB pixels.
+/// Writes RGB pixels in rows of `n`.
 pub fn write_rgb(path: &Path, n: usize, pixels: &[[u8; 3]]) -> std::io::Result<()> {
-    let mut encoder = png::Encoder::new(BufWriter::new(File::create(path)?), n as u32, n as u32);
+    let mut encoder = png::Encoder::new(BufWriter::new(File::create(path)?), n as u32, (pixels.len() / n) as u32);
     encoder.set_color(png::ColorType::Rgb);
     let mut writer = encoder.write_header()?;
     writer.write_image_data(pixels.as_flattened())?;
@@ -27,7 +27,7 @@ pub fn hillshade(h: &Grid, i: usize, j: usize) -> f32 {
 /// A shaded map; `ground(k)` is the land colour of cell `k` of `h`, in `[0, 1]`.
 pub fn shaded(h: &Grid, ground: impl Fn(usize) -> [f32; 3] + Sync) -> Vec<[u8; 3]> {
     let n = h.n;
-    (0..n * n)
+    (0..h.v.len())
         .into_par_iter()
         .map(|k| {
             let y = h.v[k];

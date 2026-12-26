@@ -21,6 +21,7 @@ void vertex() {
 	float swing = (0.02 + 0.13 * t * t) * effort * size;
 	VERTEX.x += swing * sin(beat * 6.2832 - t * 5.0);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 }
 
 void fragment() {

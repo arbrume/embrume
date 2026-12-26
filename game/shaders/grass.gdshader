@@ -21,14 +21,14 @@ void vertex() {
 	vec2 dice = vec2(hash12(own + 0.5), hash12(own + 91.7));
 	vec2 xz = (own + dice) * spacing;
 	float away = distance(CAMERA_POSITION_WORLD.xz, xz);
-	vec4 ground = textureLod(ground_map, xz / WORLD + 0.5, 0.0);
+	vec4 ground = textureLod(ground_map, on_map(xz), 0.0);
 	float temperature = -15.0 + 45.0 * ground.r, moist = ground.g, light = ground.b;
 	float low = land_height_fast(xz);
 	// Cells beside or behind the view, with room for the width of a tuft.
 	vec4 seen = PROJECTION_MATRIX * VIEW_MATRIX * vec4(xz.x, low, xz.y, 1.0);
 	bool aside = abs(seen.x) > seen.w + 2.0 + 2.0 * PROJECTION_MATRIX[0][0];
 	// Most cells hold no tuft: they stop here, before the costly readings.
-	if (light < 0.25 || away > reach.y || away < reach.x * 0.8 || low < 2.0 || aside) {
+	if (light < 0.25 || away > reach.y || away < reach.x * 0.8 || low < 2.0 || aside || cave_rim(xz) < 0.5) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	} else {
 		float y = land_height(xz);
@@ -56,8 +56,9 @@ void vertex() {
 		tint = mix(vec3(0.095, 0.165, 0.032), vec3(0.42, 0.33, 0.13), clamp(dry, 0.0, 1.0));
 		tint = mix(tint, vec3(0.20, 0.17, 0.06), smoothstep(6.0, 1.0, temperature) * 0.6) * (0.8 + 0.4 * dice.y);
 		sunny = cloud_light(vec3(xz.x, y, xz.y));
-		POSITION = grown <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
+		POSITION = grown <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * VIEW_MATRIX * vec4(sunk(world), 1.0);
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+		MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 		// Blades take the light of the ground they cover, turned a little by their own side.
 		NORMAL = normalize(n + vec3(r * NORMAL.xz, 0.0).xzy * 0.35);
 	}

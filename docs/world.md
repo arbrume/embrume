@@ -5,20 +5,42 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
 
 ## Land (`terrain.rs`, `water.rs`)
 
-1. Blocks of crust rise: one large island off the centre, middle ones on a ring, small ones.
+1. Blocks of crust rise (`islands.rs`): a large island in each belt of climate with small ones
+   about it, middle ones far from the first, and stepping stones. The ocean stays open for about 4 km
+   on either side of the seam, where the east of the map meets the west.
 2. Rivers erode them by the stream power law, solved implicitly (Braun and Willett 2013) on the
    drainage of a priority flood (Barnes et al. 2014), as Cordonnier et al. (2016) do.
 3. The land is drowned to its share of the map, which leaves rias, straits and skerries.
 4. Slopes are brought under what their rock holds, from about 30° in soft rock to 57° in cliffs.
+   The cold islands and the island of the tropics hold slopes up to 1.7 times as steep, or their
+   summits would slide down to those of the others.
 5. Streams, valley floors and beaches are cut into the final map of 4 m samples.
+6. Shelves of ice are laid over both ends (`ice.rs`). A warm current holds the northern one back
+   before the first island.
+7. A special place is chosen on each main island (`sites.rs`) and its ground made ready:
+   - its landmark shows from boats 2.5 km off on as many sides as can be found, over the woods and the
+     curve of the world, and best against the sky. The place looks the way from which it shows best;
+   - one can walk there from a landing, on slopes under 31°. The ground is made level over 40 × 40 m.
+     In the tropics it is the floor of a crater with a breach;
+   - on the first island it is a threshold in the slope of the highest hill, with at least 14 m of
+     ground over the floor of a hall 38 m wide, 50 m in. From there one can walk over most of the island.
+   `cargo test -- --include-ignored` checks this in five worlds.
+
+### Landmarks (`landmark.rs`, `landmarks.gd`)
+
+A needle of rock, an arch, the stump of a giant tree and a tower of ice stand behind the sites of
+four islands, 94 to 140 m high, their middle 78 m behind that of the level ground; the crater smokes.
+Each solid is a function that gives the distance to its surface.
+The picture is cut out of it by surface nets (Gibson 1998), and walkers are pushed out of the same solid.
 
 ## Climate (`climate.rs`)
 
-The latitude goes from 74° N to 11° N down the map. Temperature falls with latitude and height.
-West winds in the north and trades in the south bring rain, which relief wrings out on one side
-and withholds on the other. Biomes follow Whittaker's diagram, with the tree line of Köppen.
+The latitude goes from 78° N to 78° S down the map: slowly over the belts with large islands, fast
+over the straits between them. The south has the climates of the north, mirrored, and both are in
+late spring. Temperature falls with latitude and height. West winds in the middle latitudes and
+trades near the equator bring rain, which relief wrings out on one side and withholds on the other. Biomes follow Whittaker's diagram, with the tree line of Köppen.
 
-This squeeze is the one great liberty: 16 km stand for 7 000, and heights cool the air as if
+This squeeze is the one great liberty: 16 km stand for 17 000, and heights cool the air as if
 they were a little over twice as great, so that summits reach the tree line and the snow.
 
 ## Forests (`forest.rs`, `species.rs`)
@@ -64,7 +86,7 @@ at most, if it is clear of the trees and of what already lies there:
 
 The same shapes stop a walker, or carry one up a low step. Every share is chosen by eye.
 
-## Fish and deer (`fish.gd`, `shoals.gd`, `deer.gd`, `herds.gd`)
+## Fish, deer and bears (`fish.gd`, `shoals.gd`, `deer.gd`, `herds.gd`, `bear.gd`, `bears.gd`, `great_bear.gd`, `hunters.gd`, `four_legs.gd`)
 
 Each kind of fish has a range of mean temperature, and of depth in the sea or of width in the streams;
 what a place holds follows from these. The game keeps up to 34 fish within 30 m of you, all made
@@ -72,14 +94,56 @@ from one body with other proportions, fins and patterns.
 
 The map is cut into cells of 220 m. A little over half of those in a biome with deer have a herd,
 whose kind, number and place follow from the cell alone. The five species share one body and
-skeleton (`tools/deer.py`), scaled and coloured; the gaits are computed, not recorded. The ranges
-come from what is commonly known of the species; they, the numbers and the senses are set by hand.
+skeleton (`tools/deer.py`), scaled and coloured. The ranges come from what is commonly known of the
+species; they, the numbers and the senses are set by hand.
+
+Deer and bears move by one rule, `FourLegs`: nothing is recorded. A gait says when in the stride each
+foot lands, how long a stride takes at a speed and which share of it a foot stands; times grow with the
+root of the size. A foot that stands keeps its place in the world until its share is over or the leg
+can no longer reach, and the legs are bent to fit. Body, neck and tail follow the slope, the turn and
+the stride. `checks/gaits.gd` measures how far standing feet slide. Walk, running walk and canter
+of the bears follow measurements of grizzly bears by C. L. Shine (thesis, 2015); bears do not trot. The other
+gaits are set by eye. A new animal is a model with the same names of bones, and its list of gaits.
+
+The homes of the two bears follow from the seed: open to walk, 150 to 420 m from the first beach. What
+smells (`Bears.smells`) has a reach that grows with the root of its weight and with the wind; the strongest
+draws the bear, which looks for a way through open doors a meter at a time. The reaches, the patience and
+the blows are set by hand. Their fur is up to 12 thin layers over the skin (`pelt.gdshader`), fewer
+with the distance and none beyond 30 m.
+
+`Hunters` places wolves, sabre-toothed cats and mammoths: the seed decides for each cell of 512 m whether a den is
+there, by the biome at its place. The island of the first beach is left out, by a walk over its land in steps
+of 64 m. `Wolves` decides for a pack (`packs`) and then for each wolf, `SabreCats` for each cat alone,
+`Mammoths` for a herd (`herds`); all are drawn by `Bear` with the looks, gaits and actions of `Beasts`. The dead are kept with the bears'.
+
+`GreatBear` is one opponent in a round arena: `setup(landscape, player, middle, radius, pillars)`, each pillar
+a `Vector3` whose y is its radius. The floor is what `Landscape.land_at` gives there, or `ground` when that was
+set before. `written` and `restore` are for the saved game. `advance` holds what it is and does,
+apart from its drawing. Its health and blows are set by hand.
+
+## Raw things and old stations (`graph.gd`, `seams.gd`, `stations.gd`)
+
+`graph.gd` holds everything that can be found and made as data: the islands, the things, the recipes, the
+stations, and where each raw thing comes from. The bag, the crafting and the gathering all read it, and
+`checks/graph.gd` proves that everything can be reached, that nothing needs itself, that no island can
+be left out and that every thing is good for something.
+
+Things to pick up lie in cells of 4 m, at most one in each. Clay, roots, ores, cotton and the like follow
+the rules of `Graph.FOUND`: biomes, a belt of latitudes, a kind of place (the wet bank of a stream, a slope, a
+wood, a beach, the trunk of a tree) and a share of the cells there. The shares are chosen by eye.
+
+Each station stands on its island at the edge of the site that `world.json` gives for it (`sites`), or else on the
+nearest level and open ground to the middle of the island, in the biomes of its raw things. Its state (`Stations.all`) is kept apart from its look
+(`ruins.gd`), and its load is done at an hour of the clock, near or far.
 
 ## Weather and sky (`weather.rs`, `sky.gdshader`, `clouds.gdshader`)
 
 Everything is a function of the seed and the hour. Pressure systems drift east, and west in the trades. The wind follows
 their gradient; clouds, rain and a cold front follow the lows, fog the calm and damp air. The
-systems are as small as the map, so a depression passes in about a day.
+systems are as small as the map, so a depression passes in about a day. Everything that a storm does to people,
+buildings, fires and boats follows from this wind, at the hour of the game (`storm.gd`, `wear.gd`,
+`seaworthy.gd`); a check can force the weather with `sky.forced`,
+which the drawn clouds do not follow.
 
 The sky scatters sunlight once in air and haze. The clouds are shaped by that same weather map, so
 a front can be seen coming, and their shadow falls on land, forest and sea. They are marched
@@ -100,6 +164,87 @@ Stockdon and others (2006) for a beach of 1 in 12. Only the drawing knows of it:
 do not feel it.
 
 A boat is cut into columns, each pushed up by the water it displaces (`game/scripts/boat.gd`).
+
+## Ice (`ice.rs`, `berg.rs`, `game/scripts/ice.gd`)
+
+Both ends of the world are shelves of ice that no boat passes. They end in cliffs of about 25 m and
+rise inland, with crevasses along the front. Before them the sea freezes: scattered floes, then a
+close pack with lanes of open water, and icebergs that broke off. The waves die down among the
+floes, as they do in shallows, and floes ride what is left of them. A swimmer climbs a floe and
+walks on it; hulls are pushed out of floes, icebergs and the cliff. The sizes are chosen by eye.
+
+## The curved horizon (`horizon.gd`, `horizon.gdshaderinc`)
+
+Boats go under the horizon hull first, and islands rise summit first. Only the drawing bends: every
+shader that places a point lowers it by the square of its distance to the eye of the player over
+twice a radius, in the shadow passes too. Movement, collisions and `height()` stay flat. The clouds
+hang on the same curve, and their panorama reaches a little below the level of the eye.
+
+The radius is 80 km, chosen by eye and set in `Horizon.radius`. A globe as wide around as the world
+would have 5 km, and would hide almost everything. By arithmetic, the horizon lies 520 m from the
+eyes of a walker on the beach and 9 km from a summit of 500 m; a hill of 200 m shows above the sea
+from 6 km.
+
+Whoever adds a shader calls `sinking()` as `object.gdshader` does. `Horizon.give_room` widens the
+box of every node added to the game, so that nothing is left out of the picture where it is drawn
+below its true place. A line of sight over some hundreds of meters goes through `Horizon.between`.
+
+## The way around, by latitude (`current.rs`, `belt` in `weather.rs`)
+
+On a sphere the way around shrinks with the cosine of the latitude. Here it is as long everywhere, so
+the winds and the currents make up for it: a sailing boat before the steady wind goes 1.45 m/s over the
+ground at the equator, and that speed over the cosine elsewhere. The wind of a latitude comes first,
+trades of 6 m/s and west winds that grow to 10 m/s; `current.rs` works out the current that is
+missing, from the speeds of the boat that the check `round.gd` measures (part `downwind`). Whoever
+changes the hull or the sail measures them again. Lows and highs come on top, so a real voyage differs.
+
+There is no current between 29° and 33°, among floes, which lie still, and in water of less than 3 m; it is whole
+from 30 m on. `EmbrumeWorld.current(x, z)` gives it for whatever floats: the drag of a hull works
+against the water, and swimmers are carried along. The sea shader gets it by rows and draws the lines
+of foam from it.
+
+## The cave (`cave.rs` in both crates, `cave.gd`, `cave.gdshader`)
+
+`Cave` describes the hollow by a distance: negative in the air, positive in the rock, in a frame of its own
+(along the way in, aside, up). Everything asks that one description: the mesh, the walls that stop people and
+the camera, the floor, the daylight. A world with sites (`docs/data.md`) tells the
+threshold, and `Cave::find_at` fits the mouth close to it. In an older one `Cave::find` looks on the slope below
+the beacon for a place where the ground fits the mouth, enough rock covers the hall, and no water and few trees
+are in the way.
+
+- **The ground** stays a height map. `terrain.gdshader` leaves out what `cave_rim` calls open, in the
+  shadows too, and `cave.gdshader` leaves out the rock that would stand above the ground.
+  Boulders frame the edge, and the trees that would hide the mouth from below are left out.
+- **What stands where**: `Landscape.ground_at(place)` and `slant(place)` know the floor of the cave from the
+  hill over it. `EmbrumeWorld.height(x, z)` always means the hill; `Landscape.land_at` gives the one of the
+  two that an animal stands on.
+- **Light**: the share of the sky that comes in is worked out once by spreading it through the hollow, and
+  given to the shaders as `cave_light`. A shader calls `daylight()` for it, and `sun_in_cave()`.
+- **Inside**, where the open is out of sight, forest, grass, terrain, sea and sun are not drawn.
+
+The red mark on the table is the special place of the northern woods (`sites`). In a world without special
+places it is the nearest large island with that climate (`isles.rs`).
+
+## Around the world (`crossing.gd`, `horizon.gdshaderinc`)
+
+The world repeats from west to east. The place of a thing is true when its x lies in
+[-WIDTH / 2, WIDTH / 2). Every distance and direction in x goes through `wrap` and `gap`, which
+exist in Rust (`grid.rs`), in scripts (`EmbrumeWorld`) and in shaders.
+
+What stands is drawn at its copy nearest to the eye: the ground, the trees and the maps do it by
+themselves. When the player is two meters past the seam, `Crossing` moves everything that belongs
+there by one WIDTH between two frames: the player, the camera, the boats, their crews and loads.
+- Nodes in the group `adrift` are kept at their copy nearest to the player.
+- Nodes in the group `crossers` get `cross(by)`, to move the places that they remember.
+
+The waves, the ripples, the weather and the noises of the sea and the clouds fit a whole number of
+times around the world, or blend into their other end, so nothing shows at the seam. A new pattern
+of the sea or the sky uses `fractal_around` or a texture laid a whole number of times.
+
+For several players, a true place is what is saved and sent. Each machine then keeps every other
+player, boat and animal at the copy nearest to its own player (`Crossing.nearest`), so two boats on
+either side of the seam lie beside each other on both. `Contacts` works from the gap between two
+hulls and gives them opposite forces, the same wherever they are.
 
 ## Drawing the forest (`native/godot`)
 

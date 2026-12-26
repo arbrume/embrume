@@ -19,9 +19,10 @@ var _stones: Array[Vector3] = []
 
 func setup(world: EmbrumeWorld, beach: Vector3) -> void:
 	_world = world
+	add_to_group(Crossing.ADRIFT)
 	position = _site(summit(island(beach)))
 	var quad := QuadMesh.new()
-	quad.custom_aabb = AABB(Vector3(-400, 0, -400), Vector3(800, HEIGHT, 800))
+	quad.custom_aabb = AABB(Vector3(-400, -3000, -400), Vector3(800, HEIGHT + 3000, 800))
 	_beam.shader = load("res://shaders/beam.gdshader")
 	_beam.set_shader_parameter("height", HEIGHT)
 	var shaft := MeshInstance3D.new()
@@ -94,19 +95,23 @@ func _site(top: Vector3) -> Vector3:
 
 
 func advance(sky: Sky3D) -> void:
+	# A game that takes over from another runs before the light is set up.
+	if _world == null:
+		return
 	var sun := sky.sun_direction(_world.latitude(position.z).x, sky.hours).y
 	shine = smoothstep(-0.06, -0.20, sun) * (0.0 if sky.under_water else 1.0)
 	get_child(0).visible = shine > 0.001
 	_beam.set_shader_parameter("shine", shine)
 	_beam.set_shader_parameter("murk", sky.environment.fog_density)
 	_lamp.light_energy = 0.6 * shine
+	_lamp.position.y = 2.2 - Horizon.sinking_at(position)
 
 
-## Whether the ground leaves the view free from a place to the light, trees aside.
-func in_sight(eye: Vector3, above := 300.0) -> bool:
+## Whether the ground leaves the view free to the light, trees aside: up to 480 m it has its full strength.
+func in_sight(eye: Vector3, above := 480.0) -> bool:
 	var to := position + Vector3(0, above, 0)
 	for k in range(1, 64):
-		var at := eye.lerp(to, k / 64.0)
+		var at := Horizon.between(eye, to, k / 64.0)
 		if at.y < _world.height(at.x, at.z):
 			return false
 	return true

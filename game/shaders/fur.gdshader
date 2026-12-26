@@ -13,11 +13,17 @@ uniform float spots = 0.0;
 
 varying vec3 world;
 varying float open_sky;
+// How much of the sky the leaves above leave free, 1 in the cave.
+varying float leaves;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float roof = textureLod(ground_map, world.xz / WORLD + 0.5, 0.0).b;
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
+	float roof = textureLod(ground_map, on_map(world.xz), 0.0).b;
 	open_sky = 0.15 + 0.85 * roof * roof;
+	float day = daylight(world);
+	leaves = mix(1.0, open_sky, min(2.0 * day, 1.0));
+	open_sky *= day;
 }
 
 void fragment() {
@@ -37,7 +43,7 @@ void fragment() {
 	color = mix(color, rump, COLOR.b);
 	color *= mix(0.72, 1.18, hair) * mix(0.86, 1.1, tuft);
 	color = mix(color, vec3(0.05, 0.045, 0.04), COLOR.a);
-	ALBEDO = color * (1.0 - 0.35 * wetness) * under_leaves(open_sky);
+	ALBEDO = color * (1.0 - 0.35 * wetness) * under_leaves(leaves);
 	ROUGHNESS = mix(0.85, 0.25, COLOR.a);
 	SPECULAR = mix(0.12, 0.5, COLOR.a) * open_sky;
 	AO = open_sky;

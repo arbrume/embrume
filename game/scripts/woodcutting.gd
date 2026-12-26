@@ -40,8 +40,8 @@ func diameter(id: int, height: float) -> float:
 	return s.dbh * (0.55 * t + 0.45 * pow(t, 4.0))
 
 
-## One blow of the axe; returns the share of the trunk cut through.
-func strike(tree: Vector4, from: Vector3) -> float:
+## One blow of the axe, `force` times that of flint; returns the share of the trunk cut through.
+func strike(tree: Vector4, from: Vector3, force := 1.0) -> float:
 	var id := int(tree.w)
 	var species := landscape.world.tree_species(id)
 	var wood := landscape.world.species(species)
@@ -49,7 +49,7 @@ func strike(tree: Vector4, from: Vector3) -> float:
 	# A blow takes a chip; the work grows with the section and with the density of the wood.
 	var blows := maxf(3.0, 170.0 * d * d * wood.green / 900.0)
 	blows = minf(blows, 60.0)
-	_wounds[id] = _wounds.get(id, 0.0) + 1.0 / blows
+	_wounds[id] = _wounds.get(id, 0.0) + force / blows
 	if _wounds[id] >= 1.0:
 		_wounds.erase(id)
 		_topple(id, species, tree, d, from)

@@ -1,6 +1,7 @@
 // A shaft of light that stands on its origin and turns its flat side to the eye.
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://shaders/horizon.gdshaderinc"
 
 global uniform float clock;
 uniform float height = 1400.0;
@@ -18,6 +19,8 @@ void vertex() {
 	vec3 side = far > 0.01 ? normalize(cross(vec3(0.0, 1.0, 0.0), vec3(to.x, 0.0, to.z))) : vec3(1.0, 0.0, 0.0);
 	// Widens with the distance so that it never gets thinner than the pixels; its foot is in the ground.
 	VERTEX = side * (UV.x - 0.5) * 2.0 * max(20.0, far * 0.048) + vec3(0.0, (1.0 - UV.y) * height - 40.0 * UV.y, 0.0);
+	// The whole shaft sinks as its foot does, and stays straight.
+	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(MODEL_MATRIX[3].xz);
 }
 
 void fragment() {

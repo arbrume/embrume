@@ -10,8 +10,8 @@ use arbrume_forest::{LibrarySettings, VariantSpec, build_library};
 use arbrume_lod::ImpostorOptions;
 use embrume_world::flora::Packer;
 use embrume_world::floor::{self, THINGS};
-use embrume_world::grid::{SIZE, draw};
-use embrume_world::pack::{TILE, TILES, read_trees};
+use embrume_world::grid::{DEPTH, WIDTH, draw};
+use embrume_world::pack::{TILE, TILE_COUNT, TILES, read_trees};
 use embrume_world::species::{PLANTS, UNDERGROWTH, ecosystem, write_species};
 
 const USAGE: &str = "usage: flora WORLD_DIR OUT_DIR";
@@ -33,8 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let mut data = ecosystem(&[s])?;
         data.plants[0].model = write_species(plant, &kinds)?;
-        let half = SIZE * 0.5;
-        let flat = Terrain::from_grid([-half, -half], [SIZE, SIZE], 2, 2, vec![0.0; 4])?;
+        let flat = Terrain::from_grid([-WIDTH * 0.5, -DEPTH * 0.5], [WIDTH, DEPTH], 2, 2, vec![0.0; 4])?;
         let grown = grouped_forest(&of, &data, &flat, &kinds, &settings(s as u64))?;
         for group in &grown.forest.library {
             packer.add(s, plant.key, group)?;
@@ -87,7 +86,7 @@ fn settings(seed: u64) -> GroupSettings {
 fn sample(path: &Path) -> std::io::Result<Vec<TreeInfo>> {
     let (first, trees) = read_trees(path)?;
     let mut out = Vec::new();
-    for tile in 0..TILES * TILES {
+    for tile in 0..TILE_COUNT {
         for t in &trees[first[tile] as usize..first[tile + 1] as usize] {
             let at = |k: usize, v: u16| (k as f64 + f64::from(v) / 65536.0) * f64::from(TILE);
             let (x, y) = (at(tile % TILES, t.x), at(tile / TILES, t.z));

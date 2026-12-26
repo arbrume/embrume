@@ -14,13 +14,15 @@ var _player: Player
 var _dark := ColorRect.new()
 var _time := 0.0
 var _slept := false
+var _rises := false
 
 
 func setup(player: Player, bed: Transform3D) -> void:
 	_player = player
 	_player.velocity = Vector3.ZERO
-	# On the back, the head at the pillow.
-	_player.lying = bed.orthonormalized() * Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0)), Vector3(0, 0.34, 0.88))
+	# Comes to lie on the back, the head at the pillow.
+	_player.lying = bed.orthonormalized() * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.34, -0.07))
+	_player.body.act("lie")
 	_player.body.carry(false)
 	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dark.color = Color(0, 0, 0, 0)
@@ -35,7 +37,11 @@ func _process(delta: float) -> void:
 		_slept = true
 		asleep.emit()
 		_player.lying = null
+		_player.body.keep("")
 		_player.body.carry(true)
+	if _time >= OPEN - 1.8 and not _rises:
+		_rises = true
+		_player.body.act("get_up")
 	if _time >= OPEN:
 		set_process(false)
 		up.emit()

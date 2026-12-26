@@ -24,6 +24,12 @@ impl EmbrumeSea {
         self.sea.height(x, z, depth, time)
     }
 
+    /// How high the waves lift a plate of ice of `radius` meters.
+    #[func]
+    fn heave(&self, x: f32, z: f32, depth: f32, radius: f32, time: f32) -> f32 {
+        self.sea.heave(x, z, depth, radius, time)
+    }
+
     /// Wave vector, amplitude and phase at `time` of every wave, for the shader.
     #[func]
     fn waves(&self, time: f32) -> PackedVector4Array {
@@ -67,13 +73,19 @@ impl EmbrumeWeather {
         out
     }
 
-    /// Cover, layer, rain and fog as an RGBA image over [`Self::span`] meters.
+    /// Cover, layer, rain and fog as an RGBA image, [`Self::span`] meters from north to south.
     #[func]
     fn map(&self, hours: f32) -> Option<Gd<Image>> {
         let texels = self.weather.map(hours);
         let bytes: PackedByteArray = texels.iter().flatten().copied().collect();
         let n = SAMPLES as i32;
         Image::create_from_data(n, n, false, image::Format::RGBA8, &bytes)
+    }
+
+    /// The steady part of the wind at a place, without the lows and highs, towards the east.
+    #[func]
+    fn belt(z: f32) -> f32 {
+        embrume_world::weather::belt(embrume_world::climate::latitude(z))
     }
 
     #[func]

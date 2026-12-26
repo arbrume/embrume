@@ -46,13 +46,13 @@ vec3 atmosphere(vec3 dir, vec3 light, out vec3 passed) {
 
 // The clouds of a panorama drawn from `from`, moved by `way` with the wind and seen from `eye`.
 vec4 clouds(sampler2D panorama, vec3 from, vec2 way, vec3 dir) {
-	if (dir.y <= 0.0) {
+	if (dir.y <= sin(LOWEST)) {
 		return vec4(0.0);
 	}
 	// Most of what is seen of the clouds hangs about 1800 m high.
-	vec3 at = dir / max(dir.y, 0.01) * max(1800.0 - eye.y, 300.0);
+	vec3 at = dir * way_to_layer(dir, max(1800.0 - eye.y, 300.0));
 	at.xz += eye.xz - from.xz - way;
-	at.y *= max(1800.0 - from.y, 300.0) / max(1800.0 - eye.y, 300.0);
+	at.y = max(1800.0 - from.y, 300.0) - dot(at.xz, at.xz) * horizon.w;
 	vec2 uv = to_panorama(normalize(at));
 	float edge = 0.5 / float(textureSize(panorama, 0).y);
 	return textureLod(panorama, vec2(uv.x, clamp(uv.y, edge, 1.0 - edge)), 0.0);
