@@ -11,6 +11,10 @@ scipy, einops and 3 GB on the graphics card.
 
 Each action gets TAKES takes in OUT/NAME.npz. `--draw` shows them as stick figures, one row for
 each take; the good ones go in CHOSEN, which gait.py reads.
+
+In CHOSEN, the leaps are takes of walks.py. A movement goes `round`, `travels` over the ground,
+`ends` at the place of the castaway or `stays` at it; it is `mirrored` for the left, and a `leap`
+must be as long as the rule says.
 """
 
 import json
@@ -53,9 +57,7 @@ WORDS = {
     "wade": (8, "A person wades through waist-deep water, arms raised to the sides above the water, pushing forward slowly."),
     "hard_landing": (3, "A person jumps down from a high wall, lands heavily in a deep squat with hands on the ground, and stands up slowly."),
 }
-# Movement of the game: action (the leaps are those of walks.py), take, first and last frame, and
-# whether it goes `round`, `travels` over the ground, `ends` at the place of the castaway, or `stays`
-# at it; `mirrored` for the left, `leap` for one that must be as long as the rule says.
+# Movement of the game: action, take, first and last frame, and the words explained above.
 CHOSEN = {
     "chop": ("chop", 6, 48, 72, "stays"),
     "reel": ("reel", 4, 53, 118, "round"),

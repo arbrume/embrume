@@ -165,7 +165,7 @@ func _make_one(recipe: Dictionary) -> int:
 		player.gain(used, -1)
 		# A portion is about 350 g; a spit loses none of it to the embers.
 		count = maxi(roundi(Items.ALL[used].mass / 0.35), 1)
-	if recipe.has("fire") and workshop("spit"):
+	if recipe.get("group", "") == "Food" and recipe.has("fire") and workshop("spit"):
 		count += 1
 	for key: String in recipe.needs:
 		player.gain(key, -recipe.needs[key])

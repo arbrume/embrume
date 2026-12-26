@@ -417,6 +417,66 @@ func seam() -> void:
 		force.append(storm.force)
 		check(storm.lee < 0.05, "no shelter at sea, at x = %.0f" % x)
 	check(force[0] > 0.3 and absf(force[0] - force[1]) < 0.05, "a storm is as strong on both sides: %s" % [force])
+	await _moored_at_the_seam(half)
+
+
+## An anchored boat lies still when it changes side, and when it is read back with its anchor on the other.
+func _moored_at_the_seam(half: float) -> void:
+	blow(5.0, 0.0)
+	game.landscape.sea.blow(game.sky.forced.wind, 4000.0)
+	clear()
+	for thing: Dictionary in game.crafting.places.duplicate():
+		game.crafting.take_away(thing)
+	var player: Player = game.player
+	player.position = Vector3(half - 12.0, -1.42, -4700.0)
+	var boat := _anchored(half)
+	await wait(3.0)
+	await _lies(boat, "before the seam")
+	player.position = Vector3(12.0 - half, -1.42, -4700.0)
+	await wait(0.3)
+	check(boat.global_position.x < 0.0, "from the other side, the boat is at x = %.0f" % boat.global_position.x)
+	await _lies(boat, "past the seam")
+	gone(boat)
+	# A new boat: the first one has drifted to the side of her anchor by now.
+	player.position = Vector3(half - 12.0, -1.42, -4700.0)
+	await wait(0.3)
+	boat = _anchored(half)
+	await wait(0.3)
+	check(_apart(boat), "the boat is at x = %.0f, her anchor at %.0f" % [Crossing.true_place(boat.global_position).x, Crossing.true_place(boat.anchor).x])
+	check(Saving.write(game), "saved so")
+	gone(boat)
+	check(Saving.read(game), "and read back")
+	boat = game.crafting.boats[-1]
+	check(_apart(boat) and absf(boat.global_position.x - boat.anchor.x) > half, "still on two sides: x = %.0f and %.0f" % [boat.global_position.x, boat.anchor.x])
+	await _lies(boat, "read back")
+	gone(boat)
+
+
+## A boat west of the seam whose anchor lies east of it.
+func _anchored(half: float) -> Boat:
+	var boat: Boat = game.crafting.launch("karve", 1, Vector3(half - 3.0, 0.3, -4700.0), 0.0)
+	boat.stone = true
+	boat.drop(Vector3(half + 1.0, -9.0, -4700.0))
+	return boat
+
+
+## Whether the seam lies between a boat and her anchor, which are close to each other.
+func _apart(boat: Boat) -> bool:
+	var x := EmbrumeWorld.wrap(boat.global_position.x)
+	var there := EmbrumeWorld.wrap(boat.anchor.x)
+	return x * there < 0.0 and absf(x) > 1000.0 and absf(EmbrumeWorld.gap(x, there)) < 20.0
+
+
+func _lies(boat: Boat, when: String) -> void:
+	var from := Crossing.true_place(boat.global_position)
+	var fastest := 0.0
+	for k in 50:
+		await wait(0.1)
+		fastest = maxf(fastest, Vector2(boat.linear_velocity.x, boat.linear_velocity.z).length())
+	var now := Crossing.nearest(boat.global_position, from)
+	var rope := boat._rode.global_basis.y.length()
+	var off := absf(EmbrumeWorld.gap(boat.anchor.x, now.x))
+	check(now.distance_to(from) < 8.0 and fastest < 2.0 and rope < 40.0 and off < 25.0, "%s she lies still: %.1f m in 5 s, %.1f m/s at most, on %.0f m of rope, %.0f m from her anchor" % [when, now.distance_to(from), fastest, rope, off])
 
 
 func kept() -> void:

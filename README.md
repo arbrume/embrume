@@ -62,14 +62,14 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/deeds
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
 godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/handover.gd --who=man  # a second game takes over without an error, and finishes what the first was saying
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, and the screen of the bag, clicked; --parts=fibre,screen,keys plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, and the screen of the bag, clicked; --parts=fibre,screen,keys,wounds plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build.gd  # builds, furnishes, saves and takes down a hut
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bears.gd  # what draws bears, what they do and what drives them off; --parts=home,store,house,guard,carry,fear,hunt,cornered,surprised,saved plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gaits.gd --animals=all  # how well the feet of the animals hold; --parts=film --pictures=FOLDER films them, --parts=cost measures their time on the graphics card
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great_bear.gd --pictures=FOLDER  # the moves of the great bear
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great_fight.gd  # fights with the great bear, with and without care; --parts=careful,careless,still,leaves,stays plays a part
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/hunters.gd  # wolves, sabre-toothed cats and mammoths, by day and at night; --parts=homes,day,night,facing,fire,losses,stalked,seen,dodged,dead,herd,cost plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/hunters.gd  # wolves, sabre-toothed cats and mammoths, by day and at night; --parts=homes,streamed,day,night,facing,fire,losses,stalked,seen,dodged,dead,herd,cost plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/tutorial.gd  # the tutorial, step by step
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/opening.gd  # the waking, the voice, the music, the light at night; --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/dying.gd  # what a death leaves on land and at sea, and where one wakes; --parts=ashore,asea,seam,awkward,beds,kept plays a part
@@ -125,7 +125,8 @@ The animals in `game/animals` are made by scripts alone, which share `tools/beas
 `python tools/bear_voice.py game/sounds`, without recordings.
 
 The icons in `game/icons` are cut out of painted sheets by `tools/icons.py`; `tools/bound_icons.py`
-puts those of the bandage and the anchor stone together from them.
+puts those of the bandage and the anchor stone together from them, and `tools/island_icons.py`
+draws those of the later islands.
 
 The other sounds in `game/sounds` are made by `tools/sounds.py`, which cuts, filters and mixes these recordings;
 wind, leaves, rain and surf are made by the script alone. RECORDINGS is the folder it reads, with the

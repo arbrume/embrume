@@ -11,7 +11,7 @@ var _mammoths: Mammoths
 
 func _init() -> void:
 	called = "hunters"
-	parts = ["homes", "day", "night", "facing", "fire", "losses", "stalked", "seen", "dodged", "dead", "herd", "cost"]
+	parts = ["homes", "streamed", "day", "night", "facing", "fire", "losses", "stalked", "seen", "dodged", "dead", "herd", "cost"]
 
 
 func run(main: Node) -> void:
@@ -69,6 +69,54 @@ func homes() -> void:
 		for biome: String in found:
 			check(pack.biomes.has(biome), "%s in %s" % [pack.kind, biome])
 	check(_wolves._on_first_island(game._beach), "the first beach is on the first island")
+
+
+## A pack comes once, however far one of it strays, and wherever it follows somebody.
+func streamed() -> void:
+	_scene(12.0)
+	game.playing = false
+	var player: Player = game.player
+	var home := {}
+	var cell := Vector2i.ZERO
+	for x in range(-20, 20):
+		for y in range(-14, 14):
+			var here := _wolves.den(Vector2i(x, y))
+			if home.is_empty() and here.get("count", 0) >= 3:
+				home = here
+				cell = Vector2i(x, y)
+	var of_cell := func() -> int: return _wolves.animals.filter(func(one: Dictionary) -> bool: return one.cell == cell).size()
+	var stay := func(at: Vector3) -> void:
+		player.position = at
+		player.position.y = game.world.height(at.x, at.z)
+	_wolves._out.clear()
+	stay.call(home.at + Vector3(90, 0, 0))
+	_wolves._stream()
+	var many: int = of_cell.call()
+	check(many >= 2 and many <= home.count, "%d wolves come at a den of %d" % [many, home.count])
+	var pack := _wolves.animals.filter(func(one: Dictionary) -> bool: return one.cell == cell)
+	pack[0].at = player.position + Vector3(_wolves.hidden + 20.0, 0, 0)
+	for k in 3:
+		_wolves._stream()
+	check(of_cell.call() == many - 1, "one strays and is gone: %d are left" % of_cell.call())
+	# The others follow somebody out of their country, and back.
+	stay.call(home.at + Vector3(3.2 * Hunters.CELL, 0, 0))
+	for one: Dictionary in pack.slice(1):
+		one.at = player.position + Vector3(60, 0, 0)
+	_wolves._stream()
+	stay.call(home.at + Vector3(90, 0, 0))
+	for one: Dictionary in pack.slice(1):
+		one.at = player.position + Vector3(60, 0, 0)
+	_wolves._stream()
+	check(of_cell.call() == many - 1, "followed far away and back, they are still %d" % of_cell.call())
+	stay.call(home.at + Vector3(3.2 * Hunters.CELL, 0, 0))
+	_wolves._stream()
+	check(of_cell.call() == 0, "left behind, all are gone")
+	stay.call(home.at + Vector3(90, 0, 0))
+	_wolves._stream()
+	check(of_cell.call() == many, "and the whole pack is there again: %d" % of_cell.call())
+	_scene(12.0)
+	_wolves._out.clear()
+	game.playing = true
 
 
 ## By day a pack looks from afar and goes.

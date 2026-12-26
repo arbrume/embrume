@@ -284,7 +284,7 @@ func use(key: String) -> void:
 	elif key == "draught":
 		player.drink()
 	elif key == "bandage" or key == "salve":
-		player.fighting.bandage()
+		player.fighting.bandage(key)
 	fill()
 
 

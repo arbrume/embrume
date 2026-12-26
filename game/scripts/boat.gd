@@ -40,12 +40,12 @@ var hull := 0.0
 var tear := 0.0
 ## Whether an anchor is aboard, and where it lies on the ground, or null.
 var stone := false
+var anchor: Variant = null
 ## What improves her for good (`Fitting`), by name.
 var fits := {}
 ## The planks of the hull and the cloth of the sail.
 var shell: MeshInstance3D
 var cloth: ShaderMaterial
-var anchor: Variant = null
 ## The keel touches the ground.
 var aground := false
 
@@ -196,7 +196,7 @@ func _process(_delta: float) -> void:
 	if _rode:
 		var k: Dictionary = KINDS[kind]
 		var bow := global_transform * Vector3(0, k.depth * (1.0 if kind == "raft" else 1.6), -k.length * 0.47)
-		var way: Vector3 = anchor - bow
+		var way := Crossing.nearest(anchor, bow) - bow
 		_rode.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())).scaled_local(Vector3(1, way.length(), 1)), bow + way * 0.5)
 
 

@@ -137,7 +137,8 @@ func _stream() -> void:
 		if one.at.distance_to(eye) > hidden and one.cell.x < 1 << 19:
 			one.node.queue_free()
 			animals.erase(one)
-			_out.erase(one.cell)
+			if _empty(one.cell):
+				_out.erase(one.cell)
 	var middle := Vector2i(floori(eye.x / CELL), floori(eye.z / CELL))
 	for j in range(-1, 2):
 		for i in range(-1, 2):
@@ -160,8 +161,13 @@ func _stream() -> void:
 				if bears.herds._walkable(at.x, at.z) and at.distance_to(eye) > 45.0:
 					add(at, cell)
 	for cell: Vector2i in _out.keys():
-		if maxi(absi(cell.x - middle.x), absi(cell.y - middle.y)) > 2:
+		if maxi(absi(cell.x - middle.x), absi(cell.y - middle.y)) > 2 and _empty(cell):
 			_out.erase(cell)
+
+
+## Whether no animal of a cell is about, wherever it went.
+func _empty(cell: Vector2i) -> bool:
+	return not animals.any(func(one: Dictionary) -> bool: return one.cell == cell)
 
 
 ## Name of a cell in the list of the dead.

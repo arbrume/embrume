@@ -9,6 +9,11 @@ The file: b"EMBMOVE1", the length of the JSON text, the text, then for all frame
 the turns of the bones (4 x int16, to their parent), the place of the pelvis from the root (3 x
 float32), the speed of the root and its turning (3 x float32), and one byte whose bits tell
 which feet bear weight, the left first, and whether the frame is poor.
+
+A foot rests when it is closer to the ground than NEAR and its ball is slower than STILL, in meters
+per second, plus MORE for each meter per second of the body and FAST for each above JOG; SLOWED times
+that as it lands and leaves. A frame is poor when a foot jumps, faster than JUMP in meters per second
+squared, or glides: closer to the ground than LOW and faster than GLIDE without resting.
 """
 
 import json
@@ -36,12 +41,8 @@ for e, side in (("_l", "Left"), ("_r", "Right")):
              "thigh" + e: side + "Leg", "calf" + e: side + "Shin", "foot" + e: side + "Foot", "ball" + e: side + "ToeBase"}
 # Length of a leap in meters, a rule of the fight.
 LEAP = 2.3
-# A foot rests when its ball is slower than this, in meters per second, and as much more for each of
-# the body, more still for each above a jog, and this close to the ground. SLOWED times that as it
-# lands and leaves.
+# When a foot rests and when a frame is poor: see above.
 STILL, MORE, FAST, JOG, NEAR, SLOWED = 0.5, 0.15, 0.3, 2.5, 0.06, 1.8
-# A frame is poor when a foot jumps, in meters per second squared, or glides: this near to the ground
-# and faster than this without resting.
 JUMP, LOW, GLIDE = 330, 0.03, 1.8
 
 

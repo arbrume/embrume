@@ -104,7 +104,7 @@ static func _blow(boat: Boat, k: Dictionary) -> void:
 ## The pull of the rope once it is stretched.
 static func _hold(boat: Boat, k: Dictionary) -> void:
 	var bow := boat.global_transform * Vector3(0, k.depth, -k.length * 0.45)
-	var to: Vector3 = (boat.anchor as Vector3) - bow
+	var to := Crossing.nearest(boat.anchor, bow) - bow
 	to.y = 0.0
 	var slack: float = 5.0 + 1.5 * maxf(-boat.anchor.y, 1.0)
 	var pull := to.length() - slack

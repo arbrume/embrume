@@ -259,11 +259,11 @@ func shake(seconds: float, down := false) -> void:
 	_act("fall" if down else "stagger")
 
 
-## Ties a bandage about the wounds, or puts salve on them.
-func bandage() -> bool:
+## Ties a bandage about the wounds, or puts salve on them: the one asked for, else bandages first.
+func bandage(asked := "") -> bool:
 	if helpless():
 		return false
-	var with := "bandage" if player.has("bandage") else "salve"
+	var with := asked if asked != "" else "bandage" if player.has("bandage") else "salve"
 	if not player.has(with):
 		player.said.emit("No bandage: one is made of cloth.")
 		return false

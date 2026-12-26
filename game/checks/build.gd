@@ -228,6 +228,14 @@ func furnish() -> void:
 			player.gain(item, made[2][item])
 		game.crafting.make(recipe(made[1]))
 		check(player.has(made[1]), "%s made at the %s" % [made[1], made[0]])
+	# At the spit, only food comes out one portion larger.
+	stand(place("spit").node.global_position + Vector3(0, 0, 1.4))
+	for made: Array in [["cooked_venison", 2, {"venison": 1}], ["salve", 2, {"tar": 1, "fat": 2}], ["draught", 1, {"bark": 2, "coconut": 1}]]:
+		player.bag.erase(made[0])
+		for item: String in made[2]:
+			player.gain(item, made[2][item])
+		game.crafting.make(recipe(made[0]))
+		check(player.bag.get(made[0], 0) == made[1], "%d %s at the spit, not %d" % [made[1], made[0], player.bag.get(made[0], 0)])
 	game.sky.hours = floorf(game.sky.hours / 24.0) * 24.0 + 22.0
 	var rest: Dictionary = game.crafting.offer(place("bed"))
 	check(rest.text.begins_with("Sleep") and rest.has("act"), "one can sleep in the bed: %s" % rest.text)
