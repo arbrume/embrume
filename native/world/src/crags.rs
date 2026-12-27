@@ -479,15 +479,15 @@ impl Crags {
         self.rock(p).min(p.y - self.map(&self.floor, Vec2::new(p.x, p.z)))
     }
 
-    /// The ground under feet at a place, no more than a step above them.
+    /// The ground under feet at a place, no more than a step above them; in a wall, their own height.
     #[must_use]
     pub fn ground(&self, p: [f32; 3]) -> f32 {
         let p = self.own(p);
         let at = Vec2::new(p.x, p.z);
         let floor = self.map(&self.floor, at);
         let from = p.y.max(floor) + STEP;
-        let free = (0..=10).map(|k| from + 0.1 * k as f32).find(|y| self.rock(Vec3::new(at.x, *y, at.y)) >= 0.0);
-        free.map_or(p.y, |y| self.surface(at, y)).max(floor)
+        let ground = if self.rock(Vec3::new(at.x, from, at.y)) < 0.0 { p.y } else { self.surface(at, from) };
+        ground.max(floor)
     }
 
     /// Way up from that ground.

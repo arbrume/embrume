@@ -245,7 +245,12 @@ func _float(delta: float) -> float:
 	var shipped := 0.0
 	for c in _columns:
 		var bottom: Vector3 = frame * (c.at as Vector3)
-		var ground := landscape.ground_at(bottom)
+		var ground := landscape.world.bed(bottom.x, bottom.z)
+		var rock := landscape.crags.rock
+		var by_rock := rock.holds(bottom)
+		if by_rock:
+			# Flat rock under the keel, not the top of a ledge at the side.
+			ground = maxf(ground, minf(rock.floor(bottom), ground + 0.8))
 		var level := landscape.sea.height(bottom.x, bottom.z, landscape.world.felt_depth(bottom.x, bottom.z), time)
 		var arm := bottom - global_position
 		var speed := linear_velocity + angular_velocity.cross(arm)
@@ -263,12 +268,11 @@ func _float(delta: float) -> float:
 			# The keel on the sand: a stiff spring, and friction.
 			var push: float = minf((ground - bottom.y) * mass * 26.0, mass * 30.0) / 6.0
 			apply_force(Vector3.UP * push - speed * mass * 0.35 + Vector3.DOWN * speed.y * mass * 0.5, arm)
-		var rock := landscape.crags.rock
-		if rock.holds(bottom):
-			# Rock at the side: as stiff as the sand, and it takes the speed.
+		if by_rock:
+			# Rock at the side: as stiff as the sand, but never so hard that it throws the boat.
 			var off := rock.push(bottom + Vector3.UP * height * 0.6, 0.2)
 			if off != Vector3.ZERO:
-				apply_force(off.normalized() * minf(off.length() * 26.0, 30.0) * mass / 6.0 - Vector3(speed.x, 0, speed.z) * mass * 0.35, arm)
+				apply_force(off.normalized() * minf(off.length() * 26.0, 8.0) * mass / 6.0 - Vector3(speed.x, 0, speed.z) * mass * 0.35, arm)
 	# The crew bails without being asked.
 	bilge = clampf(bilge + shipped - 9.0 * delta, 0.0, _dry_mass * 1.4)
 	return wet
