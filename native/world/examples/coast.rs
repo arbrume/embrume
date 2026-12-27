@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for t in &mut trees[first[tile] as usize..first[tile + 1] as usize] {
             let at = |k: usize, v: u16| (k as f32 + f32::from(v) / 65536.0) * TILE;
             let (x, z) = (at(tile % TILES, t.x) - 0.5 * WIDTH, at(tile / TILES, t.z) - 0.5 * DEPTH);
-            if crags.is_bare(x, z) || h.sample(x, z) < 0.5 {
+            if !crags.takes_tree(x, z) || h.sample(x, z) < 0.5 {
                 t.height = 0;
             }
         }

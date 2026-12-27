@@ -506,6 +506,13 @@ impl Crags {
         self.bed(p[0], p[2]).is_some_and(|bed| self.ground(p) - bed < 0.06)
     }
 
+    /// Whether a tree may stand at a place as far as the cliffs go: not on their beaches either.
+    #[must_use]
+    pub fn takes_tree(&self, x: f32, z: f32) -> bool {
+        let beach = self.rim(x, z).is_some_and(|rim| (-28.0..0.0).contains(&rim)) && self.height(x, z).is_none_or(|y| y < 5.0);
+        !beach && !self.is_bare(x, z)
+    }
+
     /// Whether nothing may grow or lie at a place: on faces, at their edge and at their foot.
     #[must_use]
     pub fn is_bare(&self, x: f32, z: f32) -> bool {

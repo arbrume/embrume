@@ -110,9 +110,10 @@ vec2 crag_at(vec2 xz) {
 	return about_crags(uv) ? textureLod(crag_ground, uv, 0.0).rg : vec2(0.0, NO_CRAG);
 }
 
-// 1 where only sand lies about the cliffs, outside the rock.
-float crag_sand(float rim) {
-	return smoothstep(-CRAG_REACH, -CRAG_REACH + 3.0, rim) * step(rim, 8.0);
+// 1 where only sand lies about the cliffs, outside the rock: on the whole of a low beach.
+float crag_sand(float rim, float height) {
+	float low = smoothstep(-28.0, -20.0, rim) * smoothstep(6.0, 4.0, height);
+	return max(low, smoothstep(-CRAG_REACH, -CRAG_REACH + 3.0, rim)) * step(rim, 8.0);
 }
 
 // Share of the sky at the foot of the cliffs and in their caves.

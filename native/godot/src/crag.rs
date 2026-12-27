@@ -2,7 +2,7 @@
 //! shaders.
 use std::sync::Arc;
 
-use embrume_world::crags::{Crags, LEVELS, PARTS, PIECE, Piece, SAND};
+use embrume_world::crags::{Crags, PARTS, PIECE, Piece, SAND};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, Image, image};
 use godot::prelude::*;
@@ -143,12 +143,6 @@ impl EmbrumeCrag {
     #[func]
     fn free_way(&self, from: Vector3, to: Vector3, margin: f32) -> f32 {
         free_way(from, to, margin, |p| self.clear(p))
-    }
-
-    /// Sides of the cells of the levels of detail, in meters.
-    #[func]
-    fn levels() -> PackedFloat32Array {
-        PackedFloat32Array::from(LEVELS.as_slice())
     }
 
     /// The surface in pieces: `corner`, `level`, or -1 for the sand in the caves, and `mesh`.

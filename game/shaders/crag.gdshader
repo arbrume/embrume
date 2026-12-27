@@ -38,7 +38,10 @@ float rough_noise(vec3 p) {
 // Height of the fine relief of a face: lumps, thin beds that stand out, and pits.
 float relief(vec3 p, float bed, float face) {
 	float pit = solid_noise(p * 4.3);
-	float thin = 0.05 * solid_noise(vec3(bed * 9.0, p.xz * 0.25)) + 0.03 * solid_noise(vec3(bed * 23.0, p.xz * 0.5));
+	// The beds thin out and swell along the face, so that no line runs on like a rule.
+	float swell = bed + 0.22 * solid_noise(vec3(p.xz * 0.35, bed * 0.8));
+	float strength = smoothstep(0.25, 0.7, solid_noise(p * vec3(0.3, 0.9, 0.3) + 11.0));
+	float thin = strength * (0.06 * solid_noise(vec3(swell * 5.0, p.xz * 0.4)) + 0.02 * solid_noise(vec3(swell * 13.0, p.xz * 0.9)));
 	return 0.26 * rough_noise(p * 2.1) + 0.6 * face * thin - 0.07 * pit * pit * pit;
 }
 

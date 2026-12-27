@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     sites::clear(&places, &mut forests.trees, &mut forests.light);
     if let Some(c) = &crags {
-        forests.trees.retain(|t| !c.is_bare(t.x as f32 - 0.5 * WIDTH, t.y as f32 - 0.5 * DEPTH));
+        forests.trees.retain(|t| c.takes_tree(t.x as f32 - 0.5 * WIDTH, t.y as f32 - 0.5 * DEPTH));
     }
     eprintln!("forest {:.1?}: {} trees, {} saplings", start.elapsed(), forests.trees.len(), forests.saplings.len());
     draw_species(&small, &forests, &out)?;

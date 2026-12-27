@@ -4,7 +4,7 @@ The game reads these folders. None is kept in git.
 
 | Folder | Made by | Size |
 |---|---|---|
-| world | `worldgen SEED FOLDER` | about 250 MB |
+| world | `worldgen SEED FOLDER` | about 400 MB |
 | `DATA/flora` | `flora WORLD DATA/flora` | about 2.3 GB |
 | `DATA/ground`, `DATA/wood` | `python tools/ground.py TEXTURES DATA/ground` | about 100 MB |
 | `DATA/music`, `DATA/voices` | recorded apart, optional: without them the game has no music, and the castaway's words are only written | about 60 MB |
@@ -27,6 +27,7 @@ map and give the shortest way between two.
 | `biome.bin` | 4096 × 2048 bytes, the order of `Biome` in `climate.rs` |
 | `canopy.bin` | 4096 × 2048 × 4 bytes: height of the canopy in 0.25 m, cover, most common species + 1, ice: the share of the sea under floes × 200, and 255 on a shelf |
 | `trees.bin` | see below |
+| `cliffs.bin` | see below; missing when no shore takes cliffs |
 
 Heights between the samples follow a Catmull-Rom surface. `Grid::sample_cubic` in Rust and
 `land_height` in the shaders must agree, or things float above the ground.
@@ -65,7 +66,34 @@ gives them to the scripts, with vectors for places and directions:
 A world made before the sites has none, and the list is empty.
 
 `start` is the place `[x, y, z]` on the sand of the cliffs of the first island where the game is to
-begin (`cliffs.rs`). The game does not read it yet.
+begin (`cliffs.rs`).
+
+### The cliffs
+
+`cliffs.bin` (`Crags` in `crags.rs`) is a row of parts, each a `u64` count of bytes and then the
+bytes. Places are in meters from `middle`, so that they may cross the seam.
+
+| Part | Content |
+|---|---|
+| head | `u32`, `u32`: `CRAG`, version 1. The game refuses another version: make the world again |
+| place | 4 `f32`: `middle` x, z in the world; `low` x, z, the first sample of the maps |
+| size | 2 `u64`: samples of the maps along x and z, one per meter |
+| floor, top | `i16` each, centimeters: the sand and the sea floor, also in caves; what is seen from above |
+| rim | `i8`, 0.25 m: distance to the edge of the cliffs, positive in the rock; 127 where there are none |
+| light | `u8`: share of the sky seen from the floor |
+| bricks | `u32` for each cube of 8 m from 16 m under the sea to 112 m over it, y first, then x and z: its number in the next part, or outside (2³² − 1), air (− 2), rock (− 3) |
+| distances | 17³ `i8` for each brick, x first, then z and y, 0.5 m apart: distance to the rock, 127 is 2 m |
+
+Then three parts for each piece of the surface, to the end of the file: 3 `i32` (corner x, z; level
+of detail 0 to 3, or 99 for the sand in the caves), vertices of 20 bytes, and `u32` triangles.
+
+| Field | Type | Unit |
+|---|---|---|
+| place | 3 `i16` | 1/256 m from the middle of the piece at height 0 |
+| stratum | `i16` | centimeters up the stack of beds |
+| normal, sky | 4 `i8` | 1/127; share of the sky seen |
+| colour, soil | 4 `u8` | sRGB; share of soil |
+| fill | `u32` | share of the red sand of a sinkhole, 255 is all |
 
 ### Floating ice
 

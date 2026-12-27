@@ -23,12 +23,12 @@ void vertex() {
 	float away = distance(CAMERA_POSITION_WORLD.xz, xz);
 	vec4 ground = textureLod(ground_map, on_map(xz), 0.0);
 	float temperature = -15.0 + 45.0 * ground.r, moist = ground.g, light = ground.b;
-	float low = land_height_fast(xz);
+	float low = land_height_fast(xz), rim = crag_at(xz).y;
 	// Cells beside or behind the view, with room for the width of a tuft.
 	vec4 seen = PROJECTION_MATRIX * VIEW_MATRIX * vec4(xz.x, low, xz.y, 1.0);
 	bool aside = abs(seen.x) > seen.w + 2.0 + 2.0 * PROJECTION_MATRIX[0][0];
 	// Most cells hold no tuft: they stop here, before the costly readings.
-	if (light < 0.25 || away > reach.y || away < reach.x * 0.8 || low < 2.0 || aside || cave_rim(xz) < 0.5 || abs(crag_at(xz).y) < CRAG_REACH) {
+	if (light < 0.25 || away > reach.y || away < reach.x * 0.8 || low < 2.0 || aside || cave_rim(xz) < 0.5 || abs(rim) < CRAG_REACH || crag_sand(rim, low) > dice.y) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	} else {
 		float y = land_height(xz);

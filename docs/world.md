@@ -40,10 +40,27 @@ The first island has 1.8 km of cliffs like those of the Algarve, made with `arbr
   tops, the sand and the sea floor. It holds the line of the coast only: 4 m samples have no room for
   ledges, arches and caves.
 - **The first beach** is the sand at the mouth of the valley with most cliffs about it, stored as
-  `start` in `world.json`.
+  `start` in `world.json`. A new game begins there.
+- **For the game** the rock is worked out once and kept in `cliffs.bin` (`crags.rs`, format in
+  `data.md`): what it looks like at four levels of detail, how far every place near it is from it,
+  and how much of the sky is seen from there.
 
-`cargo run --release -p embrume-world --example coast -- WORLD SEED OUT` does this alone, on the
-heights of a finished world without cliffs, in half a minute.
+In the game (`crags.gd`, `EmbrumeCrag`):
+
+- **Within 12 m of the edge of the cliffs** the rock takes the place of the height map, on both
+  sides. Between 8 and 12 m inland it is lifted or lowered to meet the land. The terrain is not
+  drawn there, but for the sand and the sea floor up to the rock.
+- **Every question about the ground** goes through `Landscape` and `EmbrumeWorld.height`: `height` is
+  what one sees from above, `EmbrumeWorld.bed` the sand or the sea floor, also under a roof.
+- **Walkers, swimmers, boats and the camera** are pushed out of the rock by its distance, as in the cave.
+- **Pieces of 128 m** are drawn with cells of 0.5 m up to 200 m away, 1 m up to 420 m, 2 m up to
+  1000 m and 4 m beyond.
+- **Nothing grows** on faces, at their edge and at their foot (`Crags::is_bare`), and no tree on the
+  beaches (`Crags::takes_tree`).
+
+`cargo run --release -p embrume-world --example coast -- WORLD SEED OUT` cuts the cliffs into a copy
+of a finished world without cliffs, in a minute or two. The forest and the maps of the ground stay
+those of the old coast there; a whole `worldgen` makes them anew.
 
 ### Landmarks (`landmark.rs`, `landmarks.gd`)
 

@@ -30,7 +30,7 @@ void fragment() {
 	if ((crag.y > 5.0 && crag.y < CRAG_REACH) || (abs(crag.y) <= 5.0 && world.y > crag.x + 2.0)) {
 		discard;
 	}
-	float sandy = crag_sand(crag.y);
+	float sandy = crag_sand(crag.y, world.y);
 	float away = distance(CAMERA_POSITION_WORLD, world);
 	// The patterns belong to the true place, from whichever side of the seam it is seen.
 	vec3 here = vec3(wrap(world.x), world.yz);
