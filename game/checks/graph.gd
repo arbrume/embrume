@@ -13,50 +13,6 @@ func _init() -> void:
 	parts = ["whole", "chain", "uses", "world"]
 
 
-## All that can be had on some of the islands, by asking again until nothing new comes. Without
-## `gates` one gets everywhere at once. `never` is left out: what needs it is out of reach too.
-func reach(lands: Array, gates := true, never := "") -> Dictionary:
-	var have := {}
-	var there := {}
-	var before := -1
-	while before != have.size() + there.size():
-		before = have.size() + there.size()
-		for land in Graph.LANDS:
-			if land.key in lands and (not gates or land.needs.all(func(k: String) -> bool: return have.has(k))):
-				there[land.key] = true
-		for key: String in Graph.FOUND:
-			var rule: Dictionary = Graph.FOUND[key]
-			if key != never and there.has(rule.land) and (not rule.has("tool") or have.has(rule.tool)):
-				have[key] = true
-		for kind: String in Furniture.ALL:
-			if _met(Furniture.ALL[kind], have):
-				have[kind] = true
-		for kind: String in Graph.STATIONS:
-			var s: Dictionary = Graph.STATIONS[kind]
-			if there.has(s.land) and _all(s.mended, have) and _all(s.fuel, have):
-				have[kind] = true
-		for r: Dictionary in Graph.RECIPES:
-			if r.key != never and _met(r, have):
-				have[r.key] = true
-	for key: String in there:
-		have["land " + key] = true
-	return have
-
-
-static func _all(needs: Dictionary, have: Dictionary) -> bool:
-	return needs.keys().all(func(k: String) -> bool: return have.has(k))
-
-
-func _met(r: Dictionary, have: Dictionary) -> bool:
-	if not _all(r.needs, have) or r.has("timber") and not have.has("timber") or r.has("fire") and not have.has("campfire"):
-		return false
-	if r.has("by") and not have.has(r.by) or r.has("tool") and not have.has(r.tool):
-		return false
-	if r.has("any") and not Graph.THINGS.keys().any(func(k: String) -> bool: return Graph.THINGS[k].get("sort", "") == r.any and have.has(k)):
-		return false
-	return not r.has("boats") or r.boats.any(func(k: String) -> bool: return have.has(k))
-
-
 ## Every name in the graph is that of something, with a picture and words.
 func whole() -> void:
 	var made := {}
@@ -90,7 +46,7 @@ func whole() -> void:
 ## One gets from the first beach to the last island, and none of them can be left out.
 func chain() -> void:
 	var lands := Graph.LANDS.map(func(l: Dictionary) -> String: return l.key)
-	var have := reach(lands)
+	var have := Graph.reach(lands)
 	var goals: Array = Graph.THINGS.keys() + Graph.STATIONS.keys() + Graph.RECIPES.map(func(r: Dictionary) -> String: return r.key) + lands.map(func(l: String) -> String: return "land " + l)
 	var lost := goals.filter(func(k: String) -> bool: return not have.has(k))
 	check(lost.is_empty(), "everything can be reached %s" % [lost])
@@ -98,12 +54,12 @@ func chain() -> void:
 	check(itself.is_empty(), "nothing is made of itself %s" % [itself])
 	for k in Graph.LANDS.size():
 		var land: Dictionary = Graph.LANDS[k]
-		var without := reach(lands.filter(func(l: String) -> bool: return l != land.key))
+		var without := Graph.reach(lands.filter(func(l: String) -> bool: return l != land.key))
 		var gone := goals.filter(func(g: String) -> bool: return not without.has(g))
 		if k + 1 < Graph.LANDS.size():
 			var next: String = Graph.LANDS[k + 1].key
 			check(not without.has("land " + next), "without the island \"%s\" one never lives on \"%s\"" % [land.key, next])
-			var so_far := reach(lands.slice(0, k + 1))
+			var so_far := Graph.reach(lands.slice(0, k + 1))
 			check(Graph.LANDS[k + 1].needs.all(func(n: String) -> bool: return so_far.has(n)), "and what \"%s\" asks for comes from before it: %s" % [next, Graph.LANDS[k + 1].needs])
 		else:
 			check(gone.size() > 1, "without the island \"%s\" one never has: %s" % [land.key, gone])

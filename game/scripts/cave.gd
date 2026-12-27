@@ -92,6 +92,11 @@ func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("cave_mouth", Vector4.ZERO)
 
 
+## The place that the stone table marks.
+func leads_to() -> Vector3:
+	return _next
+
+
 ## Whether a place is in the cave, not on the hill over it.
 func holds(at: Vector3) -> bool:
 	return there and rock.holds(at)

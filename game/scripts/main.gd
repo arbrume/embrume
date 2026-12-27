@@ -2,6 +2,7 @@
 ##
 ## Options after `--`: `--world=FOLDER`, `--data=FOLDER`, `--new` to ignore the saved game,
 ## `--who=man` or `--who=woman` to pick the castaway, `--live` for the debug mode,
+## `--test` for the test mode, and `--chapter=KEY` to begin in it with one of `Chapters`,
 ## `--waking` to begin a check with the castaway waking up,
 ## `--script=res://FILE.gd` to run a script of `checks/`, which gets this node.
 extends Node3D
@@ -36,6 +37,7 @@ var crossing := Crossing.new()
 var fallen := Fallen.new()
 var storm := Storm.new()
 var stations := Stations.new()
+var trial: Trial
 var time := 0.0
 var playing := false
 var ready_to_run := false
@@ -64,9 +66,17 @@ func _ready() -> void:
 			"--new": _fresh = true
 			"--who": _who = parts[1]
 			"--live": _live = true
+			"--test": Trial.on = true
+			"--chapter":
+				if not restarted:
+					Trial.chapter = parts[1]
 			"--waking": _wakes = true
 			"--resume": _resume = parts[1]
 			"--script": _check = parts[1]
+	if Trial.on:
+		Saving.path = Trial.SAVE
+		if _who == "" or restarted:
+			_who = Trial.who
 	if _resume != "" and not restarted:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 	_bind_keys()
@@ -215,14 +225,25 @@ func _start_game() -> void:
 	if not taken.is_empty():
 		Live.restore(self, taken)
 		hud.say("The new build goes on.")
+	elif Trial.on and Chapters.ALL.has(Trial.chapter):
+		_wakes = Trial.chapter == "waking"
+		player.become(_who)
+		Chapters.begin(self, Trial.chapter)
+		hud.say(Chapters.ALL[Trial.chapter].name + ".")
 	elif _fresh or restarted or not Saving.read(self):
-		_wakes = _wakes or _check == ""
+		_wakes = _wakes or _check == "" and not Trial.on
+	elif Trial.on and player.body:
+		_who = player.body.who
 	sky.settle(player.position)
 	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
 	if _live:
 		var live := Live.new()
 		add_child(live)
 		live.setup(self)
+	if Trial.on:
+		trial = Trial.new()
+		add_child(trial)
+		trial.setup(self)
 	if _check != "" and player.body == null and _who == "":
 		_who = "man"
 	if _who in Character.PEOPLE:
@@ -233,8 +254,12 @@ func _start_game() -> void:
 	if _wakes:
 		await _wake()
 	playing = true
+	var begins := Trial.chapter
+	Trial.chapter = ""
 	if _check == "":
 		menu.open(taken.get("paused", false))
+		if Trial.on and begins == "" and taken.is_empty():
+			trial.welcome()
 	else:
 		var source: GDScript = load(_check)
 		if source == null or not source.can_instantiate():

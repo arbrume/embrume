@@ -265,3 +265,47 @@ const RECIPES := [
 	{key = "pennant", name = "Red pennant", group = "Boats", needs = {"cloth": 1, "dye": 1, "stick": 1}, boats = ["raft", "dugout", "karve"], after = "dye"},
 	{key = "lamp", name = "Storm lamp", group = "Tools", needs = {"bronze": 2, "amber": 2, "whale_bone": 2}, makes = 1, by = "ice_workshop", hours = 3.0, after = "whale_bone"},
 ]
+
+
+## All that can be had on some of the islands, by asking again until nothing new comes. Without
+## `gates` one gets everywhere at once. `never` is left out: what needs it is out of reach too.
+static func reach(lands: Array, gates := true, never := "") -> Dictionary:
+	var have := {}
+	var there := {}
+	var before := -1
+	while before != have.size() + there.size():
+		before = have.size() + there.size()
+		for land in LANDS:
+			if land.key in lands and (not gates or land.needs.all(func(k: String) -> bool: return have.has(k))):
+				there[land.key] = true
+		for key: String in FOUND:
+			var rule: Dictionary = FOUND[key]
+			if key != never and there.has(rule.land) and (not rule.has("tool") or have.has(rule.tool)):
+				have[key] = true
+		for kind: String in Furniture.ALL:
+			if _met(Furniture.ALL[kind], have):
+				have[kind] = true
+		for kind: String in STATIONS:
+			var s: Dictionary = STATIONS[kind]
+			if there.has(s.land) and _all(s.mended, have) and _all(s.fuel, have):
+				have[kind] = true
+		for r: Dictionary in RECIPES:
+			if r.key != never and _met(r, have):
+				have[r.key] = true
+	for key: String in there:
+		have["land " + key] = true
+	return have
+
+
+static func _all(needs: Dictionary, have: Dictionary) -> bool:
+	return needs.keys().all(func(k: String) -> bool: return have.has(k))
+
+
+static func _met(r: Dictionary, have: Dictionary) -> bool:
+	if not _all(r.needs, have) or r.has("timber") and not have.has("timber") or r.has("fire") and not have.has("campfire"):
+		return false
+	if r.has("by") and not have.has(r.by) or r.has("tool") and not have.has(r.tool):
+		return false
+	if r.has("any") and not THINGS.keys().any(func(k: String) -> bool: return THINGS[k].get("sort", "") == r.any and have.has(k)):
+		return false
+	return not r.has("boats") or r.boats.any(func(k: String) -> bool: return have.has(k))
