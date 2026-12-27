@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use embrume_motion::library::{Build, Library};
 use embrume_motion::matching::Index;
-use embrume_motion::mover::{Hold, Mover, Pair, Wish};
+use embrume_motion::mover::{Grasp, Hold, Mover, Wield, Wish};
 use glam::{Quat, Vec2, Vec3};
 use godot::classes::{FileAccess, Skeleton3D};
 use godot::prelude::*;
@@ -174,13 +174,6 @@ impl PersonMover {
         self.mover.narrow = (share, floor);
     }
 
-    /// Puts the left hand on the handle in the right one: the place on it as seen from the right
-    /// hand, and what closes around it as seen from the left.
-    #[func]
-    fn pair(&mut self, on: Vector3, grasp: Vector3, share: f32) {
-        self.mover.pair = Pair { on: vector(on), grasp: vector(grasp), share };
-    }
-
     /// Velocity at which what is being done carries the person along: sideways and ahead.
     #[func]
     fn carried(&self) -> Vector2 {
@@ -192,6 +185,20 @@ impl PersonMover {
     fn hold_so(&mut self, side: u32, at: Transform3D, share: f32) {
         let q = at.basis.get_quaternion();
         self.mover.holds[side as usize & 1] = Hold { at: vector(at.origin), turn: Some(Quat::from_xyzw(q.x, q.y, q.z, q.w)), share };
+    }
+
+    /// How a handle lies in a hand, seen from it: along Y towards the thumb, the fingers along -Z.
+    #[func]
+    fn grasp(&mut self, side: u32, lies: Transform3D) {
+        let q = lies.basis.get_quaternion();
+        self.mover.grasps[side as usize & 1] = Grasp { turn: Quat::from_xyzw(q.x, q.y, q.z, q.w), at: vector(lies.origin) };
+    }
+
+    /// Leads a tool: where the right hand has it, seen from the chest, the way of its handle, how
+    /// much that counts for the right and the left hand, and how far the left one is up the handle.
+    #[func]
+    fn wield(&mut self, at: Vector3, along: Vector3, share: Vector2, apart: f32) {
+        self.mover.wield = Wield { at: vector(at), along: vector(along), share: [share.x, share.y], apart };
     }
 
     /// Closes or opens a hand: `open` or `grip`.

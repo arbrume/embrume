@@ -54,12 +54,6 @@ func high(bone: String) -> float:
 	return (bones.global_transform * bones.get_bone_global_pose(bones.find_bone(bone))).origin.y - game.player.position.y
 
 
-## From the left hand to its place on the handle of the tool in the right one.
-func gap(tool: String) -> float:
-	var body: Character = game.player.body
-	return body.grasp(0).distance_to(body.tool(tool).global_transform * Vector3(0, Character.PAIRED[tool], 0))
-
-
 func work() -> void:
 	var player: Player = game.player
 	stand(clearing(8.0))
@@ -75,12 +69,12 @@ func work() -> void:
 		moments(one[1], long)
 		await wait(long * 0.5)
 		if one[1] in ["chop", "cast", "angle", "reel"]:
-			check(gap(one[0]) < 0.06, "%s: both hands on the handle, %.0f mm off" % [one[1], gap(one[0]) * 1000])
+			check(player.body.gap() < 0.06, "%s: both hands on the handle, %.0f mm off" % [one[1], player.body.gap() * 1000])
 		else:
 			check(player.body.acting(one[1]), "%s: goes on" % one[1])
 		await wait(long * 0.5 + 0.3)
 		player.body.keep("")
-		await wait(0.4)
+		await wait(0.6)
 		check(not player.body.acting() and high("pelvis") > 0.8, "%s: is over, %.2f m from the hips to the ground" % [one[1], high("pelvis")])
 	check(player.position.distance_to(home) < 0.05, "work keeps the castaway in place")
 	# On the way, the legs go on.

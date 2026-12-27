@@ -293,7 +293,13 @@ def loops(book, animations, rest):
             if clip == name:
                 hands[hand] = {n: [round(float(x), 4) for x in quaternion(turn[NAMES[PARENTS[NAMES.index(n)]]][0].T @ turn[n][0])] for n in NAMES if n not in BODY}
         if name == "grip":
+            # Only the right hand holds something in that movement.
+            for n in [n for n in hands["grip"] if n.endswith("_r")]:
+                x, y, z, w = hands["grip"][n]
+                hands["grip"][n[:-1] + "l"] = [x, -y, -z, w]
             continue
+        if name == "sit":
+            straighten(turn)
         book.add(name, "run" if pace else "deed", goes_round, turn, hips, motion, feet)
         print(f"{name}: {times[-1]:.2f} s, feet down {feet.mean():.2f}")
     return hands
@@ -472,12 +478,27 @@ def strolls(book, folder, rest):
     steady(book, "walk", PACES, STRAIGHT, walked, found)
 
 
+def straighten(turn, much=0.8):
+    """Sits up: brings pelvis, back and head upright, whatever way they face, and the arms with them."""
+    away = turn["spine_03"].copy()
+    for n in ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"):
+        up = turn[n][:, :, 1] * (1 - much) + [0, much, 0]
+        up /= np.linalg.norm(up, axis=1, keepdims=True)
+        turn[n] = np.stack([shortest(a, b) for a, b in zip(turn[n][:, :, 1], up)]) @ turn[n]
+    more = turn["spine_03"] @ np.swapaxes(away, 1, 2)
+    for n in turn:
+        if n.startswith(("clavicle", "upperarm", "lowerarm", "hand")):
+            turn[n] = more @ turn[n]
+
+
 def acts(book, takes, rest):
     """The chosen takes of actions.py."""
     from actions import CHOSEN
 
     for name, (source, take, first, last, way) in CHOSEN.items():
         turn, hips, ankles = takes.get(source, take, first, last, "mirrored" in way)
+        if name == "steer":
+            straighten(turn)
         if way == "round":
             turn, hips, ankles = joined(turn, hips, ankles, 8)
         hips, feet, slid, _ = plant(turn, hips, ankles, rest)

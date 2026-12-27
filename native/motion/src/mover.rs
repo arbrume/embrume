@@ -5,7 +5,7 @@ use std::sync::Arc;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::library::{Build, Going, Library, Pose};
-use crate::limbs::{bend, shortest};
+use crate::limbs::{bend, bend_towards, shortest};
 use crate::matching::{AHEAD, Index, Way};
 use crate::spring::{Fading, Following, exp, log, share, smooth};
 
@@ -15,6 +15,8 @@ const LOOK: f32 = 0.15;
 pub const JOIN: f32 = 0.07;
 /// The same for a deed that cuts short another one.
 const CUT: f32 = 0.09;
+/// Seconds in which the body leaves a stance that it held.
+const BACK: f32 = 0.45;
 /// How much faster or slower than captured a movement may be played, and its strides be.
 const HASTE: [f32; 2] = [0.8, 1.3];
 const STRIDE: [f32; 2] = [0.35, 1.6];
@@ -103,16 +105,6 @@ struct Bearing {
     right: f32,
 }
 
-/// The left hand on the handle that the right hand holds.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Pair {
-    /// The place on the handle, seen from the right hand.
-    pub on: Vec3,
-    /// What closes around it, seen from the left hand.
-    pub grasp: Vec3,
-    pub share: f32,
-}
-
 /// A hand that holds on to something: place, turn and how much it counts.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Hold {
@@ -120,6 +112,30 @@ pub struct Hold {
     pub turn: Option<Quat>,
     pub share: f32,
 }
+
+/// A tool with a handle, led along a path of its own; the hands follow it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Wield {
+    /// Where the right hand closes around the handle, seen from the chest: +X to the left, +Z ahead.
+    pub at: Vec3,
+    /// The way of the handle, towards the head of the tool.
+    pub along: Vec3,
+    /// How much it counts for the right arm, and for the left one, whose place is `apart` further
+    /// along the handle.
+    pub share: [f32; 2],
+    pub apart: f32,
+}
+
+/// How a handle lies in a hand: its turn seen from the hand, along Y towards the thumb and with the
+/// fingers along -Z, and the middle of what the hand closes around.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Grasp {
+    pub turn: Quat,
+    pub at: Vec3,
+}
+
+/// How much of the turning of the chest a led tool takes part in.
+const SWAY: f32 = 0.5;
 
 pub struct Mover {
     library: Arc<Library>,
@@ -165,7 +181,8 @@ pub struct Mover {
     fresh: bool,
     was_airborne: bool,
     pub holds: [Hold; 2],
-    pub pair: Pair,
+    pub wield: Wield,
+    pub grasps: [Grasp; 2],
     /// For the feet of who sits in a narrow hull: how far apart, as a share, and how high at least.
     pub narrow: (f32, f32),
     /// Feet that came down in this frame, the left first.
@@ -237,7 +254,8 @@ impl Mover {
             fresh: true,
             was_airborne: false,
             holds: Default::default(),
-            pair: Pair::default(),
+            wield: Wield::default(),
+            grasps: Default::default(),
             narrow: (1.0, 0.0),
             steps: [false; 2],
             spaces: vec![Quat::IDENTITY; n],
@@ -316,6 +334,10 @@ impl Mover {
     /// Ends what is being done.
     pub fn rest(&mut self) {
         if let Some(d) = &mut self.deed {
+            // Out of a wide stance the body comes back while the feet step under it.
+            if d.keeps && d.whole {
+                d.fade = d.fade.max(BACK);
+            }
             d.keeps = false;
             d.end = d.end.min(d.at + d.fade * d.haste);
         }
@@ -700,8 +722,51 @@ impl Mover {
         self.unfold();
     }
 
+    /// Brings the hands to the handle of the tool that is led.
+    fn lead(&mut self) {
+        let w = self.wield;
+        if w.share[0] <= 0.0 {
+            return;
+        }
+        let chest = self.library.parts.spine[2];
+        // With the chest it turns, but it does not bow with it.
+        let ahead = self.spaces[chest] * Vec3::Z;
+        let frame = Quat::from_rotation_y(ahead.x.atan2(ahead.z) * SWAY);
+        let along = (frame * w.along).normalize_or(Vec3::Y);
+        let right = self.places[chest] + frame * w.at;
+        for (s, at) in [(1, right), (0, right + along * w.apart)] {
+            let share = if s == 1 { w.share[0] } else { w.share[0] * w.share[1] };
+            if share <= 0.0 {
+                continue;
+            }
+            let [arm, fore, hand] = self.library.parts.arms[s];
+            let grasp = self.grasps[s];
+            let side = Vec3::new(if s == 0 { 0.5 } else { -0.5 }, -1.0, -0.5);
+            let mut turn = self.spaces[hand];
+            let mut limbs = (Quat::IDENTITY, Quat::IDENTITY);
+            // The wrist bends as little as the handle allows, which moves the elbow a little.
+            for _ in 0..3 {
+                let elbow = self.places[arm] + limbs.0 * (self.places[fore] - self.places[arm]);
+                let ahead = (at - elbow).normalize_or(Vec3::Z) + Vec3::NEG_Y * 0.15;
+                let fingers = (ahead - along * ahead.dot(along)).normalize_or(along.any_orthonormal_vector());
+                let tool = Quat::from_mat3(&glam::Mat3::from_cols(fingers.cross(along), along, -fingers));
+                turn = (tool * grasp.turn.inverse()).normalize();
+                limbs = bend_towards(self.places[arm], self.places[fore], self.places[hand], at - turn * grasp.at, side, 2.0);
+            }
+            let above = self.spaces[self.library.parents[arm]];
+            let a = self.spaces[arm].slerp(limbs.0 * self.spaces[arm], share);
+            let b = self.spaces[fore].slerp(limbs.1 * self.spaces[fore], share);
+            let turn = self.spaces[hand].slerp(turn, share);
+            self.turns[arm] = above.inverse() * a;
+            self.turns[fore] = a.inverse() * b;
+            self.turns[hand] = b.inverse() * turn;
+        }
+        self.unfold();
+    }
+
     /// Brings the hands to what they hold.
     fn reach(&mut self) {
+        self.lead();
         for s in 0..2 {
             let hold = self.holds[s];
             if hold.share <= 0.0 {
@@ -719,17 +784,6 @@ impl Mover {
             self.turns[hand] = b.inverse() * turn;
         }
         self.unfold();
-        if self.pair.share > 0.0 {
-            let [[arm, fore, hand], [_, _, right]] = self.library.parts.arms;
-            let to = self.places[right] + self.spaces[right] * self.pair.on - self.spaces[hand] * self.pair.grasp;
-            let goal = self.places[hand].lerp(to, self.pair.share);
-            let (upper, lower) = bend(self.places[arm], self.places[fore], self.places[hand], goal, Vec3::new(0.4, -1.0, -0.6));
-            let (a, b) = (upper * self.spaces[arm], lower * self.spaces[fore]);
-            self.turns[arm] = self.spaces[self.library.parents[arm]].inverse() * a;
-            self.turns[fore] = a.inverse() * b;
-            self.turns[hand] = b.inverse() * self.spaces[hand];
-            self.unfold();
-        }
     }
 
     /// Velocity at which the deed carries the person along, sideways and ahead.
