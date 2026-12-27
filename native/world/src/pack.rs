@@ -59,6 +59,9 @@ pub struct Meta {
     /// Special places, one on each main island.
     #[serde(default)]
     pub sites: Vec<Site>,
+    /// Where the game begins; a world without cliffs has none.
+    #[serde(default)]
+    pub start: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -165,6 +168,7 @@ pub struct World<'a> {
     pub water: &'a Water,
     pub forests: &'a Forests,
     pub sites: &'a [Site],
+    pub start: Option<[f32; 3]>,
 }
 
 impl World<'_> {
@@ -227,6 +231,7 @@ impl World<'_> {
             species: PLANTS.iter().map(SpeciesMeta::from).collect(),
             streams: self.water.streams.iter().map(|s| s.points.clone()).collect(),
             sites: self.sites.to_vec(),
+            start: self.start,
         };
         // Written last: a folder with a `world.json` is complete.
         fs::write(out.join("world.json"), serde_json::to_vec(&meta)?)

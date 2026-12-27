@@ -11,10 +11,12 @@ arbrume-ecosystem.workspace = true
 arbrume-floor.workspace = true
 arbrume-forest.workspace = true
 arbrume-gen.workspace = true
+arbrume-geology.workspace = true
 arbrume-lod.workspace = true
 arbrume-texture.workspace = true
 bytemuck = { version = "1.25", features = ["derive"] }
 texpresso = { version = "2.0.2", features = ["rayon"] }
+glam = "0.34.3"
 png = "0.18.1"
 rayon = "1.10"
 serde = { version = "1", features = ["derive"] }

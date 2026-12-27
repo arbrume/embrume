@@ -1,10 +1,8 @@
 //! Every main island has its special place, in several worlds.
-use embrume_world::climate::Climate;
-use embrume_world::grid::Grid;
+use embrume_world::grid::{Grid, cell_of};
 use embrume_world::islands::MAINS;
-use embrume_world::sites::{self, LEVEL, Site, Ways, room};
-use embrume_world::terrain::{TerrainOptions, terrain};
-use embrume_world::{ice, water};
+use embrume_world::land::Land;
+use embrume_world::sites::{LEVEL, Site, Ways, room};
 
 fn check(h: &Grid, all: &[Site], seed: u32) {
     let ids: Vec<&str> = all.iter().map(|s| s.id.as_str()).collect();
@@ -36,13 +34,27 @@ fn check(h: &Grid, all: &[Site], seed: u32) {
     }
 }
 
+/// The first beach lies among cliffs, by water for a boat, and one can walk from it to the cave.
+fn begins(h: &Grid, land: &Land, seed: u32) {
+    let cliffs = land.cliffs.as_ref().unwrap_or_else(|| panic!("seed {seed}: no cliffs"));
+    let s = cliffs.start.unwrap_or_else(|| panic!("seed {seed}: no first beach"));
+    let around = |r: f32| (0..24).map(move |k| r * (k as f32 * std::f32::consts::TAU / 24.0).cos()).zip((0..24).map(move |k| r * (k as f32 * std::f32::consts::TAU / 24.0).sin()));
+    let on = |(x, z): (f32, f32)| h.sample(s[0] + x, s[2] + z);
+    assert!((1.0..2.2).contains(&on((0.0, 0.0))), "seed {seed}: {s:?}");
+    assert!(around(32.0).any(|p| on(p) < -1.0), "seed {seed}: no water at {s:?}");
+    let walls = [60.0, 100.0, 140.0].into_iter().flat_map(around).filter(|p| on(*p) > 14.0).count();
+    assert!(walls > 10, "seed {seed}: high ground on {walls} of 72 sides of {s:?}");
+    let cave = &land.sites[0];
+    assert!(Ways::walked(h, [s[0], s[2]], 0.0)[cell_of(cave.place[0], cave.place[2], 4096)], "seed {seed}: no way from {s:?} to {:?}", cave.place);
+    // Where the land drops from 12 m to the sea within two samples.
+    let steep = (0..h.v.len()).filter(|k| h.v[*k] > 12.0 && k / h.n + 2 < h.rows() && h.v[k + 2 * h.n] < 0.0).count();
+    assert!(steep > 60, "seed {seed}: {steep} cliffs");
+}
+
 fn make(seed: u32) {
-    let mut h = terrain(&TerrainOptions { seed, ..Default::default() });
-    let climate = Climate::new(&h, seed);
-    let water = water::shape(&mut h, &climate, seed);
-    ice::lay(&mut h);
-    let all = sites::choose(&mut h, &water, seed);
-    check(&h, &all, seed);
+    let land = Land::new(seed).unwrap();
+    check(&land.heights, &land.sites, seed);
+    begins(&land.heights, &land, seed);
 }
 
 /// Each world takes minutes: the other seeds run with `--include-ignored`, side by side.

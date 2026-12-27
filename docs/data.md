@@ -21,7 +21,7 @@ map and give the shortest way between two.
 
 | File | Content |
 |---|---|
-| `world.json` | seed, sizes, number of trees, species, streams, sites; written last |
+| `world.json` | seed, sizes, number of trees, species, streams, sites, start; written last |
 | `heights.bin` | 8192 × 4096 `f32`, meters |
 | `ground.bin` | 4096 × 2048 × 4 bytes: temperature (0 is −15 °C, 255 is 30 °C), moisture, light under the trees, wetness (topographic index / 20; 255 marks the bed of a stream) |
 | `biome.bin` | 4096 × 2048 bytes, the order of `Biome` in `climate.rs` |
@@ -63,6 +63,9 @@ gives them to the scripts, with vectors for places and directions:
 | `tall` | `tall` | height of the landmark over its foot, 0 for the cave |
 
 A world made before the sites has none, and the list is empty.
+
+`start` is the place `[x, y, z]` on the sand of the cliffs of the first island where the game is to
+begin (`cliffs.rs`). The game does not read it yet.
 
 ### Floating ice
 

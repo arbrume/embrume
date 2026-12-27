@@ -6,9 +6,10 @@ use std::time::Instant;
 use embrume_world::climate::{Biome, Climate};
 use embrume_world::forest::{self, Forests};
 use embrume_world::grid::{Grid, cell_of, to_x, to_z};
+use embrume_world::land::Land;
 use embrume_world::species::PLANTS;
-use embrume_world::water::{self, Water};
-use embrume_world::{ice, image, pack, sites, terrain};
+use embrume_world::water::Water;
+use embrume_world::{image, pack, sites};
 
 const USAGE: &str = "usage: worldgen SEED OUT_DIR";
 
@@ -18,12 +19,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out = PathBuf::from(args.next().ok_or(USAGE)?);
     std::fs::create_dir_all(&out)?;
     let start = Instant::now();
-    let mut heights = terrain::terrain(&terrain::TerrainOptions { seed, ..Default::default() });
-    let climate = Climate::new(&heights, seed);
-    let water = water::shape(&mut heights, &climate, seed);
-    ice::lay(&mut heights);
-    eprintln!("terrain and water {:.1?}: {} reaches", start.elapsed(), water.streams.len());
-    let places = sites::choose(&mut heights, &water, seed);
+    let Land { heights, climate, water, cliffs, sites: places } = Land::new(seed)?;
+    eprintln!("land {:.1?}", start.elapsed());
     for s in &places {
         eprintln!("site {} {} at {:.0?}, looks {:.2?}, landing {:.0?}, mark {:.0?}", s.id, s.form, s.place, s.toward, s.beach, s.mark);
     }
@@ -41,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     sites::clear(&places, &mut forests.trees, &mut forests.light);
     eprintln!("forest {:.1?}: {} trees, {} saplings", start.elapsed(), forests.trees.len(), forests.saplings.len());
     draw_species(&small, &forests, &out)?;
-    pack::World { seed, heights: &heights, climate: &climate, water: &water, forests: &forests, sites: &places }.write(&out)?;
+    pack::World { seed, heights: &heights, climate: &climate, water: &water, forests: &forests, sites: &places, start: cliffs.and_then(|c| c.start) }.write(&out)?;
     eprintln!("written {:.1?}", start.elapsed());
     Ok(())
 }
