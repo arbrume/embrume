@@ -16,7 +16,7 @@ static func state(game: Node) -> Dictionary:
 		player = _numbers(player.position), yaw = player.yaw, pitch = player.pitch, who = player.body.who if player.body else "",
 		boat = player.boat.kind if player.boat else "", swimming = player.swimming, time = game.time, hours = sky.hours, speed = sky.speed,
 		weather = var_to_str(sky.here), wind = [sky.wind.x, sky.wind.y], settings = game.menu.values,
-		window = [window.size.x, window.size.y], fps = Engine.get_frames_per_second(), forest = str(game.landscape.forest.statistics()),
+		window = [window.size.x, window.size.y], fps = Engine.get_frames_per_second(), forest = str(game.landscape.forest.statistics()), test = Trial.words(),
 	}
 
 

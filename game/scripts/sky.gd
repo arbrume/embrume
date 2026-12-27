@@ -19,6 +19,8 @@ var under_water := false
 var enclosed := 0.0
 ## Values that take the place of those of the weather, for checks.
 var forced := {}
+## The hour from which they do; the weather turns to them in the hour before.
+var forced_from := -INF
 
 var _material := ShaderMaterial.new()
 var _clouds := Clouds.new()
@@ -88,7 +90,12 @@ func sun_direction(latitude: float, at: float) -> Vector3:
 ## The weather at a place and an hour.
 func weather_at(x: float, z: float, at: float) -> Dictionary:
 	var out := weather.at(x, z, at)
-	out.merge(forced, true)
+	var share := clampf(at - forced_from + 1.0, 0.0, 1.0)
+	if share >= 1.0:
+		out.merge(forced, true)
+	elif share > 0.0:
+		for key: String in forced:
+			out[key] = lerp(out[key], forced[key], share)
 	return out
 
 

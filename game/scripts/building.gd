@@ -492,6 +492,14 @@ func cover(at: Vector3) -> Dictionary:
 	return {roof = near(at).any(func(p: Dictionary) -> bool: return _hit(p, chest, chest + Vector3(0.01, 9.0, 0.02)) < 1.0), walls = walls / 12.0}
 
 
+## Puts up a whole house: `[kind, x, y, z, turn]` of each piece, in an order in which each one holds.
+func raise(plan: Array, frame: Transform3D) -> Dictionary:
+	for k in plan.size():
+		var p: Array = plan[k]
+		place(p[0], {house = -1 if k == 0 else houses.size() - 1, cell = Vector3i(p[1], p[2], p[3]), turn = p[4], at = frame})
+	return houses[-1]
+
+
 ## The buildings as plain values, and back.
 func written() -> Array:
 	return houses.map(func(h: Dictionary) -> Dictionary:

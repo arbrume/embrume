@@ -32,6 +32,7 @@ starts a tutorial of twelve short steps, from the first walk to the first night 
 | V | see the castaway from behind, or look through their eyes |
 | T | pass the time twenty times faster, and back |
 | F5 | save; closing the window saves too |
+| F9, F10 | in the [test mode](test.md), its menu, and the last thing picked there again |
 | F8 | in the [debug mode](live.md), a note on what looks wrong |
 | Escape | pause, settings, quit; while choosing, keep the castaway, or leave a game not begun |
 

@@ -239,7 +239,7 @@ func _hand_over(folder: String) -> Dictionary:
 		arguments.append_array(["--audio-driver", "Dummy"])
 	arguments.append_array(["--", "--live", "--resume=%f,%f,%f" % [eye.x, eye.y, eye.z]])
 	for kept in OS.get_cmdline_user_args():
-		if kept.begins_with("--world=") or kept.begins_with("--data="):
+		if kept.begins_with("--world=") or kept.begins_with("--data=") or kept == "--test":
 			arguments.append(kept)
 	var pid := OS.create_process(OS.get_executable_path(), arguments)
 	_successor = pid
@@ -268,7 +268,7 @@ func _pack() -> void:
 	Saving.write(game, PARCEL)
 	var player: Player = game.player
 	var state := {
-		time = game.time, pitch = player.pitch, yaw = player.yaw, velocity = player.velocity, stamina = player.stamina, soaked = player.soaked,
+		forced = game.sky.forced, forced_from = game.sky.forced_from, time = game.time, pitch = player.pitch, yaw = player.yaw, velocity = player.velocity, stamina = player.stamina, soaked = player.soaked,
 		speed = game.sky.speed, paused = game.menu.visible, mode = DisplayServer.window_get_mode(),
 		size = DisplayServer.window_get_size(), place = DisplayServer.window_get_position(), save = Saving.path,
 		boats = game.crafting.boats.map(func(b: Boat) -> Array:
@@ -304,6 +304,8 @@ static func restore(main: Node, state: Dictionary) -> void:
 	var player: Player = main.player
 	main.time = state.time
 	main.sky.speed = state.speed
+	main.sky.forced = state.get("forced", {})
+	main.sky.forced_from = state.get("forced_from", -INF)
 	for key: String in ["pitch", "yaw", "velocity", "stamina", "soaked"]:
 		player.set(key, state[key])
 	for k in main.crafting.boats.size():

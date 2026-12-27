@@ -280,6 +280,11 @@ func waking_place() -> Vector3:
 	return home
 
 
+## The hours until now are no loss to the fires, as when the clock is set.
+func forget() -> void:
+	_clock = INF
+
+
 ## Burns the fires down with the hours; rain eats those without a roof.
 func advance() -> void:
 	var past := clampf(sky.hours - _clock, 0.0, 48.0)
