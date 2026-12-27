@@ -16,6 +16,9 @@ use crate::ice;
 use crate::sites::Site;
 use crate::water::Water;
 
+/// The file of `crate::crags`; a world without cliffs has none.
+pub const CLIFFS: &str = "cliffs.bin";
+
 /// Side of a tile of trees, in meters.
 pub const TILE: f32 = 256.0;
 /// Tiles from west to east, and in all: half as many from north to south.

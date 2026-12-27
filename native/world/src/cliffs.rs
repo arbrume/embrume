@@ -26,6 +26,8 @@ const INLAND: f32 = 420.0;
 const SEAWARD: f32 = 620.0;
 /// Cells on which the sea works, in meters.
 const CELL: f32 = 0.5;
+/// Cells of the map of the share of the change.
+const SHARE_CELL: f32 = 4.0;
 /// How far the bench stands out before the old shore, and where it has died out inland.
 const OUT: f32 = 85.0;
 const BACK: [f32; 2] = [150.0, 330.0];
@@ -64,7 +66,10 @@ pub struct Shore {
 pub struct Cliffs {
     /// Middle of the coast; the places of `coast` are relative to it.
     pub middle: [f32; 2],
+    pub rock: Rock,
     pub coast: Coast,
+    /// Share of the change at a place: 1 along the coast, 0 where the old land remains.
+    pub share: Map,
     /// Sand in the cove of a valley, where one can land and walk inland.
     pub start: Option<[f32; 3]>,
 }
@@ -228,7 +233,9 @@ impl Shore {
         }
         water.streams.retain(|s| s.points.len() > 1);
         let start = self.start(h, &coast);
-        Cliffs { middle: self.middle, coast, start }
+        let size = [0, 1].map(|k| (self.old.size[k] as f32 * CELL / SHARE_CELL) as usize);
+        let share = Map::from_fn(size, SHARE_CELL, self.old.origin, |at| self.share(at));
+        Cliffs { middle: self.middle, rock: self.rock.clone(), coast, share, start }
     }
 
     fn holds(&self, x: f32, z: f32) -> bool {

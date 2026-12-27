@@ -35,7 +35,7 @@ float around(float times) {
 }
 
 float floor_depth(vec2 xz) {
-	return -land_height_fast(xz);
+	return -bed_fast(xz);
 }
 
 float pack(vec2 xz) {
@@ -167,6 +167,8 @@ void fragment() {
 	ROUGHNESS = clamp(sqrt(sqrt(2.0 * unseen)) * 0.62, 0.05, 0.42);
 	SPECULAR = 0.255;
 	METALLIC = 0.0;
+	// Little of the sky shines on the water of a cave.
+	AO = crag_sky(rest, crag_at(rest).y);
 
 	// Light that crossed the water: refraction, then absorption along its way (Pope and
 	// Fry 1997, with some of the yellow matter of coasts).

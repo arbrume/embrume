@@ -15,6 +15,34 @@ const ROOM: f32 = 0.36;
 /// Heights over the feet at which a body meets the rock.
 const BODY: [f32; 3] = [0.62, 1.1, 1.6];
 
+/// How rock pushes a body with the feet at a place, by the distance from any place to it.
+pub fn pressed(place: Vector3, clearance: impl Fn(Vector3) -> f32) -> Vector3 {
+    let mut push = Vector3::ZERO;
+    for up in BODY {
+        let p = place + Vector3::UP * up;
+        let room = clearance(p);
+        if room < ROOM {
+            let g = |d: Vector3| clearance(p + d) - clearance(p - d);
+            let way = Vector3::new(g(Vector3::RIGHT * 0.25), 0.0, g(Vector3::BACK * 0.25));
+            if way.length() > 1e-4 {
+                push += way.normalized() * (ROOM - room).min(0.3);
+            }
+        }
+    }
+    push
+}
+
+/// Share of the way between two places that keeps `margin` meters clear.
+pub fn free_way(from: Vector3, to: Vector3, margin: f32, clearance: impl Fn(Vector3) -> f32) -> f32 {
+    let steps = (from.distance_to(to) / 0.1).ceil().max(1.0);
+    (1..=steps as i32).find(|k| clearance(from.lerp(to, *k as f32 / steps)) < margin).map_or(1.0, |k| (k - 1) as f32 / steps)
+}
+
+/// Height of the roof over a place, no more than 6 m up.
+pub fn roof(at: Vector3, clearance: impl Fn(Vector3) -> f32) -> f32 {
+    (4..60).map(|k| k as f32 * 0.1).find(|up| clearance(at + Vector3::UP * *up) < 0.0).map_or(f32::INFINITY, |up| at.y + up)
+}
+
 struct Site {
     land: Arc<Land>,
     cave: Cave,
@@ -146,7 +174,7 @@ impl EmbrumeCave {
     /// Height of the roof over a place, no more than 6 m up.
     #[func]
     fn roof(&self, at: Vector3) -> f32 {
-        (4..60).map(|k| k as f32 * 0.1).find(|up| self.clearance(at + Vector3::UP * *up) < 0.0).map_or(f32::INFINITY, |up| at.y + up)
+        roof(at, |p| self.clearance(p))
     }
 
     /// Distance from a place to the rock or the ground, negative inside them.
@@ -169,17 +197,7 @@ impl EmbrumeCave {
                     push += off.normalized() * room.min(0.3);
                 }
             }
-            for up in BODY {
-                let p = place + Vector3::UP * up;
-                let room = s.clearance(p, self.shut);
-                if room < ROOM {
-                    let g = |d: Vector3| s.clearance(p + d, self.shut) - s.clearance(p - d, self.shut);
-                    let way = Vector3::new(g(Vector3::RIGHT * 0.25), 0.0, g(Vector3::BACK * 0.25));
-                    if way.length() > 1e-4 {
-                        push += way.normalized() * (ROOM - room).min(0.3);
-                    }
-                }
-            }
+            push += pressed(place, |p| s.clearance(p, self.shut));
             if push.length() < 1e-3 {
                 break;
             }
@@ -191,8 +209,7 @@ impl EmbrumeCave {
     /// Share of the way between two places that keeps `margin` meters from the rock and the ground.
     #[func]
     fn free_way(&self, from: Vector3, to: Vector3, margin: f32) -> f32 {
-        let steps = (from.distance_to(to) / 0.1).ceil().max(1.0);
-        (1..=steps as i32).find(|k| self.clearance(from.lerp(to, *k as f32 / steps)) < margin).map_or(1.0, |k| (k - 1) as f32 / steps)
+        free_way(from, to, margin, |p| self.clearance(p))
     }
 
     /// Share of the light of the sky that comes to a place, 1 in the open.

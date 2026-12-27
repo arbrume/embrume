@@ -12,6 +12,7 @@ pub mod species;
 pub mod terrain;
 pub mod cave;
 pub mod cliffs;
+pub mod crags;
 pub mod climate;
 pub mod current;
 pub mod water;

@@ -1,11 +1,14 @@
 //! `worldgen SEED OUT_DIR`: generates a world, with maps to look at. `YEARS` in the
 //! environment sets the age of the forests; with 0 it stops at the heights and the map of the biomes.
+use std::fs::File;
+use std::io::BufWriter;
 use std::path::PathBuf;
 use std::time::Instant;
 
 use embrume_world::climate::{Biome, Climate};
+use embrume_world::crags::Crags;
 use embrume_world::forest::{self, Forests};
-use embrume_world::grid::{Grid, cell_of, to_x, to_z};
+use embrume_world::grid::{DEPTH, Grid, WIDTH, cell_of, to_x, to_z};
 use embrume_world::land::Land;
 use embrume_world::species::PLANTS;
 use embrume_world::water::Water;
@@ -24,6 +27,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for s in &places {
         eprintln!("site {} {} at {:.0?}, looks {:.2?}, landing {:.0?}, mark {:.0?}", s.id, s.form, s.place, s.toward, s.beach, s.mark);
     }
+    let crags = cliffs.as_ref().map(|c| Crags::new(c, &heights)).transpose()?;
+    if let Some(c) = &crags {
+        c.write(&mut BufWriter::new(File::create(out.join(pack::CLIFFS))?))?;
+        eprintln!("cliffs worked out {:.1?}", start.elapsed());
+    }
     let small = heights.reduced(4);
     describe_land(&small);
     draw_biomes(&small, &climate, &water, &out)?;
@@ -36,6 +44,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("  window {w}/{n} {:.1?}", start.elapsed());
     })?;
     sites::clear(&places, &mut forests.trees, &mut forests.light);
+    if let Some(c) = &crags {
+        forests.trees.retain(|t| !c.is_bare(t.x as f32 - 0.5 * WIDTH, t.y as f32 - 0.5 * DEPTH));
+    }
     eprintln!("forest {:.1?}: {} trees, {} saplings", start.elapsed(), forests.trees.len(), forests.saplings.len());
     draw_species(&small, &forests, &out)?;
     pack::World { seed, heights: &heights, climate: &climate, water: &water, forests: &forests, sites: &places, start: cliffs.and_then(|c| c.start) }.write(&out)?;

@@ -33,7 +33,7 @@ const float SETTLED = 2.5;
 vec3 settle(vec3 at, mat4 model) {
 	vec3 foot = model[3].xyz;
 	float above = max(at.y - foot.y, 0.0) / SETTLED, aside = distance(at.xz, foot.xz);
-	if (above < 1.0 && aside < 9.0 && model[1].y > 0.999 * length(model[1].xyz)) {
+	if (above < 1.0 && aside < 9.0 && abs(crag_at(foot.xz).y) > CRAG_REACH + 2.0 && model[1].y > 0.999 * length(model[1].xyz)) {
 		float rise = land_height(at.xz) - land_height(foot.xz);
 		at.y += rise * (1.0 - above) * (1.0 - above) * (1.0 - smoothstep(7.0, 9.0, aside));
 	}
