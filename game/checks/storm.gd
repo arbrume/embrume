@@ -9,9 +9,7 @@ var building: Building
 ## From the sea to the land at the first beach.
 var inland := Vector3.ZERO
 
-const HUT := [["floor", 0, 0, 0, 0], ["floor", 0, 0, 1, 0], ["wall", 0, 0, 0, 0], ["wall", 0, 0, 0, 1], ["wattle", 0, 0, 1, 1], ["wall", 1, 0, 0, 1],
-	["window", 1, 0, 1, 1], ["doorway", 0, 0, 2, 0], ["roof", 0, 2, 1, 0], ["roof", 0, 2, 0, 2],
-	["gable", 0, 2, 0, 1], ["gable", 0, 2, 1, 3], ["gable", 1, 2, 0, 1], ["gable", 1, 2, 1, 3]]
+const HUT := Chapters.HUT
 ## Two storeys of log walls with a stair, under a roof with gables.
 const TALL := [["floor", 0, 0, 0, 0], ["floor", 0, 0, 1, 0], ["wall", 0, 0, 0, 0], ["wall", 0, 0, 0, 1], ["wall", 0, 0, 1, 1], ["wall", 1, 0, 0, 1],
 	["wall", 1, 0, 1, 1], ["doorway", 0, 0, 2, 0], ["floor", 0, 2, 0, 0], ["floor", 0, 2, 1, 0], ["wall", 0, 2, 0, 0], ["wall", 0, 2, 0, 1], ["wall", 0, 2, 1, 1],
@@ -51,10 +49,7 @@ func hours(count: float) -> void:
 func raise(plan: Array, at: Vector3) -> Dictionary:
 	at.y = game.world.height(at.x, at.z) + 0.3
 	var frame := Transform3D(Basis(Vector3.UP, atan2(inland.x, inland.z)), at)
-	for k in plan.size():
-		var p: Array = plan[k]
-		building.place(p[0], {house = -1 if k == 0 else building.houses.size() - 1, cell = Vector3i(p[1], p[2], p[3]), turn = p[4], at = frame})
-	return building.houses[-1]
+	return building.raise(plan, frame)
 
 
 func worst(house: Dictionary) -> float:

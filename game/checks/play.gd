@@ -58,21 +58,7 @@ func stand(at: Vector3) -> void:
 
 ## Level, open ground without a trunk within `room` meters, the best about the first beach.
 func clearing(room: float) -> Vector3:
-	var best := Vector3.INF
-	var score := INF
-	for k in 30000:
-		var p: Vector3 = game.crafting.home + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 8.0
-		p.y = game.world.height(p.x, p.z)
-		if p.y < 2.2 or p.y > 80.0 or game.world.normal(p.x, p.z).y < 0.98 or game.world.ground(p.x, p.z).w > 8.0:
-			continue
-		var steep := 0.0
-		for j in 8:
-			steep = maxf(steep, absf(game.world.height(p.x + cos(j * TAU / 8) * room, p.z + sin(j * TAU / 8) * room) - p.y))
-		var trees: int = game.world.trees_near(p.x, p.z, room).size()
-		if steep + trees * 3.0 < score:
-			score = steep + trees * 3.0
-			best = p
-	return best
+	return Chapters.clearing(game.world, game.crafting.home, room)
 
 
 func look_at_point(at: Vector3) -> void:

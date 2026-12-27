@@ -654,6 +654,9 @@ func hurt(amount: float, from: Variant, by := "wounds") -> void:
 
 ## Loses health to a blow, or slowly to cold, hunger and water.
 func ail(amount: float, by: String) -> void:
+	if Trial.safe:
+		fighting.wounds = 0.0
+		return
 	health -= amount
 	if health <= 0.0:
 		health = 0.0

@@ -75,6 +75,7 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/openi
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/dying.gd  # what a death leaves on land and at sea, and where one wakes; --parts=ashore,asea,seam,awkward,beds,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/blows.gd  # blows given and taken, wounds, falls; --parts=rules,taken,wounds,given,deer,falls,thrown,kept plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/storm.gd  # signs of a storm, what it does to people, buildings, fires and boats, anchors, fog; --parts=rules,signs,open,houses,camp,sails,hulls,anchors,mist,seam,kept plays a part
+godot --path game -- --world=WORLD --data=DATA --test --new --script=res://checks/chapters.gd  # begins every chapter of the test mode, and goes through its menu; --parts=north,bear,menu plays some of it, --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/graph.gd  # everything can be found or made, no island and no thing is idle; --parts=whole,chain,uses,world plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/islands.gd  # old stations, raw things, bronze, heat, cold, better boats; --parts=kiln,furnace,great_loom,resin_works,ice_workshop,seams,tools,warm,heat,cold,boats,kept_all,leave plays a part, --pictures=FOLDER shows them
 godot --path game -- --world=WORLD --data=DATA --new --who=man --script=res://checks/cave.gd  # the cave: way in, walls, camera, dark, chamber, table, a game saved inside; --parts=see --pictures=FOLDER shows it with the time of the graphics card
@@ -89,6 +90,7 @@ godot --path game --write-movie FILM.avi --fixed-fps 60 -- --world=WORLD --data=
 - [Playing](docs/play.md): keys, survival, storms, building, fishing, deer, blows, boats
 - [How the world is made](docs/world.md): the models and their sources
 - [Data files](docs/data.md): formats of worlds and plants
+- [Test mode](docs/test.md): later parts of the game, weather and hours from a menu
 - [Debug mode](docs/live.md): notes on the picture, mending the game while it runs
 - [The teaser](teaser/README.md): its script, voices, cut and logo, and how to make it again
 
