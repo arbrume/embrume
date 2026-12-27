@@ -16,17 +16,20 @@ void vertex() {
 	MODELVIEW_MATRIX[3].xyz -= VIEW_MATRIX[1].xyz * sinking(world.xz);
 }
 
-float dice(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.x + p.y) * p.z);
+// In whole numbers: a hash of rounded ones differs between neighbours, which tears the relief.
+float dice(ivec3 p) {
+	uvec3 q = uvec3(p) * uvec3(1597334673u, 3812015801u, 2798796415u);
+	uint h = (q.x ^ q.y ^ q.z) * 1597334673u;
+	h = (h ^ (h >> 15u)) * 2246822519u;
+	return float(h >> 8u) / 16777215.0;
 }
 
 float solid_noise(vec3 p) {
-	vec3 i = floor(p), f = p - i;
+	vec3 low_corner = floor(p), f = p - low_corner;
+	ivec3 i = ivec3(low_corner);
 	f = f * f * (3.0 - 2.0 * f);
-	vec4 low = vec4(dice(i), dice(i + vec3(1, 0, 0)), dice(i + vec3(0, 1, 0)), dice(i + vec3(1, 1, 0)));
-	vec4 high = vec4(dice(i + vec3(0, 0, 1)), dice(i + vec3(1, 0, 1)), dice(i + vec3(0, 1, 1)), dice(i + vec3(1, 1, 1)));
+	vec4 low = vec4(dice(i), dice(i + ivec3(1, 0, 0)), dice(i + ivec3(0, 1, 0)), dice(i + ivec3(1, 1, 0)));
+	vec4 high = vec4(dice(i + ivec3(0, 0, 1)), dice(i + ivec3(1, 0, 1)), dice(i + ivec3(0, 1, 1)), dice(i + ivec3(1, 1, 1)));
 	vec4 m = mix(low, high, f.z);
 	return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y);
 }
@@ -48,7 +51,7 @@ float relief(vec3 p, float bed, float face) {
 // The rock at a place: `bed` is the height in the stack of beds.
 Surface rock_cover(vec3 p, vec3 base, float bed, float fill, float face, float away, inout vec3 n) {
 	float near = 1.0 - smoothstep(60.0, 160.0, away);
-	float own = 0.13;
+	float own = 0.13, level = n.y;
 	if (near > 0.0) {
 		float e = max(0.012, away * 0.0012);
 		own = relief(p, bed, face);
@@ -63,14 +66,14 @@ Surface rock_cover(vec3 p, vec3 base, float bed, float fill, float face, float a
 	vec3 bump = vec3(0.0);
 	for (int k = 0; k < 3; k++) {
 		if (share[k] > 0.0) {
-			Surface side = read_layer(CLIFF, k == 0 ? p.zy : k == 1 ? p.xz : p.xy, away);
+			Surface side = read_layer(GREY_ROCK, k == 0 ? p.zy : k == 1 ? p.xz : p.xy, away);
 			s = Surface(s.color + share[k] * side.color, s.height + share[k] * side.height, vec2(0.0), 0.0, s.ao + share[k] * side.ao);
 			vec2 b = side.normal * share[k];
 			bump += k == 0 ? vec3(0.0, -b.y, b.x) : k == 1 ? vec3(b.x, 0.0, b.y) : vec3(b.x, -b.y, 0.0);
 		}
 	}
 	n = normalize(n + 0.7 * bump);
-	float grain = dot(s.color, vec3(0.2126, 0.7152, 0.0722)) / 0.20;
+	float grain = dot(s.color, vec3(0.2126, 0.7152, 0.0722)) / 0.36;
 	float bands = solid_noise(vec3(bed * 3.1, p.xz * 0.05)) * 0.6 + solid_noise(vec3(bed * 11.0, p.xz * 0.15)) * 0.4;
 	// The light of the game is stronger than that of the photographs the colours come from.
 	base = max(mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 1.25), vec3(0.0)) * 0.72;
@@ -79,8 +82,8 @@ Surface rock_cover(vec3 p, vec3 base, float bed, float fill, float face, float a
 	float runs = smoothstep(0.55, 0.8, rough_noise(vec3(p.x * 1.1, p.y * 0.07, p.z * 1.1))) * face;
 	color = mix(color, color * vec3(0.55, 0.52, 0.5), 0.45 * runs);
 	// The tops of the ledges are grey with weather and lichen.
-	float ledge = smoothstep(0.55, 0.9, n.y) * smoothstep(2.0, 5.0, p.y);
-	color = mix(color, vec3(0.44, 0.41, 0.35) * (0.7 + 0.5 * bands), 0.45 * ledge);
+	float ledge = smoothstep(0.65, 0.95, level) * smoothstep(2.0, 5.0, p.y);
+	color = mix(color, vec3(0.44, 0.37, 0.25) * (0.7 + 0.5 * bands), 0.45 * ledge);
 	s.color = color;
 	s.rough = 0.93;
 	return s;
@@ -131,7 +134,9 @@ void fragment() {
 
 void light() {
 	float through = LIGHT_IS_DIRECTIONAL ? cloud_light(world) : 1.0;
-	vec3 lit = ATTENUATION * LIGHT_COLOR / PI * through * clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	// A face that the light only grazes is in the shade of its own relief: the shadow map leaks there.
+	float faced = smoothstep(0.14, 0.42, dot(normalize((VIEW_MATRIX * vec4(facing, 0.0)).xyz), LIGHT));
+	vec3 lit = ATTENUATION * LIGHT_COLOR / PI * through * faced * clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	DIFFUSE_LIGHT += lit;
 	float gloss = exp2(10.0 * (1.0 - ROUGHNESS));
 	SPECULAR_LIGHT += lit * 0.02 * (gloss + 8.0) * 0.125 * pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), gloss);
