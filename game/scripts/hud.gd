@@ -6,6 +6,8 @@ const INK := Color(0.95, 0.94, 0.90)
 ## Colour of the current on the compass.
 const STREAM := Color(0.45, 0.90, 0.70)
 const SHADE := Color(0.05, 0.07, 0.08, 0.62)
+## Seconds that the health of an animal stays in view after a blow.
+const FOE_SHOWN := 8.0
 
 var player: Player
 var sky: Sky3D
@@ -41,6 +43,9 @@ var _known := Vector3.INF
 ## What helps or ails the castaway.
 var _state := Label.new()
 var _bar := PanelContainer.new()
+var _foe := VBoxContainer.new()
+var _foe_name: Label
+var _foe_bar := ProgressBar.new()
 var _bar_lines: Array[Label] = []
 var _tools := Label.new()
 var _lesson := PanelContainer.new()
@@ -60,6 +65,7 @@ func setup(who: Player, air: Sky3D, land: Landscape, craft: Crafting) -> void:
 	add_child(root)
 	_build_gauges(root)
 	_build_texts(root)
+	_build_foe(root)
 	bag.setup(who, craft)
 	# Right of the lesson and the gauges, under the line that tells what was made.
 	bag.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -110,6 +116,50 @@ func _build_gauges(root: Control) -> void:
 		_gauges[g[0]] = bar
 
 
+## The keys that get a boat under way, while she lies still.
+func _boat_keys() -> Array[String]:
+	var boat := player.boat
+	var sails: bool = Boat.KINDS[boat.kind].sail > 0.0
+	if boat.anchor != null:
+		return ["[C]  Lift the anchor"]
+	if boat.sail > 0.05 or boat.paddle != 0.0 or boat.speed_knots() > 1.5:
+		return []
+	return ["[R]  Hold to raise the sail", "[W A S D]  Paddle and steer"] if sails else ["[W A S D]  Paddle and steer"]
+
+
+## The health of the great bear while it is awake, or of the animal last struck.
+func _show_foe() -> void:
+	var guard := landscape.cave.guard
+	var foe := player.fighting.foe
+	var name := ""
+	var share := 0.0
+	if landscape.cave.fighting():
+		name = "The great bear"
+		share = guard.share()
+	elif not foe.is_empty() and Time.get_ticks_msec() - foe.at < FOE_SHOWN * 1000.0:
+		name = foe.name
+		share = maxf(foe.one.health / foe.full, 0.0)
+	_foe.visible = name != "" and not bag_open and not map_open
+	_foe_name.text = name
+	_foe_bar.value = share * 100.0
+
+
+func _build_foe(root: Control) -> void:
+	_foe.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_foe.position += Vector2(-260, 118)
+	_foe.custom_minimum_size.x = 520
+	_foe.visible = false
+	_foe_name = _label(20)
+	_foe_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_foe_bar.custom_minimum_size.y = 12
+	_foe_bar.show_percentage = false
+	_foe_bar.add_theme_stylebox_override("fill", _style(Color(0.74, 0.25, 0.21)))
+	_foe_bar.add_theme_stylebox_override("background", _style(SHADE))
+	_foe.add_child(_foe_name)
+	_foe.add_child(_foe_bar)
+	root.add_child(_foe)
+
+
 func _label(size: int) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", size)
@@ -129,7 +179,7 @@ func _build_texts(root: Control) -> void:
 	root.add_child(_hint)
 	_message = _label(23)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_message.position += Vector2(-400, 130)
+	_message.position += Vector2(-400, 165)
 	_message.custom_minimum_size.x = 800
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_message)
@@ -423,6 +473,8 @@ func advance(delta: float) -> void:
 	var hints: Array[String] = []
 	if not offer.is_empty():
 		hints.append(action + offer.text)
+	if player.boat:
+		hints.append_array(_boat_keys())
 	if not mend.is_empty():
 		hints.append(("[G]  " if mend.has("act") else "") + mend.text)
 	_hint.text = "" if bag_open or map_open else "\n".join(hints)
@@ -454,7 +506,7 @@ func advance(delta: float) -> void:
 		if boat.tear > 0.05:
 			_boat.text += "\nSail %d %% torn" % roundi(boat.tear * 100.0)
 		if boat.anchor != null:
-			_boat.text += "\nAt anchor  [C weigh]"
+			_boat.text += "\nAt anchor  [C lift it]"
 		elif boat.stone or player.has("anchor"):
 			_boat.text += "\n[C cast the anchor]"
 	else:
@@ -467,6 +519,7 @@ func advance(delta: float) -> void:
 	if here.fog < 0.55 or _known == Vector3.INF:
 		_explore()
 		_known = player.position
+	_show_foe()
 	if map_open:
 		# In a thick fog one knows only where one was before it.
 		_marker.modulate.a = 1.0 if here.fog < 0.55 else 0.45

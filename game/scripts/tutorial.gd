@@ -38,7 +38,7 @@ func setup(game: Node) -> void:
 				return _guarded and player.fighting.dodging()},
 		{title = "Catch a fish", text = func() -> String: return "Make a fishing rod of two sticks and a rope, and pick it with 2. Look at the water and click to cast. When the float goes under, click, then hold the button to reel in, and let go when the line strains.",
 			done = func() -> bool: return game.angling.landed > _was.landed},
-		{title = "Cook it", text = func() -> String: return "Stand by the fire and open the bag: fish, mussels and meat can be cooked there. Cooked food fills far better.",
+		{title = "Cook it", text = func() -> String: return "Look at the burning fire and press E: it cooks the fish, mussels or meat of your bag. G puts sticks on it meanwhile. Cooked food fills far better.",
 			done = func() -> bool: return player.has("cooked_fish") or player.has("cooked_mussel") or player.has("cooked_venison") or player.meals > _was.meals},
 		{title = "A roof before the night", text = func() -> String: return "The night is cold, and rain chills. The quickest shelter is the lean-to: press B, then 1, and turn the wheel back once.\n%s,  %s,  %s\nWith trunks close by you can build a house instead: a floor first, then walls, a door and a roof, and a straw bed in it." % [count.call("stick", 14), count.call("rope", 3), count.call("fibre", 10)],
 			done = func() -> bool: return crafting.places.any(func(p: Dictionary) -> bool: return p.kind == "shelter" or p.kind == "bed" and crafting.building.cover(p.node.global_position).roof)},

@@ -25,6 +25,11 @@ var _foot := 1.0
 
 
 func _ready() -> void:
+	# In a fight all voices together go over full scale, which would crackle.
+	if not range(AudioServer.get_bus_effect_count(0)).any(func(k: int) -> bool: return AudioServer.get_bus_effect(0, k) is AudioEffectHardLimiter):
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0, limiter)
 	# What sounds in a place goes through its echo (`Cave`).
 	if AudioServer.get_bus_index(Cave.BUS) < 0:
 		AudioServer.add_bus()

@@ -24,6 +24,8 @@ var picked := ""
 var _group := "All"
 ## The open store, or nothing.
 var _store := {}
+## The workshop or station at which one works; its recipes alone are shown.
+var _work := ""
 var _seen := 0
 var _wait := 0.0
 var _weight := _label(17)
@@ -181,18 +183,17 @@ static func _empty(list: Node) -> void:
 
 
 func open(store := {}) -> void:
-	_store = store
+	_work = store.get("work", "")
+	_store = {} if _work != "" else store
 	picked = ""
 	times = 1
-	# At a station one sees first what it makes.
-	var station := crafting.stations.beside(player.position)
-	if store.is_empty() and station != "" and Items.RECIPES[recipe].get("by", "") != station:
-		for k in Items.RECIPES.size():
-			if Items.RECIPES[k].get("by", "") == station and _thought_of(Items.RECIPES[k]):
-				recipe = k
-				_group = "All"
-				break
-	elif store.is_empty() and crafting.can_make(Items.RECIPES[recipe]) != "":
+	if _work != "":
+		_group = "All"
+		var offered := range(Items.RECIPES.size()).filter(func(k: int) -> bool: return _made_here(Items.RECIPES[k]))
+		var ready := offered.filter(func(k: int) -> bool: return crafting.can_make(Items.RECIPES[k]) == "")
+		if not offered.is_empty() and not recipe in ready:
+			recipe = (offered if ready.is_empty() else ready)[0]
+	elif _store.is_empty() and crafting.can_make(Items.RECIPES[recipe]) != "":
 		for k in Items.RECIPES.size():
 			if Items.RECIPES[k].get("place", "") != "land" and crafting.can_make(Items.RECIPES[k]) == "":
 				recipe = k
@@ -247,7 +248,7 @@ func fill() -> void:
 	_empty(_detail)
 	_empty(_tabs)
 	_detail.visible = _store.is_empty()
-	_tabs.visible = _store.is_empty()
+	_tabs.visible = _store.is_empty() and _work == ""
 	_side_grid.columns = 4 if _store.is_empty() else 7
 	_side_scroll.custom_minimum_size.x = _side_grid.columns * (SLOT + 6) + 8
 	if _store.is_empty():
@@ -317,7 +318,7 @@ func _fill_item() -> void:
 
 
 func _fill_recipes() -> void:
-	_title.text = "Make"
+	_title.text = "Make" if _work == "" else Items.work(_work)
 	for group: String in ["All"] + Items.GROUPS:
 		var tab := _button(group, func() -> void:
 			_group = group
@@ -331,7 +332,7 @@ func _fill_recipes() -> void:
 		_tabs.add_child(tab)
 	for k in Items.RECIPES.size():
 		var r: Dictionary = Items.RECIPES[k]
-		if r.get("place", "") == "land" or not _thought_of(r) or _group != "All" and r.group != _group:
+		if not _made_here(r) or _group != "All" and r.group != _group:
 			continue
 		var most := crafting.most(r)
 		var slot := _slot(r.key, "×%d" % most if most > 1 else "", r.name, k == recipe, most > 0)
@@ -347,6 +348,15 @@ func _fill_recipes() -> void:
 				times = 1
 				make())
 		_side_grid.add_child(slot)
+
+
+## Whether a recipe is shown: all of them in the bag, at a workshop what one makes there.
+func _made_here(r: Dictionary) -> bool:
+	if r.get("place", "") == "land" or not _thought_of(r):
+		return false
+	if _work == "" or r.get("by", "") == _work:
+		return true
+	return _work == "workbench" and not r.has("by") and not r.has("fire") and r.group in ["Tools", "Materials", "Clothes"]
 
 
 ## A recipe of later islands comes to mind with the first find that it needs.

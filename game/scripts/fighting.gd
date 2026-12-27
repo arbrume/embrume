@@ -18,6 +18,8 @@ var wounds := 0.0
 var stun := 0.0
 ## Turn of the view by a blow: up, and to the side.
 var tilt := Vector2.ZERO
+## The animal last struck: its `name`, itself as `one`, its `full` health, and when, `at`.
+var foe := {}
 
 var _dodge := 0.0
 ## Seconds until the next leap.
@@ -63,6 +65,11 @@ func _act(deed: String, instead := "") -> void:
 
 func armed() -> bool:
 	return player.held() in Blows.REACH
+
+
+## Keeps in mind which animal a blow has met.
+func struck(name: String, one: Dictionary, full: float) -> void:
+	foe = {name = name, one = one, full = full, at = Time.get_ticks_msec()}
 
 
 ## Raises the guard or lets it down.

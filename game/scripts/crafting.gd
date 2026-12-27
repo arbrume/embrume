@@ -3,7 +3,7 @@ class_name Crafting
 extends Node3D
 
 signal said(text: String)
-## A store is to be opened, or the bag at a workshop when it is empty.
+## A store is to be opened, or the bag at a workshop, whose kind is then `work`.
 signal opened(place: Dictionary)
 ## A boat was made from the bag.
 signal launched
@@ -11,6 +11,9 @@ signal launched
 signal cooked(at: Vector3)
 ## The castaway lies down on a bed for the night.
 signal resting(bed: Dictionary)
+
+## What the action key at a fire cooks, and the word for it.
+const COOKING := {cooked_fish = "Grill", cooked_venison = "Roast", cooked_mussel = "Cook"}
 
 var player: Player
 var landscape: Landscape
@@ -50,7 +53,7 @@ func can_make(recipe: Dictionary) -> String:
 	if recipe.has("hours"):
 		return stations.problem(recipe.by, player.position)
 	if recipe.has("by") and not workshop(recipe.by):
-		return "needs a %s nearby" % Furniture.ALL[recipe.by].name.to_lower()
+		return "needs a %s nearby: press B, then %d, to build one" % [Furniture.ALL[recipe.by].name.to_lower(), Builder.GROUPS.find(Furniture.ALL[recipe.by].group) + 1]
 	if recipe.has("fire") and fire_heat(player.position) <= 0.05:
 		return "needs a fire"
 	if recipe.has("timber"):
@@ -373,6 +376,13 @@ func offer(p: Dictionary) -> Dictionary:
 			p.fuel = p.wet
 			p.wet = 0.0
 			landscape.sounds.pick()}
+	var raw := {} if p.get("fuel", 0.0) <= 0.0 or not what.get("cooks", false) else to_cook()
+	if not raw.is_empty():
+		var many := most(raw)
+		var name: String = Items.ALL[_any(raw.any) if raw.has("any") else raw.needs.keys()[0]].name.to_lower()
+		return {text = "%s the %s%s" % [COOKING[raw.key], name if many == 1 or not raw.has("any") else raw.any, " (%d)" % many if many > 1 else ""], act = func() -> void:
+			player.body.act("gather")
+			make(raw, many)}
 	if p.has("fuel"):
 		var burns := "%s — burns %d h more" % [what.name, ceili(p.fuel)] if p.fuel > 0.0 else "%s — burnt out" % what.name
 		var room := floori((what.most - p.fuel) / what.stick)
@@ -389,7 +399,20 @@ func offer(p: Dictionary) -> Dictionary:
 		return {text = "Sleep until morning", act = func() -> void:
 			home = p.node.global_position + p.node.global_basis.x * 0.9
 			lie_down(p)}
-	return {text = "Work at the %s" % what.name.to_lower(), act = opened.emit.bind({})}
+	return {text = "Work at the %s" % what.name.to_lower(), act = opened.emit.bind({work = p.kind})}
+
+
+## The first food in the bag that a fire cooks by itself, as its recipe.
+func to_cook() -> Dictionary:
+	for recipe: Dictionary in Items.RECIPES:
+		if COOKING.has(recipe.key) and can_make(recipe) == "":
+			return recipe
+	return {}
+
+
+## Whether sticks can be put on a fire.
+func hungry(p: Dictionary) -> bool:
+	return p.get("fuel", 0.0) > 0.0 and player.has("stick") and Furniture.ALL[p.kind].most - p.fuel >= Furniture.ALL[p.kind].stick
 
 
 ## Puts up to four sticks on a fire.

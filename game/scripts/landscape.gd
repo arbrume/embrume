@@ -214,6 +214,7 @@ func _add_streams() -> void:
 	for line in world.streams():
 		var way := 0.0
 		var before := []
+		var shores := world.shores(line)
 		for k in line.size():
 			var p := line[k]
 			var ahead := line[mini(k + 1, line.size() - 1)]
@@ -223,8 +224,8 @@ func _add_streams() -> void:
 			if k > 0:
 				way += middle.distance_to(Vector3(behind.x, behind.y, behind.z))
 			# A spring widens over its first meters.
-			var side := Vector3(-along.z, 0, along.x) * (p.w * 0.5 + 0.8) * clampf(way / SPRING, 0.05, 1.0)
-			var pair := [middle - side, middle + side, way]
+			var side := Vector3(-along.z, 0, along.x) * clampf(way / SPRING, 0.05, 1.0)
+			var pair := [middle - side * shores[k].x, middle + side * shores[k].y, way]
 			if k > 0:
 				for c: Array in [[before[0], 0.0, before[2]], [before[1], 1.0, before[2]], [pair[0], 0.0, way], [before[1], 1.0, before[2]], [pair[1], 1.0, way], [pair[0], 0.0, way]]:
 					tool.set_normal(Vector3.UP)
