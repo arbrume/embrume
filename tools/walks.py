@@ -33,16 +33,13 @@ ROUND = "A person standing upright turns around on the spot with small steps, th
 # Path and take: the most upright, on the straightest legs, among those that keep to the path.
 CHOSEN = [
     ("stand", 0),
-    ("slow_on", 0), ("slow_on", 3), ("slow_bends", 0), ("slow_corner_l", 2), ("slow_corner_r", 1), ("slow_about", 1),
-    ("calm_on", 3), ("calm_on", 0), ("calm_bends", 0), ("calm_bends", 1), ("calm_corner_l", 0), ("calm_corner_r", 1), ("calm_about", 1), ("calm_about", 3),
-    ("walk_on", 3), ("walk_on", 1), ("walk_bends", 0), ("walk_bends", 3), ("walk_corner_l", 1), ("walk_corner_l", 2), ("walk_corner_r", 0), ("walk_about", 1), ("walk_about", 2),
-    ("brisk_on", 0), ("brisk_on", 3), ("brisk_bends", 0), ("brisk_corner_l", 0), ("brisk_corner_r", 1), ("brisk_about", 0),
     ("side_l_a", 1), ("side_l_b", 1), ("side_r_a", 0), ("side_r_b", 1), ("back_a", 1), ("back_b", 2), ("slant_a", 0), ("slant_b", 0),
-    ("round_60_r", 3), ("round_120_r", 3), ("round_180_r", 3),
     ("jog_on", 1), ("jog_on", 0), ("jog_45_r", 0), ("jog_90_l", 2), ("jog_90_r", 1), ("jog_135_l", 2), ("jog_135_r", 0), ("jog_180_l", 3), ("jog_180_r", 1),
     ("run_on", 12), ("run_on", 2), ("run_bends", 4), ("run_45_l", 10), ("run_45_r", 8), ("run_90_l", 1), ("run_90_r", 0), ("run_135_l", 2), ("run_135_r", 12), ("run_180_l", 11), ("run_180_r", 1),
     ("fast_on", 12), ("fast_on", 7), ("fast_bends", 3), ("fast_45_r", 10), ("fast_90_l", 6), ("fast_90_r", 6), ("fast_135_l", 7),
 ]
+# Straight runs in which steps are looked for, to run on and on, and at which paces.
+RUNNING = {"jog_on": [2.6, 3.3], "run_on": [4.1], "fast_on": [4.8, 5.4, 6.0]}
 
 
 def paths():

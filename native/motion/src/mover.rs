@@ -32,6 +32,12 @@ const GRIP: f32 = 11.0;
 const PULL: f32 = 24.0;
 /// Seconds in which a bearing is taken on or given up.
 const BEAR: f32 = 0.35;
+/// Who goes on as before keeps to one stride that goes round, while the velocity is this near to
+/// the wanted one, as a share, and both headings to the way, in radians.
+const EVEN: f32 = 0.15;
+const AHEAD_ON: f32 = 0.45;
+/// How much better the pace of another such stride must fit, as a share.
+const FITTER: f32 = 0.06;
 
 /// What the game asks of the person in a frame. The space is that of the ground: the world, or
 /// the deck of a boat. Headings are turns about Y from Z.
@@ -121,6 +127,8 @@ pub struct Mover {
     build: Build,
     clip: usize,
     at: f32,
+    /// Mean speed ahead of each clip that goes round, 0 for the others.
+    paces: Vec<f32>,
     /// A movement asked for by name instead of getting about.
     mode: Option<usize>,
     looked: f32,
@@ -191,6 +199,7 @@ impl Mover {
         library.sample(clip, 0.0, &mut shown);
         build.fit(&mut shown);
         Self {
+            paces: (0..library.clips.len()).map(|c| library.steady(c)).collect(),
             index,
             build,
             clip,
@@ -347,6 +356,23 @@ impl Mover {
         at
     }
 
+    /// The stride that goes round and suits a steady way straight ahead, if this is one.
+    fn stride(&self, wish: &Wish) -> Option<usize> {
+        let (now, to) = (flat(wish.velocity), flat(wish.wanted));
+        let pace = to.length();
+        if pace < 0.4 || now.distance(to) > EVEN * pace {
+            return None;
+        }
+        let way = to.x.atan2(to.y);
+        if wrap(way - wish.heading).abs().max(wrap(way - wish.facing).abs()) > AHEAD_ON {
+            return None;
+        }
+        let misfit = |c: usize| (self.paces[c] * self.build.ratio / pace).ln().abs();
+        let best = (0..self.paces.len()).filter(|c| self.paces[*c] > 0.0).min_by(|a, b| misfit(*a).total_cmp(&misfit(*b)))?;
+        let keeps = self.paces[self.clip] > 0.0 && misfit(self.clip) < misfit(best) + FITTER;
+        Some(if keeps { self.clip } else { best })
+    }
+
     /// Finds the captured moment to go on with.
     fn choose(&mut self, wish: &Wish, dt: f32) {
         self.looked += dt;
@@ -366,6 +392,10 @@ impl Mover {
         if here.is_some() && self.looked < if other { 0.05 } else { LOOK } {
             return;
         }
+        let round = self.stride(wish);
+        if round == Some(self.clip) {
+            return;
+        }
         self.looked = 0.0;
         self.asked = (wish.wanted, wish.facing);
         let mut way = Way::default();
@@ -377,8 +407,8 @@ impl Mover {
         }
         let start = here.or_else(|| self.library.clips.iter().find(|c| c.kind == "stand").and_then(|c| self.index.of(c.first)));
         let question = self.index.question(start.unwrap_or(0), &way);
-        let now = here.map_or(f32::MAX, |m| self.index.cost(m, &question));
-        if let Some((m, _)) = self.index.search(&question, now * 0.92) {
+        let now = here.filter(|_| round.is_none()).map_or(f32::MAX, |m| self.index.cost(m, &question));
+        if let Some((m, _)) = self.index.search(&question, now * 0.92, round) {
             let (frame, clip) = (self.index.frames[m].0 as usize, self.index.frames[m].1 as usize);
             let at = (frame - self.library.clips[clip].first) as f32 / self.library.rate;
             if clip != self.clip || (at - self.at).abs() > 0.2 {
