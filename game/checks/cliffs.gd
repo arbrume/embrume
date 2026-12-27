@@ -43,7 +43,7 @@ func beach() -> void:
 func feet(count: int, low: float, high: float) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var frame := rock.frame()
-	var step := 7.0
+	var step := 4.0
 	var found: Array[Vector3] = []
 	for j in int(frame.w / step):
 		for i in int(frame.z / step):
@@ -137,7 +137,7 @@ func swimmer() -> void:
 	var player: Player = game.player
 	var worst := INF
 	var out := 0
-	var from := feet(4, -7.0, -3.0)
+	var from := feet(4, -9.0, -2.4)
 	for at in from:
 		player.position = Vector3(at.x, -1.4, at.z)
 		player.velocity = Vector3.ZERO
@@ -158,7 +158,7 @@ func swimmer() -> void:
 ## Drives boats at the faces for a quarter of a minute.
 func boats() -> void:
 	var fleet: Array = []
-	for at in feet(6, -9.0, -3.0):
+	for at in feet(12, -9.0, -2.0):
 		var way := Vector3.ZERO
 		for k in 16:
 			var d := Vector3(cos(k * PI / 8), 0, sin(k * PI / 8))
