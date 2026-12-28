@@ -59,9 +59,9 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/plant
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gait.gd --who=man  # sliding and floating of the feet, delay after the keys, cost; --parts=walk,slope,stairs plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/deeds.gd --who=man  # chopping, fishing, fighting, lying down, paddling, steering, hoisting; --parts=work,fight,bed,aboard plays a part, --pictures=FOLDER keeps moments
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu; with --test --who=woman, that she stays
 godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/handover.gd --who=man  # a second game takes over without an error, and finishes what the first was saying
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/handover.gd --who=man  # a second game takes over without an error, and finishes what the first was saying; with --test --who=woman, what the test mode hands over
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, and the screen of the bag, clicked; --parts=fibre,screen,keys,wounds plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build.gd  # builds, furnishes, saves and takes down a hut
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
