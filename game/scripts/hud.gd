@@ -411,7 +411,7 @@ func gauges(shown: bool) -> void:
 			_set_aside.append(part)
 
 
-## Opens a store beside the bag; with an empty one, the bag alone.
+## Opens a store beside the bag, or the recipes of a workshop, whose kind is `work`.
 func open_store(place: Dictionary) -> void:
 	open_bag(true, place)
 

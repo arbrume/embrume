@@ -53,7 +53,7 @@ func can_make(recipe: Dictionary) -> String:
 	if recipe.has("hours"):
 		return stations.problem(recipe.by, player.position)
 	if recipe.has("by") and not workshop(recipe.by):
-		return "needs a %s nearby: press B, then %d, to build one" % [Furniture.ALL[recipe.by].name.to_lower(), Builder.GROUPS.find(Furniture.ALL[recipe.by].group) + 1]
+		return no_workshop(recipe.by)
 	if recipe.has("fire") and fire_heat(player.position) <= 0.05:
 		return "needs a fire"
 	if recipe.has("timber"):
@@ -106,6 +106,10 @@ func needs_of(recipe: Dictionary, times := 1) -> Array[Dictionary]:
 		var water := _launch_place() != Vector3.INF
 		out.append({icon = recipe.key, name = "Shallow water nearby", have = "yes" if water else "no", met = water})
 	return out
+
+
+static func no_workshop(kind: String) -> String:
+	return "needs a %s nearby" % Furniture.ALL[kind].name.to_lower()
 
 
 static func _counted(key: String, name: String, have: int, need: int) -> Dictionary:
@@ -410,7 +414,7 @@ func to_cook() -> Dictionary:
 	return {}
 
 
-## Whether sticks can be put on a fire.
+## Whether a burning fire has room for a stick and the bag holds one.
 func hungry(p: Dictionary) -> bool:
 	return p.get("fuel", 0.0) > 0.0 and player.has("stick") and Furniture.ALL[p.kind].most - p.fuel >= Furniture.ALL[p.kind].stick
 

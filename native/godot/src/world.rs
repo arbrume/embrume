@@ -34,22 +34,41 @@ fn mark(bytes: &[u8], start: u64) -> u64 {
     bytes.chunks(8).fold(start, |h, c| (h ^ word(c)).wrapping_mul(0x0100_0000_01b3))
 }
 
-/// Takes the trees out of the water of the streams, their places stay.
-fn clear_streams(trees: &mut [Tree], first: &[u32], streams: &[Vec<[f32; 4]>]) {
-    /// Room between a trunk and the water, in meters, chosen by eye.
-    const ROOM: f32 = 1.4;
-    for pair in streams.iter().flat_map(|s| s.windows(2)) {
-        let (a, b) = (pair[0], pair[1]);
-        let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
-        let reach = a[3].max(b[3]) * 0.5 + ROOM;
-        let (x, z) = (a[0] + dx * 0.5, a[2] + dz * 0.5);
-        for tile in Land::tiles_near(x, z, dx.hypot(dz) * 0.5 + reach) {
-            for tree in &mut trees[first[tile] as usize..first[tile + 1] as usize] {
-                let (u, v) = Land::place(tile, tree);
-                let (px, pz) = (gap(a[0], u), v - a[2]);
-                let t = ((px * dx + pz * dz) / (dx * dx + dz * dz).max(0.01)).clamp(0.0, 1.0);
-                if (px - dx * t).hypot(pz - dz * t) < (a[3] + (b[3] - a[3]) * t) * 0.5 + ROOM {
-                    tree.height = 0;
+/// How far to the left and to the right of each point of a stream its water is drawn.
+fn shores(heights: &Grid, line: &[[f32; 4]]) -> Vec<[f32; 2]> {
+    let across = |k: usize, sign: f32| {
+        let (p, from, to) = (line[k], line[k.saturating_sub(1)], line[(k + 1).min(line.len() - 1)]);
+        let (dx, dz) = (to[0] - from[0], to[2] - from[2]);
+        let long = dx.hypot(dz).max(0.01);
+        let dry = |off: f32| heights.sample_cubic(p[0] - dz / long * off * sign, p[2] + dx / long * off * sign) > p[1] + 0.03;
+        let half = p[3] * 0.5;
+        // 0.8 m into the bank, so that the ground draws the edge; where no bank rises, 0.8 m past the nominal width.
+        (0..14).map(|s| half + 0.5 * s as f32).find(|off| dry(*off) && dry(*off + 0.8)).unwrap_or(half) + 0.8
+    };
+    (0..line.len()).map(|k| [across(k, -1.0), across(k, 1.0)]).collect()
+}
+
+/// Takes away the trees that stand in the water of the streams. They keep their index with no
+/// height, so saved games still fit.
+fn clear_streams(trees: &mut [Tree], first: &[u32], heights: &Grid, streams: &[Vec<[f32; 4]>]) {
+    /// Room between a trunk and the drawn water, in meters, chosen by eye.
+    const ROOM: f32 = 0.6;
+    for line in streams {
+        let shores = shores(heights, line);
+        for (pair, wide) in line.windows(2).zip(shores.windows(2)) {
+            let (a, b) = (pair[0], pair[1]);
+            let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
+            let reach = wide.iter().flatten().fold(0.0_f32, |m, w| m.max(*w)) + ROOM;
+            let (x, z) = (a[0] + dx * 0.5, a[2] + dz * 0.5);
+            for tile in Land::tiles_near(x, z, dx.hypot(dz) * 0.5 + reach) {
+                for tree in &mut trees[first[tile] as usize..first[tile + 1] as usize] {
+                    let (u, v) = Land::place(tile, tree);
+                    let (px, pz) = (gap(a[0], u), v - a[2]);
+                    let t = ((px * dx + pz * dz) / (dx * dx + dz * dz).max(0.01)).clamp(0.0, 1.0);
+                    let side = usize::from(pz * dx > px * dz);
+                    if (px - dx * t).hypot(pz - dz * t) < wide[0][side] + (wide[1][side] - wide[0][side]) * t + ROOM {
+                        tree.height = 0;
+                    }
                 }
             }
         }
@@ -70,7 +89,7 @@ impl Land {
         let mark = mark(bytemuck::cast_slice(&trees), mark(bytemuck::cast_slice(&heights.v), 0xcbf2_9ce4_8422_2325));
         let ground: Vec<[u8; 4]> = bytemuck::pod_collect_to_vec(&ground);
         edges::soften(&mut trees, &first, &heights, &ground);
-        clear_streams(&mut trees, &first, &meta.streams);
+        clear_streams(&mut trees, &first, &heights, &meta.streams);
         Ok(Self {
             mark,
             meta,
@@ -327,21 +346,12 @@ impl EmbrumeWorld {
         lines.map(|s| s.iter().map(|p| Vector4::new(p[0], p[1], p[2], p[3])).collect()).collect()
     }
 
-    /// How far to the left and to the right of each point of a stream its water meets the bank.
+    /// How far to the left and to the right of each point of a stream its water is drawn.
     #[func]
     fn shores(&self, line: PackedVector4Array) -> PackedVector2Array {
         let Some(land) = &self.land else { return PackedVector2Array::new() };
-        let p = line.as_slice();
-        let across = |k: usize, sign: f32| {
-            let (from, to) = (p[k.saturating_sub(1)], p[(k + 1).min(p.len() - 1)]);
-            let (dx, dz) = (to.x - from.x, to.z - from.z);
-            let long = dx.hypot(dz).max(0.01);
-            let dry = |off: f32| land.height(p[k].x - dz / long * off * sign, p[k].z + dx / long * off * sign) > p[k].y + 0.03;
-            let half = p[k].w * 0.5;
-            // A little into the bank, so that the ground draws the edge; as wide as it was where no bank rises.
-            (0..14).map(|s| half + 0.5 * s as f32).find(|off| dry(*off) && dry(*off + 0.8)).map_or(half + 0.8, |off| off + 0.8)
-        };
-        (0..p.len()).map(|k| Vector2::new(across(k, -1.0), across(k, 1.0))).collect()
+        let points: Vec<[f32; 4]> = line.as_slice().iter().map(|p| [p.x, p.y, p.z, p.w]).collect();
+        shores(&land.heights, &points).iter().map(|w| Vector2::new(w[0], w[1])).collect()
     }
 
     /// The special places, one on each main island (`docs/data.md`).
@@ -412,5 +422,34 @@ impl EmbrumeWorld {
         let mut trees = l.trees.write().ok()?;
         trees.get_mut(id)?.height = 0;
         Some(l.first.partition_point(|f| *f as usize <= id) - 1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use embrume_world::pack::TILE_COUNT;
+
+    #[test]
+    fn no_tree_stands_in_a_stream_wider_than_its_line() {
+        // A stream 4 m wide along x = 100, whose banks rise farther out, that in the east the farthest.
+        let heights = Grid::from_fn(8192, |x, _| if x < 95.0 || x > 108.0 { 12.0 } else { 9.0 });
+        let line = vec![[100.0, 10.0, 60.0, 4.0], [100.0, 10.0, 90.0, 4.0], [100.0, 10.0, 120.0, 4.0]];
+        let wide = shores(&heights, &line)[1];
+        assert!(wide[0] > 6.0 && wide[1] > 3.0 && wide[0] > wide[1], "{wide:?}");
+        let (home, mut trees, mut first) = (TILES * TILES / 4 + TILES / 2, Vec::new(), vec![0_u32]);
+        for tile in 0..TILE_COUNT {
+            if tile == home {
+                trees.extend((0..256_u32).map(|k| Tree { x: (k * 256) as u16, z: (90.0 / TILE * 65536.0) as u16, height: 900, species: 0, seed: 0 }));
+            }
+            first.push(trees.len() as u32);
+        }
+        clear_streams(&mut trees, &first, &heights, &[line]);
+        for tree in &trees {
+            let x = Land::place(home, tree).0 - 100.0;
+            let wet = x > -wide[1] && x < wide[0];
+            assert!(!wet || tree.height == 0, "a tree in the water, {x} m from the middle");
+            assert!((-wide[1] - 1.0..wide[0] + 1.0).contains(&x) || tree.height == 900, "no tree on the bank, {x} m from the middle");
+        }
     }
 }

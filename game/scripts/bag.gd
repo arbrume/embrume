@@ -26,6 +26,8 @@ var _group := "All"
 var _store := {}
 ## The workshop or station at which one works; its recipes alone are shown.
 var _work := ""
+## Nothing that one knows is made at that workshop.
+var _idle := false
 var _seen := 0
 var _wait := 0.0
 var _weight := _label(17)
@@ -184,12 +186,14 @@ static func _empty(list: Node) -> void:
 
 func open(store := {}) -> void:
 	_work = store.get("work", "")
+	_idle = false
 	_store = {} if _work != "" else store
 	picked = ""
 	times = 1
 	if _work != "":
 		_group = "All"
 		var offered := range(Items.RECIPES.size()).filter(func(k: int) -> bool: return _made_here(Items.RECIPES[k]))
+		_idle = offered.is_empty()
 		var ready := offered.filter(func(k: int) -> bool: return crafting.can_make(Items.RECIPES[k]) == "")
 		if not offered.is_empty() and not recipe in ready:
 			recipe = (offered if ready.is_empty() else ready)[0]
@@ -372,6 +376,13 @@ func choose(which: int) -> void:
 
 
 func _fill_detail() -> void:
+	if _idle:
+		var none := _label(17, DIM)
+		none.text = "You know nothing yet that is made here."
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none.custom_minimum_size.x = 340
+		_detail.add_child(none)
+		return
 	var r: Dictionary = Items.RECIPES[recipe]
 	var most := crafting.most(r)
 	times = clampi(times, 1, maxi(most, 1))
@@ -404,6 +415,8 @@ func _fill_detail() -> void:
 	_detail.add_child(space)
 	var problem := crafting.can_make(r)
 	if problem != "":
+		if r.has("by") and not r.has("hours") and problem == Crafting.no_workshop(r.by):
+			problem += ": press B, then %d, to build one" % (Builder.GROUPS.find(Furniture.ALL[r.by].group) + 1)
 		var why := _label(16, LACKS)
 		why.text = problem.left(1).to_upper() + problem.substr(1)
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

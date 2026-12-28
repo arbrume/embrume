@@ -202,4 +202,15 @@ func cooking() -> void:
 	var shown := bag._side_grid.get_children().map(func(b: Button) -> String: return b.get_meta("key"))
 	check("coat" in shown and not "cooked_fish" in shown and not "raft" in shown, "the workbench shows its own work: %s" % [shown])
 	await picture("workbench")
+	game.hud.open_store({work = "great_loom"})
+	await wait(0.2)
+	check(bag._side_grid.get_child_count() == 0 and bag._detail.get_child_count() == 1, "a loom of which one knows nothing says so, and offers nothing else")
+	await picture("great_loom")
+	game.hud.open_bag(true)
+	var coat: Dictionary = Items.RECIPES[number("coat")]
+	for key: String in coat.needs:
+		player.gain(key, coat.needs[key])
+	bag.choose(number("coat"))
+	var told := bag._detail.get_children().filter(func(l: Node) -> bool: return l is Label and "press B, then 4" in l.text)
+	check(told.size() == 1 and crafting.can_make(coat) == "needs a workbench nearby", "the bag alone tells the keys that build a workbench: %s" % crafting.can_make(coat))
 	game.hud.open_bag(false)

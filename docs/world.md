@@ -68,6 +68,8 @@ The simulation grows a wood as tall at its rim as at its heart. As the game load
 climate close it, trees rise over about 40 m, and salt wind keeps them low up to 130 m behind a
 shore. Copses and open woods without a heart stay as grown. Those distances are chosen by eye. A
 tree keeps its place and its index, so saved games still fit.
+Then `clear_streams` in `native/godot/src/world.rs` takes away the trees that stand in the water of a
+stream as it is drawn, from bank to bank. The files stay as they are, and so do the indices.
 
 ## Forest floor (`floor.rs`, `native/godot/src/scenery.rs`)
 
