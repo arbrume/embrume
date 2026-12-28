@@ -17,7 +17,7 @@ var sun := DirectionalLight3D.new()
 var under_water := false
 ## How much a cave keeps the air of the open from the eye, from 0 to 1.
 var enclosed := 0.0
-## Values that take the place of those of the weather, for checks.
+## Values that take the place of those of the weather, for checks and the test mode; the drawn clouds do not follow them.
 var forced := {}
 ## The hour from which they do; the weather turns to them in the hour before.
 var forced_from := -INF
@@ -96,6 +96,8 @@ func weather_at(x: float, z: float, at: float) -> Dictionary:
 	elif share > 0.0:
 		for key: String in forced:
 			out[key] = lerp(out[key], forced[key], share)
+	if share > 0.0 and forced.has("wind"):
+		out.bearing = fposmod(rad_to_deg(atan2(-out.wind.x, out.wind.y)), 360.0)
 	return out
 
 

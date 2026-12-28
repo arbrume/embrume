@@ -4,6 +4,7 @@
 extends "res://checks/play.gd"
 
 const LOG := "user://check-handover.log"
+const WHO := "user://check-handover-who.txt"
 
 
 func run(main: Node) -> void:
@@ -26,6 +27,8 @@ func _hands_over() -> void:
 		"--log-file", ProjectSettings.globalize_path(LOG), "--", "--resume=%f,%f,%f" % [eye.x, eye.y, eye.z],
 		"--world=" + game.folder, "--data=" + game.data, "--script=res://checks/handover.gd",
 	]
+	if Trial.on:
+		arguments.append("--test")
 	var second := OS.create_process(OS.get_executable_path(), arguments)
 	var left := 240.0
 	while left > 0.0 and OS.is_process_running(second) and not FileAccess.file_exists(Live.READY):
@@ -37,6 +40,11 @@ func _hands_over() -> void:
 	game.thoughts.said.assign(["sand"])
 	game.thoughts.waiting.assign(["how", "hello", "plan"])
 	game.player.gain("stone", 7)
+	if Trial.on:
+		Trial.safe = true
+		Trial.last = {sort = "weather", name = "Storm now"}
+		game.trial.weather("Storm now")
+	FileAccess.open(WHO, FileAccess.WRITE).store_string(game.player.body.who)
 	var live := Live.new()
 	live.game = game
 	live._pack()
@@ -56,12 +64,20 @@ func _hands_over() -> void:
 	if failures > 0:
 		print(told.right(3000))
 	DirAccess.remove_absolute(LOG)
+	DirAccess.remove_absolute(WHO)
 	print("handover: %s" % ("all good" if failures == 0 else "%d failures" % failures))
 
 
 func _goes_on() -> void:
 	var thoughts: Thoughts = game.thoughts
 	check(game.playing and game.player.has("stone", 7), "it plays, with the same bag")
+	var who := FileAccess.get_file_as_string(WHO)
+	check(game.player.body.who == who, "the same castaway: %s, before %s" % [game.player.body.who, who])
+	if Trial.on:
+		# The sky takes its wind in its first frame.
+		await wait(0.1)
+		check(Trial.safe and Trial.last.get("name") == "Storm now" and game.sky.wind.length() > 20.0, "without damage and in the storm, as before")
+		check(game.landscape.sea.significant_height() > 1.5, "over a sea that fits it, %.1f m" % game.landscape.sea.significant_height())
 	check("sand" in thoughts.said and not "plan" in thoughts.said, "said so far: %s, to come: %s" % [thoughts.said, thoughts.waiting])
 	var left := 60.0
 	while left > 0.0 and not "plan" in thoughts.said:
