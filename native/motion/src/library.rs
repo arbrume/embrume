@@ -143,6 +143,15 @@ impl Library {
         (self.clips[clip].count - 1) as f32 / self.rate
     }
 
+    /// Mean speed ahead of a walk or a run that goes round, 0 for the other clips.
+    pub fn steady(&self, clip: usize) -> f32 {
+        let c = &self.clips[clip];
+        if !c.round || !matches!(c.kind.as_str(), "walk" | "run") {
+            return 0.0;
+        }
+        self.roots[c.first..c.first + c.count].iter().map(|r| r.y).sum::<f32>() / c.count as f32
+    }
+
     fn turn(&self, frame: usize, bone: usize) -> Quat {
         let [x, y, z, w] = self.turns[frame * self.bones.len() + bone].map(f32::from);
         Quat::from_xyzw(x, y, z, w).normalize()

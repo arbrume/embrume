@@ -120,6 +120,8 @@ func become(who: String) -> void:
 	body.setup(who)
 	body.stepped.connect(_tread)
 	body.hold(_tools())
+	# The body leads the rod by its handle.
+	body.tool("rod").rotation = Vector3.ZERO
 	_handling = Handling.new()
 	body.add_child(_handling)
 	_handling.setup(body, landscape.wood_material("cut"), Landscape.plain(Color(0.45, 0.36, 0.22)))
@@ -430,8 +432,8 @@ func _pose(delta: float) -> void:
 		aim = atan2(-velocity.x, -velocity.z)
 	_facing = lerp_angle(_facing, aim, 1.0 - exp((-9.0 if leap == null else -20.0) * delta))
 	body.global_basis = Basis(Vector3.UP, _facing)
-	# The swimmer lies at the surface, the pack out of the water.
-	var lift := 0.62 if swimming and pace > 0.25 else 0.0
+	# The swimmer lies in the surface, head and pack out of the water.
+	var lift := 0.36 if swimming and pace > 0.25 else 0.0
 	body.position = Vector3(0, move_toward(body.position.y, lift, delta * 0.9) if swimming else 0.0, 0)
 	if swimming:
 		body.stay(delta, "swim" if pace > 0.25 else "float")

@@ -127,10 +127,13 @@ impl Index {
         distance(&self.moments[moment], question)
     }
 
-    /// The moment that suits best, if any is better than `least`.
-    pub fn search(&self, question: &Moment, mut least: f32) -> Option<(usize, f32)> {
+    /// The moment that suits best, of all clips or one, if any is better than `least`.
+    pub fn search(&self, question: &Moment, mut least: f32, only: Option<usize>) -> Option<(usize, f32)> {
         let mut best = None;
         for (k, m) in self.moments.iter().enumerate() {
+            if only.is_some_and(|c| c != self.frames[k].1 as usize) {
+                continue;
+            }
             let d = distance(m, question);
             if d < least {
                 least = d;

@@ -112,11 +112,13 @@ colours, the cut of the boots and the badges of the jacket, from:
 | Backpacks | made by the script | GPL-3.0-or-later |
 
 Their movements are in `game/characters/people.motion`, made by `tools/gait.py`, which brings each to
-the skeleton of the man and keeps the resting feet from sliding, from:
+the skeleton of the man and keeps the resting feet from sliding, from the parts below. An axe, a spear or a rod goes along a path
+set by hand in `game/scripts/wielding.gd`, and the arms follow it.
 
 | Part | Author | Licence |
 |---|---|---|
-| Standing, walking, running, turning, sidesteps | made from words and paths by `tools/walks.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
+| Standing, walking, turning: motion captures of [RoboMoCap](https://huggingface.co/datasets/BitRobot/robomocap), locomotion primitives, brought to this skeleton, cut and mirrored by `tools/captured.py` and `tools/gait.py` | BitRobot | CC BY 4.0 |
+| Running, sidesteps, walking backwards | made from words and paths by `tools/walks.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
 | Jumping, falling, swimming, sitting, the shape of the hands: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
 | Chopping, casting, paddling, fighting, wading, the postures in cold and storm and the other actions | made from words by `tools/actions.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
 
