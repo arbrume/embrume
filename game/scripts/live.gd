@@ -269,7 +269,7 @@ func _pack() -> void:
 	var player: Player = game.player
 	var state := {
 		forced = game.sky.forced, forced_from = game.sky.forced_from, time = game.time, pitch = player.pitch, yaw = player.yaw, velocity = player.velocity, stamina = player.stamina, soaked = player.soaked,
-		speed = game.sky.speed, paused = game.menu.visible, mode = DisplayServer.window_get_mode(),
+		speed = game.sky.speed, paused = game.menu.visible or (game.trial != null and game.trial.visible), safe = Trial.safe, last = Trial.last, mode = DisplayServer.window_get_mode(),
 		size = DisplayServer.window_get_size(), place = DisplayServer.window_get_position(), save = Saving.path,
 		boats = game.crafting.boats.map(func(b: Boat) -> Array:
 			return [b.global_transform, b.linear_velocity, b.angular_velocity, b.sail, b.rudder, b.bilge]),
@@ -306,6 +306,8 @@ static func restore(main: Node, state: Dictionary) -> void:
 	main.sky.speed = state.speed
 	main.sky.forced = state.get("forced", {})
 	main.sky.forced_from = state.get("forced_from", -INF)
+	Trial.safe = state.get("safe", false)
+	Trial.last = state.get("last", {})
 	for key: String in ["pitch", "yaw", "velocity", "stamina", "soaked"]:
 		player.set(key, state[key])
 	for k in main.crafting.boats.size():

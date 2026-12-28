@@ -116,10 +116,13 @@ func _menu() -> void:
 	_press(KEY_ESCAPE)
 	await wait(0.3)
 	check(not trial.visible and not get_tree().paused and not game.menu.visible, "Escape closes it, and opens no other")
+	await _note_over_menu()
 	var button := func(text: String) -> Button: return trial.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == text)[0]
 	trial.open(true)
 	button.call("Storm now").pressed.emit()
 	await wait(1.5)
+	var from: float = deg_to_rad(sky.here.bearing)
+	check(Vector2(-sin(from), cos(from)).dot(sky.wind.normalized()) > 0.99, "the screen names the way of that wind")
 	check(game.storm.force > 0.9 and sky.here.rain > 8.0, "a storm at once: %.0f m/s" % sky.wind.length())
 	await picture("storm")
 	button.call("Calm and clear").pressed.emit()
@@ -147,3 +150,21 @@ func _menu() -> void:
 	await wait(0.3)
 	check(sky.hours > hours + 23.0, "F10 does the last thing again")
 	check(Sight.state(game).test == "Midnight", "and a note tells which it was")
+
+
+## A note over the menu takes the keys, and gives the menu back.
+func _note_over_menu() -> void:
+	var live := Live.new()
+	game.live = live
+	game.add_child(live.annotate)
+	# As `main` adds them: the menu hears the keys first.
+	game.move_child(live.annotate, game.trial.get_index())
+	live.annotate.setup(game)
+	game.trial.open(true)
+	for step: Array in [[KEY_F8, true, true], [KEY_ESCAPE, false, true], [KEY_ESCAPE, false, false]]:
+		_press(step[0])
+		await wait(0.4)
+		check(live.annotate.visible == step[1] and game.trial.visible == step[2] and get_tree().paused == step[2], "a note over the menu: note %s, menu %s" % [live.annotate.visible, game.trial.visible])
+	game.live = null
+	live.annotate.queue_free()
+	live.free()
