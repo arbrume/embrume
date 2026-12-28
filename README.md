@@ -62,9 +62,9 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/deeds
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu; with --test --who=woman, that she stays
 godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/handover.gd --who=man  # a second game takes over without an error, and finishes what the first was saying; with --test --who=woman, what the test mode hands over
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, and the screen of the bag, clicked; --parts=fibre,screen,keys,wounds plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, the screen of the bag, clicked, and cooking at a fire; --parts=fibre,screen,keys,wounds,cooking plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build.gd  # builds, furnishes, saves and takes down a hut
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, no tree in a stream, a catch and a hunt; --parts=trunks,biomes,herd,hunt plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bears.gd  # what draws bears, what they do and what drives them off; --parts=home,store,house,guard,carry,fear,hunt,cornered,surprised,saved plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gaits.gd --animals=all  # how well the feet of the animals hold; --parts=film --pictures=FOLDER films them, --parts=cost measures their time on the graphics card
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great_bear.gd --pictures=FOLDER  # the moves of the great bear

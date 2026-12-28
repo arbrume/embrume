@@ -214,8 +214,18 @@ def bear_hide():
 
 
 def fat():
-    tone = [(150, 118, 78), (236, 218, 178), (255, 250, 232)]
-    return over(*[lit(lump(x, y, r, r * 0.7, 20 + k, 0.13), tone, k, 30, 0.05, 50, shine=0.5) for k, (x, y, r) in enumerate([(180, 220, 125), (340, 245, 120), (245, 330, 125)])])
+    """A square block, white as butter."""
+    def block(x, y, w, d, h, seed):
+        # Seen from above one corner: `w` to the right, `d` to the left, `h` high.
+        a, r, l, b = (x, y), (x + w, y + w * 0.5), (x - d, y + d * 0.5), (x + w - d, y + (w + d) * 0.5)
+        low = lambda p: (p[0], p[1] + h)
+        sides = [([a, r, b, l], (255, 252, 240)), ([l, b, low(b), low(l)], (240, 230, 200)), ([b, r, low(r), low(b)], (214, 198, 160))]
+        whole = blank()
+        for k, (corners, tone) in enumerate(sides):
+            dark = tuple(int(v * 0.88) for v in tone)
+            whole = over(whole, lit(polygon(*corners), [dark, tone, (255, 255, 250)], seed + k, 8, 0.05, 60, edge=False))
+        return whole
+    return block(270, 88, 190, 200, 140, 3)
 
 
 def great_claw():

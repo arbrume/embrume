@@ -20,6 +20,10 @@ static func offer(player: Player) -> Dictionary:
 		return _stroke(player, "the hull", boat.hull, HULL, func() -> void: boat.hull = maxf(boat.hull - HULL_STROKE, 0.0))
 	if player.boat:
 		return {}
+	# At a fire where the action key cooks, this key feeds it.
+	var fire := crafting.thing(player.sight(), player.ahead())
+	if crafting.hungry(fire) and not crafting.to_cook().is_empty() and Furniture.ALL[fire.kind].get("cooks", false):
+		return {text = "Add sticks, burns %d h more" % ceili(fire.fuel), act = crafting.feed.bind(fire)}
 	var piece := crafting.building.aimed(player.sight(), player.ahead())
 	if not piece.is_empty() and piece.wear > LEAST:
 		return _stroke(player, "the " + Pieces.ALL[piece.kind].name.to_lower(), piece.wear, Wear.costs(piece.kind),

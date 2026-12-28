@@ -228,6 +228,7 @@ func _struck(amount: float, from: Vector3, one: Dictionary) -> void:
 	if one.mood == "dead":
 		return
 	one.health -= amount
+	bears.player.fighting.struck(Beasts.ALL[kind].name, one, health)
 	_voice(one, cry, pitch)
 	if one.health > 0.0:
 		one.node.perform("flinch")

@@ -23,6 +23,7 @@ varying float leaves;
 varying vec3 lie;
 varying vec3 rest;
 varying float hairy;
+varying float eye;
 varying vec3 world;
 
 float scars(vec3 p) {
@@ -111,6 +112,7 @@ void fragment() {
 		gloss = 0.32;
 	}
 	hairy = fur;
+	eye = step(0.3, kind) * step(kind, 0.5);
 	ALBEDO = color * (1.0 - 0.35 * wetness * fur) * under_leaves(leaves);
 	ROUGHNESS = mix(gloss, 0.62 - 0.22 * wetness, fur);
 	SPECULAR = mix(0.5, 0.0, fur) * open_sky;
@@ -138,5 +140,8 @@ void light() {
 		float a = max(1.0 - ROUGHNESS, 0.05);
 		float band = pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), exp2(2.0 + 8.0 * a));
 		SPECULAR_LIGHT += come * step(0.0, facing) * band * 0.35 * a * (1.0 + 6.0 * a);
+		// The back of an eye throws the light of a torch to where it comes from.
+		float back = LIGHT_IS_DIRECTIONAL ? 0.0 : smoothstep(0.72, 0.98, dot(LIGHT, VIEW));
+		DIFFUSE_LIGHT += eye * back * ATTENUATION * LIGHT_COLOR * vec3(4.0, 5.0, 1.8) * smoothstep(0.62, 0.95, dot(NORMAL, VIEW));
 	}
 }

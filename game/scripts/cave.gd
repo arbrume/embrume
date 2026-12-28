@@ -165,6 +165,42 @@ func _skull(kit: Kit, at: Transform3D, pale: Material, dark: Material) -> void:
 		kit.pole(at * Vector3(side * 0.04, 0.14, 0.03), at * Vector3(side * 0.16, 0.32, 0.10), 0.013, dark, null, 0.7)
 
 
+## A whole skeleton that lies on its side, as an animal of `size` times a red deer has it: x is up its back.
+func _skeleton(kit: Kit, place: Transform3D, size: float, pale: Material, dark: Material) -> void:
+	var at := place * Transform3D(Basis(Vector3.BACK, 1.45).scaled(Vector3.ONE * size), Vector3(0, 0.17 * size, 0))
+	var joint := func(p: Vector3, r: float) -> void: kit.add(Shapes.stone(r * size, 5, 8), Transform3D(Basis(), at * p), [pale])
+	var limb := func(points: Array, thick: float) -> void:
+		for k in points.size() - 1:
+			kit.pole(at * (points[k] as Vector3), at * (points[k + 1] as Vector3), thick * size * (1.0 - 0.18 * k), pale, null, 0.85)
+			joint.call(points[k], thick * 1.6)
+		joint.call(points[-1], thick * 1.4)
+	# The back from the tail to the neck, which bends to the skull.
+	var spine: Array[Vector3] = []
+	for k in 27:
+		var t := k / 26.0
+		spine.append(Vector3(0, 0.05 * sin(t * 5.0) + 0.45 * maxf(t - 0.68, 0.0), lerpf(0.75, -0.95, t)))
+	for k in spine.size():
+		joint.call(spine[k], lerpf(0.016, 0.027, minf(k / 8.0, 1.0)))
+		if k > 5 and k < 20:
+			kit.pole(at * spine[k], at * (spine[k] + Vector3(0, 0.075, 0.02)), 0.008 * size, pale, null, 0.6)
+	for k in range(9, 19):
+		var deep := 0.36 - 0.012 * absf(k - 14.0)
+		for side: float in [-1.0, 1.0]:
+			var last := spine[k]
+			for j in range(1, 7):
+				var a := j / 6.0 * 2.75
+				var next := spine[k] + Vector3(side * 0.15 * sin(a), -deep * 0.5 * (1.0 - cos(a)), 0.03 * j / 6.0)
+				kit.pole(at * last, at * next, 0.0085 * size, pale, null, 0.95)
+				last = next
+	for side: float in [-1.0, 1.0]:
+		var ahead := 0.12 * side
+		kit.board(at * Vector3(side * 0.09, -0.02, -0.30), at * Vector3(side * 0.13, -0.24, -0.45), Vector2(0.10, 0.012) * size, at.basis.x.normalized(), pale)
+		limb.call([Vector3(side * 0.13, -0.24, -0.45), Vector3(side * 0.13, -0.46, -0.30 + ahead), Vector3(side * 0.12, -0.74, -0.42 + ahead), Vector3(side * 0.12, -0.98, -0.34 + ahead)], 0.019)
+		kit.pole(at * Vector3(side * 0.02, 0.02, 0.40), at * Vector3(side * 0.10, -0.08, 0.62), 0.030 * size, pale, null, 0.7)
+		limb.call([Vector3(side * 0.09, -0.08, 0.55), Vector3(side * 0.12, -0.38, 0.38 - ahead), Vector3(side * 0.12, -0.66, 0.62 - ahead), Vector3(side * 0.12, -0.98, 0.50 - ahead)], 0.021)
+	_skull(kit, at * Transform3D(Basis(Vector3.RIGHT, -0.5).scaled(Vector3.ONE * 1.05), spine[-1] + Vector3(0, -0.06, -0.09)), pale, dark)
+
+
 ## Bones, more and more of them towards the hall.
 func _furnish() -> void:
 	var random := RandomNumberGenerator.new()
@@ -195,6 +231,17 @@ func _furnish() -> void:
 					_skull(kit, place, stuff, dark)
 				else:
 					_bone(kit, place, 0.18, 0.016, stuff)
+	# Whole ones: along the last bend, by the heap and across the hall.
+	var wall: Vector3 = places.hall + _inward() * (places.arena - 2.2)
+	for one: Array in [[passage[4] + _aside() * 0.9, 0.85], [heap - _aside() * 2.4, 1.15], [wall - _aside() * 3.0, 1.0], [places.hall - _aside() * (places.arena - 2.4), 1.3]]:
+		var there: Vector3 = one[0]
+		there.y = rock.height(there.x, there.z)
+		var turn := Basis(Vector3.UP, random.randf() * TAU)
+		# It lies along the slope of the floor.
+		var fore := turn * Vector3(0, 0, -0.7)
+		fore.y = rock.height(there.x + fore.x, there.z + fore.z) - there.y
+		turn = Basis.looking_at(fore.normalized())
+		_skeleton(kit, Transform3D(turn, there), one[1], pale if random.randf() < 0.6 else old, dark)
 	var bones := MeshInstance3D.new()
 	bones.mesh = kit.mesh()
 	bones.visibility_range_end = 60.0

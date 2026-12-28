@@ -743,7 +743,7 @@ func offer() -> Dictionary:
 		prey = bears.offer(sight(), ahead())
 	if not prey.is_empty():
 		return prey
-	var work := stations.offer(self, crafting.opened.emit.bind({}))
+	var work := stations.offer(self, crafting.opened.emit.bind({work = stations.beside(position)}))
 	if not work.is_empty():
 		return work
 	var thing := crafting.thing(_head, eye_forward())
