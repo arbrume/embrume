@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let climate = Climate::new(&h, seed);
     let mut water = water::shape(&mut h, &climate, seed);
     eprintln!("raised {:.1?}", start.elapsed());
-    let cliffs = shore.cut(&mut h, &mut water);
+    let cliffs = shore.cut(&mut h, &mut water)?;
     eprintln!("cut {:.1?}, first beach {:.1?}", start.elapsed(), cliffs.start);
     let crags = Crags::new(&cliffs, &h)?;
     crags.write(&mut BufWriter::new(File::create(out.join(CLIFFS))?))?;

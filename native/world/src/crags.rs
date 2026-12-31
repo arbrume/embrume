@@ -603,7 +603,7 @@ mod tests {
     fn stretch() -> (Crags, Grid) {
         let rock = Rock::new(&Region::named("algarve_like").unwrap(), 7).unwrap();
         let (low, size) = (Vec2::new(-80.0, -100.0), Vec2::new(160.0, 200.0));
-        let coast = Coast::cut(&rock, low, size, 0.5, |at| at.y > 70.0);
+        let coast = Coast::cut(&rock, low, size, 0.5, |at| at.y > 70.0).unwrap();
         let middle = [16380.0, 0.0];
         let heights = Grid::from_fn(8192, |x, z| {
             let at = Vec2::new(gap(middle[0], x), z - middle[1]);

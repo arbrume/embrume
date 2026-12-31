@@ -24,7 +24,7 @@ impl Land {
     /// Makes the land of a world.
     ///
     /// # Errors
-    /// When the rock of the cliffs cannot be read.
+    /// When the rock of the cliffs cannot be read, or the sea cannot cut it.
     pub fn new(seed: u32) -> Result<Self, RegionError> {
         let start = Instant::now();
         let mut heights = terrain(&TerrainOptions { seed, ..Default::default() });
@@ -36,7 +36,7 @@ impl Land {
         let climate = Climate::new(&heights, seed);
         let mut water = water::shape(&mut heights, &climate, seed);
         eprintln!("water {:.1?}: {} reaches", start.elapsed(), water.streams.len());
-        let cliffs = shore.map(|s| s.cut(&mut heights, &mut water));
+        let cliffs = shore.map(|s| s.cut(&mut heights, &mut water)).transpose()?;
         if let Some(c) = &cliffs {
             eprintln!("cliffs {:.1?}: about {:.0?}, first beach {:.1?}", start.elapsed(), c.middle, c.start);
         }

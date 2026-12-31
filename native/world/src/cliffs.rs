@@ -201,7 +201,10 @@ impl Shore {
     }
 
     /// Lets the sea cut the bench, and ends the streams at the new shore.
-    pub fn cut(&self, h: &mut Grid, water: &mut Water) -> Cliffs {
+    ///
+    /// # Errors
+    /// When the sea would have to go farther than the cells of the map allow.
+    pub fn cut(&self, h: &mut Grid, water: &mut Water) -> Result<Cliffs, RegionError> {
         let ground = self.old.map(|i, _| {
             let at = self.old.place(i);
             h.sample_cubic(self.middle[0] + at.x, self.middle[1] + at.y)
@@ -213,7 +216,7 @@ impl Shore {
             let mouth = self.valleys.iter().map(|v| v.mouth.distance(at)).fold(f32::MAX, f32::min);
             let weak = WEAK + (1.0 - WEAK) * smoothstep(BAY[0], BAY[1], mouth);
             weak / smoothstep(0.0, 0.5, self.share(at))
-        });
+        })?;
         self.each(h, |at, y| {
             let share = smoothstep(0.0, 0.3, self.share(at));
             let first = -self.old.at(at) - self.reach(at);
@@ -235,7 +238,7 @@ impl Shore {
         let start = self.start(h, &coast);
         let size = [0, 1].map(|k| (self.old.size[k] as f32 * CELL / SHARE_CELL) as usize);
         let share = Map::from_fn(size, SHARE_CELL, self.old.origin, |at| self.share(at));
-        Cliffs { middle: self.middle, rock: self.rock.clone(), coast, share, start }
+        Ok(Cliffs { middle: self.middle, rock: self.rock.clone(), coast, share, start })
     }
 
     fn holds(&self, x: f32, z: f32) -> bool {
