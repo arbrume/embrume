@@ -8,7 +8,7 @@ var bag: Bag
 
 func _init() -> void:
 	called = "bag"
-	parts = ["fibre", "screen", "keys", "wounds"]
+	parts = ["fibre", "screen", "keys", "wounds", "cooking"]
 
 
 ## The number of an item's recipe in `Items.RECIPES`.
@@ -169,3 +169,48 @@ func wounds() -> void:
 	check(not player.has("bandage") and player.bag.salve == 1, "the key takes the last bandage: left %s" % player.bag)
 	player.fighting.bandage()
 	check(not player.has("salve"), "then the salve")
+
+
+## The action key cooks at a fire, the mending key feeds it, and a workbench offers no cooking.
+func cooking() -> void:
+	var player: Player = game.player
+	var crafting: Crafting = game.crafting
+	bag = game.hud.bag
+	var at := clearing(6.0)
+	stand(at)
+	crafting.put("spit", at + Vector3(0, 0, -1.8), 0.0)
+	var fire: Dictionary = crafting.places[-1]
+	fire.fuel = 5.0
+	player.bag.clear()
+	for item: Array in [["trout", 2], ["venison", 1], ["stick", 4]]:
+		player.gain(item[0], item[1])
+	look_at_point(fire.node.global_position + Vector3(0, 0.5, 0))
+	await wait(0.2)
+	var offer := player.offer()
+	check(offer.get("text", "").begins_with("Grill the fish"), "a fire offers to grill: %s" % offer.get("text", ""))
+	check(Mending.offer(player).get("text", "").begins_with("Add sticks"), "and the other key feeds it")
+	offer.act.call()
+	check(player.has("cooked_fish", 2) and not player.has("trout"), "both fish are grilled: %s" % player.bag)
+	offer = player.offer()
+	check(offer.get("text", "").begins_with("Roast"), "then it roasts the meat: %s" % offer.get("text", ""))
+	offer.act.call()
+	check(player.has("cooked_venison"), "the meat is roasted")
+	check("add sticks" in player.offer().get("text", ""), "with nothing left to cook, the action key feeds the fire")
+	player.gain("trout", 1)
+	game.hud.open_store({work = "workbench"})
+	await wait(0.2)
+	var shown := bag._side_grid.get_children().map(func(b: Button) -> String: return b.get_meta("key"))
+	check("coat" in shown and not "cooked_fish" in shown and not "raft" in shown, "the workbench shows its own work: %s" % [shown])
+	await picture("workbench")
+	game.hud.open_store({work = "great_loom"})
+	await wait(0.2)
+	check(bag._side_grid.get_child_count() == 0 and bag._detail.get_child_count() == 1, "a loom of which one knows nothing says so, and offers nothing else")
+	await picture("great_loom")
+	game.hud.open_bag(true)
+	var coat: Dictionary = Items.RECIPES[number("coat")]
+	for key: String in coat.needs:
+		player.gain(key, coat.needs[key])
+	bag.choose(number("coat"))
+	var told := bag._detail.get_children().filter(func(l: Node) -> bool: return l is Label and "press B, then 4" in l.text)
+	check(told.size() == 1 and crafting.can_make(coat) == "needs a workbench nearby", "the bag alone tells the keys that build a workbench: %s" % crafting.can_make(coat))
+	game.hud.open_bag(false)

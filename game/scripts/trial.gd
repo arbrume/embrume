@@ -47,7 +47,7 @@ static func words() -> String:
 
 
 func _input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
+	if not event is InputEventKey or not event.pressed or event.echo or (game.live and game.live.annotate.visible):
 		return
 	if visible and event.physical_keycode in [KEY_F9, KEY_ESCAPE]:
 		get_viewport().set_input_as_handled()

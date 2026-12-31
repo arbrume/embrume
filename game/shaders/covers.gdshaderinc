@@ -17,11 +17,14 @@ struct Surface {
 
 Surface read_layer(int layer, vec2 at, float away) {
 	vec2 uv = at / tile_size[layer];
-	vec4 a = texture(ground_a, vec3(uv, float(layer)));
+	// Where a tile covers few pixels its rows would show as stripes: there only its mean is left.
+	float fine = smoothstep(0.05, 0.25, max(length(dFdx(uv)), length(dFdy(uv))));
+	vec4 a = mix(texture(ground_a, vec3(uv, float(layer))), textureLod(ground_a, vec3(uv, float(layer)), 12.0), fine);
 	vec4 b = texture(ground_b, vec3(uv, float(layer)));
 	// A second reading, larger and turned, hides the repetition from afar.
 	vec2 wide = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.137;
-	vec4 a2 = texture(ground_a, vec3(wide, float(layer)));
+	float coarse = smoothstep(0.05, 0.25, max(length(dFdx(wide)), length(dFdy(wide))));
+	vec4 a2 = mix(texture(ground_a, vec3(wide, float(layer))), textureLod(ground_a, vec3(wide, float(layer)), 12.0), coarse);
 	float far = 0.25 + 0.45 * smoothstep(15.0, 120.0, away);
 	Surface s;
 	s.color = mix(a.rgb, a2.rgb, far);

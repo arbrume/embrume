@@ -153,7 +153,8 @@ second:
 
 `native/motion` plays them. It looks about seven times a second for the captured moment that best
 goes on with the posture and the way the keys ask for, holds the resting feet where they stand, and
-bends the legs to the slope or the step under them.
+bends the legs to the slope or the step under them. On a steady straight way it stays in one stride that
+goes round (a clip of kind `walk` or `run` with `round`) instead of looking for another moment.
 
 ## Music and voices
 

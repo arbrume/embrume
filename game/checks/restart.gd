@@ -5,6 +5,7 @@
 extends "res://checks/play.gd"
 
 static var left := Vector3.ZERO
+static var who := ""
 
 
 func run(main: Node) -> void:
@@ -16,6 +17,7 @@ func run(main: Node) -> void:
 		game.sky.hours += 30.0
 		game.player.position += Vector3(20, 0, 0)
 		left = game.player.position
+		who = game.player.body.who
 		game.menu.open(true)
 		await click("Restart")
 		check(not game.restarted and game.menu.visible, "the first click only asks")
@@ -28,6 +30,7 @@ func run(main: Node) -> void:
 		return
 	check(game.player.bag.is_empty() and game.sky.hours < 24.0, "a new game: an empty bag on the first day")
 	check(game.player.position.distance_to(left) > 10.0 and game.crafting.boats.is_empty(), "back on the first beach")
+	check(not Trial.on or game.player.body.who == who, "in the test mode the same castaway: %s" % game.player.body.who)
 	check(game.playing and not get_tree().paused and InputMap.action_get_events("forward").size() == 1, "the new game runs, with its keys")
 	check(not FileAccess.file_exists(Saving.path), "no saved game is in the way")
 	DirAccess.rename_absolute(Saving.path + ".before", Saving.path)

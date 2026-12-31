@@ -141,7 +141,7 @@ def bare(great):
     out = [("head", *ball((0, 0.797, -1.137), 0.021, (1.25, 0.85, 0.75)), SKIN), ("jaw", *ball((0, 0.757, -0.99), 0.024, (1.0, 0.35, 3.2)), MOUTH)]
     long = 1.35 if great else 1.0
     for s, x in (("l", -1), ("r", 1)):
-        out.append(("head", *ball((0.060 * x, 0.846, -0.957), 0.0125), EYE))
+        out.append(("head", *ball((0.056 * x, 0.866, -0.979), 0.0135), EYE))
         for k in range(5):
             a, back = (k - 2) * 0.021, 0.006 * abs(k - 2)
             fore = np.array([0.157 * x + a * 1.14, 0.030, -0.512 + back])

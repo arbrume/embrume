@@ -16,13 +16,13 @@ starts a tutorial of twelve short steps, from the first walk to the first night 
 |---|---|
 | W A S D, mouse | walk, swim, look; paddle and steer aboard |
 | Shift, Space | run, jump |
-| E | take, open, feed a fire, turn a door, board or leave a boat, sleep |
+| E | take, open, cook at a fire or feed it, turn a door, board or leave a boat, sleep |
 | Left button | use what is in the hand: strike with the axe, cast the line, throw the spear or thrust it at what is close |
 | Right button, held | raise the axe, the spear or bare arms against a blow |
 | Q | leap aside, where W A S D point, or back |
 | 1, 2, 3 | take the axe, the fishing rod, the spear |
 | 4 | tie on a bandage, or put on salve |
-| G | mend: a piece of a building, the lean-to, a hull or a sail |
+| G | mend: a piece of a building, the lean-to, a hull or a sail; feed a fire at which E cooks |
 | C | aboard, cast the anchor, and weigh it |
 | B | build, and back |
 | N | skip a step of the tutorial |
@@ -45,7 +45,8 @@ flight of stairs slows the walk. Berries are plucked and the axe swung on the wa
 something from the ground, one bends down only when standing.
 
 Aboard one sees the paddle, the steering oar of the raft and of the karve, which turns with the rudder,
-and the rope while the sail goes up.
+and the rope while the sail goes up. While the boat lies still, the keys that get her under way stand in the middle
+of the picture.
 
 Keys are named by their place on a US keyboard, and work at the same place on any other.
 
@@ -138,7 +139,9 @@ holds comes down. Half of the sticks, fibre and rope of a piece comes back, not 
 | Storage | basket 25 kg, wood rack 90 kg of sticks and torches, chest 120 kg |
 | Workshops | workbench, for the chest, the loom and the coat; loom, cloth of less fibre; tanning frame, leather of hides; smoking rack, for fish and meat |
 
-Fires burn down hour by hour, faster in the rain without a roof. E adds up to four sticks.
+Fires burn down hour by hour, faster in the rain without a roof. E adds up to four sticks. With raw fish, mussels or
+meat in the bag, E at a burning fire cooks them, and G adds the sticks. A smoking rack is built from the menu of B,
+under Workshops; E at it, or at any workshop, shows what is made there.
 
 ## Fishing
 
@@ -211,7 +214,8 @@ E takes the meat and hides of any of them.
 
 ## The great bear
 
-The great bear sleeps until somebody comes close or strikes it. Every blow is announced:
+The great bear sleeps until somebody comes close or strikes it. While it is awake its health stands at the top of the
+picture, as does that of any bear, wolf, cat or mammoth for some seconds after you strike it. Every blow is announced:
 
 - **Swipe**: it lifts a paw. Step back or roll with Q.
 - **Charge**: it scrapes the ground, then runs straight ahead. Stand before a pillar and roll aside: it runs

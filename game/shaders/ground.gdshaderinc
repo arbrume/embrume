@@ -79,6 +79,11 @@ Surface ground_cover(vec3 here, vec3 n, vec4 ground, float away, float rim, floa
 			Surface other = read_layer(rock, here.zy, away);
 			r = east < 1.0 ? over(r, other, east) : other;
 		}
+		// Laid from above where the rock is nearly flat, or the picture is drawn out.
+		float flat_rock = smoothstep(0.62, 0.80, n.y);
+		if (flat_rock > 0.0) {
+			r = over(r, read_layer(rock, here.xz, away), flat_rock);
+		}
 		float strata = value_noise(vec2(here.y * 0.45 + broad * 3.0, 3.0));
 		r.color *= mix(0.72, 1.12, strata);
 		// Lichen and moss on wet rock.

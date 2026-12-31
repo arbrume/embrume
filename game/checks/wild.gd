@@ -6,7 +6,24 @@ extends "res://checks/play.gd"
 
 func _init() -> void:
 	called = "wild"
-	parts = ["waters", "stream", "sea", "biomes", "herd", "hunt"]
+	parts = ["trunks", "waters", "stream", "sea", "biomes", "herd", "hunt"]
+
+
+## No tree of the world stands in the water of a stream as it is drawn.
+func trunks() -> void:
+	var points := 0
+	var wet := 0
+	for line: PackedVector4Array in game.world.streams():
+		var shores: PackedVector2Array = game.world.shores(line)
+		for k in range(1, line.size() - 1):
+			points += 1
+			var middle := Vector2(line[k].x, line[k].z)
+			var along := (Vector2(line[k + 1].x, line[k + 1].z) - Vector2(line[k - 1].x, line[k - 1].z)).normalized()
+			for tree: Vector4 in game.world.trees_near(middle.x, middle.y, 12.0):
+				var away := Vector2(tree.x, tree.y) - middle
+				var off := along.cross(away)
+				wet += int(absf(along.dot(away)) < 1.0 and off > -shores[k].x and off < shores[k].y)
+	check(points > 1000 and wet == 0, "%d trees in the water at %d places along the streams" % [wet, points])
 
 
 ## Which kinds the waters of the world hold, without going there.

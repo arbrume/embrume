@@ -38,12 +38,16 @@ var fallen := Fallen.new()
 var storm := Storm.new()
 var stations := Stations.new()
 var trial: Trial
+## The debug mode, with `--live`.
+var live: Live
 var time := 0.0
 var playing := false
 var ready_to_run := false
 var _fresh := false
 var _check := ""
 var _who := ""
+## Whether the command line named the castaway.
+var _asked := false
 var _choice: Choice
 var _waking: Waking
 var _resting: Resting
@@ -73,8 +77,12 @@ func _ready() -> void:
 			"--waking": _wakes = true
 			"--resume": _resume = parts[1]
 			"--script": _check = parts[1]
+	_asked = _who != "" and not restarted
 	if Trial.on:
 		Saving.path = Trial.SAVE
+		if Trial.chapter != "" and not Chapters.ALL.has(Trial.chapter):
+			printerr("no chapter is called %s: there are %s" % [Trial.chapter, ", ".join(Chapters.ALL.keys())])
+			Trial.chapter = ""
 		if _who == "" or restarted:
 			_who = Trial.who
 	if _resume != "" and not restarted:
@@ -224,20 +232,21 @@ func _start_game() -> void:
 	player.yaw = PI
 	if not taken.is_empty():
 		Live.restore(self, taken)
+		_who = ""
 		hud.say("The new build goes on.")
-	elif Trial.on and Chapters.ALL.has(Trial.chapter):
+	elif Trial.on and Trial.chapter != "":
 		_wakes = Trial.chapter == "waking"
 		player.become(_who)
 		Chapters.begin(self, Trial.chapter)
 		hud.say(Chapters.ALL[Trial.chapter].name + ".")
 	elif _fresh or restarted or not Saving.read(self):
 		_wakes = _wakes or _check == "" and not Trial.on
-	elif Trial.on and player.body:
+	elif Trial.on and player.body and not _asked:
 		_who = player.body.who
 	sky.settle(player.position)
-	landscape.sea.blow(sky.weather.at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
+	landscape.sea.blow(sky.weather_at(player.position.x, player.position.z, sky.hours).wind, 4000.0)
 	if _live:
-		var live := Live.new()
+		live = Live.new()
 		add_child(live)
 		live.setup(self)
 	if Trial.on:
@@ -493,6 +502,7 @@ func _restart() -> void:
 		hud.say("The game could not be saved, so it goes on.")
 		return
 	restarted = true
+	Trial.who = player.body.who
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

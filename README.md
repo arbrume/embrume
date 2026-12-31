@@ -59,12 +59,12 @@ godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/plant
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/castaway.gd --who=woman  # the choice, the movements, the camera
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gait.gd --who=man  # sliding and floating of the feet, delay after the keys, cost; --parts=walk,slope,stairs plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/deeds.gd --who=man  # chopping, fishing, fighting, lying down, paddling, steering, hoisting; --parts=work,fight,bed,aboard plays a part, --pictures=FOLDER keeps moments
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/restart.gd --who=man  # Restart, clicked in the menu; with --test --who=woman, that she stays
 godot --path game -- --world=WORLD --data=DATA --live --new --script=res://checks/live.gd --who=man  # a note, a reload
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/handover.gd --who=man  # a second game takes over without an error, and finishes what the first was saying
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, and the screen of the bag, clicked; --parts=fibre,screen,keys,wounds plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/handover.gd --who=man  # a second game takes over without an error, and finishes what the first was saying; with --test --who=woman, what the test mode hands over
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bag.gd  # grass for fibre, the screen of the bag, clicked, and cooking at a fire; --parts=fibre,screen,keys,wounds,cooking plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/build.gd  # builds, furnishes, saves and takes down a hut
-godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, a catch and a hunt; --parts=biomes,herd,hunt plays a part
+godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/wild.gd  # fish and deer where they should live, no tree in a stream, a catch and a hunt; --parts=trunks,biomes,herd,hunt plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/bears.gd  # what draws bears, what they do and what drives them off; --parts=home,store,house,guard,carry,fear,hunt,cornered,surprised,saved plays a part
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/gaits.gd --animals=all  # how well the feet of the animals hold; --parts=film --pictures=FOLDER films them, --parts=cost measures their time on the graphics card
 godot --path game -- --world=WORLD --data=DATA --new --script=res://checks/great_bear.gd --pictures=FOLDER  # the moves of the great bear
@@ -113,11 +113,13 @@ colours, the cut of the boots and the badges of the jacket, from:
 | Backpacks | made by the script | GPL-3.0-or-later |
 
 Their movements are in `game/characters/people.motion`, made by `tools/gait.py`, which brings each to
-the skeleton of the man and keeps the resting feet from sliding, from:
+the skeleton of the man and keeps the resting feet from sliding, from the parts below. An axe, a spear or a rod goes along a path
+set by hand in `game/scripts/wielding.gd`, and the arms follow it.
 
 | Part | Author | Licence |
 |---|---|---|
-| Standing, walking, running, turning, sidesteps | made from words and paths by `tools/walks.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
+| Standing, walking, turning: motion captures of [RoboMoCap](https://huggingface.co/datasets/BitRobot/robomocap), locomotion primitives, brought to this skeleton, cut and mirrored by `tools/captured.py` and `tools/gait.py` | BitRobot | CC BY 4.0 |
+| Running, sidesteps, walking backwards | made from words and paths by `tools/walks.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
 | Jumping, falling, swimming, sitting, the shape of the hands: Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | Quaternius | CC0 |
 | Chopping, casting, paddling, fighting, wading, the postures in cold and storm and the other actions | made from words by `tools/actions.py` with [Kimodo](https://github.com/nv-tlabs/kimodo) of NVIDIA | GPL-3.0-or-later |
 
