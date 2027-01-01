@@ -259,7 +259,7 @@ func camp() -> void:
 
 ## Deep water off the first beach.
 func offing(depth := 15.0) -> Vector3:
-	for reach in range(40, 3000, 20):
+	for reach in range(40, 3000, 4):
 		var out: Vector3 = game._beach - inland * reach
 		if game.landscape.depth(out.x, out.z) > depth:
 			return Vector3(out.x, 0.3, out.z)
