@@ -369,8 +369,12 @@ func _choose() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## A low sandy shore in the south of the temperate island, whose hill hides the ice.
+## The beach that the world names, or else a low sandy shore in the south of the temperate island,
+## whose hill hides the ice.
 func first_beach() -> Vector3:
+	var told: Variant = world.start()
+	if told != null:
+		return told
 	var random := RandomNumberGenerator.new()
 	random.seed = world.seed()
 	var best := Vector3(0, -INF, 0)

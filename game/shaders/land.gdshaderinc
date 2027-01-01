@@ -84,6 +84,73 @@ vec3 land_normal(vec2 xz, float g) {
 	return normalize(vec3(-dx, 2.0 * g, -dz));
 }
 
+// The maps about the cliffs of the first island (`Crags`): height of the sand and the bed of the sea,
+// also under roofs, and distance to the edge of the cliffs, positive in the rock.
+global uniform sampler2D crag_ground : filter_linear, repeat_disable;
+// Share of the sky that is seen from there.
+global uniform sampler2D crag_light : filter_linear, repeat_disable;
+// Place of their first sample and count of samples, one per meter; 0 without cliffs.
+global uniform vec4 crag_frame;
+// As `REACH` of `embrume_world::crags`, to where the cliffs take the place of the height map.
+const float CRAG_REACH = 12.0;
+// The distance where there are no cliffs.
+const float NO_CRAG = 31.75;
+
+// A place on those maps, from 0 to 1.
+vec2 on_crags(vec2 xz) {
+	return vec2(wrap(xz.x - crag_frame.x - 0.5 * crag_frame.z) + 0.5 * crag_frame.z + 0.5, xz.y - crag_frame.y + 0.5) / max(crag_frame.zw, vec2(1.0));
+}
+
+bool about_crags(vec2 uv) {
+	return crag_frame.z > 0.0 && all(greaterThan(uv, vec2(0.001))) && all(lessThan(uv, vec2(0.999)));
+}
+
+vec2 crag_at(vec2 xz) {
+	vec2 uv = on_crags(xz);
+	return about_crags(uv) ? textureLod(crag_ground, uv, 0.0).rg : vec2(0.0, NO_CRAG);
+}
+
+// 1 where only sand lies about the cliffs, outside the rock: on the whole of a low beach.
+float crag_sand(float rim, float height) {
+	float low = smoothstep(-28.0, -20.0, rim) * smoothstep(6.0, 4.0, height);
+	return max(low, smoothstep(-CRAG_REACH, -CRAG_REACH + 3.0, rim)) * step(rim, 8.0);
+}
+
+// Share of the sky at the foot of the cliffs and in their caves.
+float crag_sky(vec2 xz, float rim) {
+	return abs(rim) < CRAG_REACH ? textureLod(crag_light, on_crags(xz), 0.0).r : 1.0;
+}
+
+// 1 along the coast of the cliffs, 0 where the old land begins (`Crags.along`).
+float crag_shore(vec2 xz) {
+	vec2 uv = on_crags(xz);
+	vec2 inside = (0.5 - abs(uv - 0.5)) * crag_frame.zw;
+	return crag_frame.z > 0.0 ? smoothstep(0.0, 120.0, min(inside.x, inside.y)) : 0.0;
+}
+
+// The ground that is drawn from the height map, with the sand and the bed up to the cliffs.
+float ground_height(vec2 xz) {
+	vec2 crag = crag_at(xz);
+	return abs(crag.y + 2.0) < 10.0 ? crag.x : land_height(xz);
+}
+
+vec3 ground_normal(vec2 xz, float g) {
+	vec2 crag = crag_at(xz);
+	if (abs(crag.y + 2.0) >= 11.0) {
+		return land_normal(xz, g);
+	}
+	vec2 d = vec2(1.0, 0.0);
+	float dx = crag_at(xz + d.xy).x - crag_at(xz - d.xy).x;
+	float dz = crag_at(xz + d.yx).x - crag_at(xz - d.yx).x;
+	return normalize(vec3(-dx, 2.0, -dz));
+}
+
+// The bed of the sea, also in the caves of the cliffs.
+float bed_fast(vec2 xz) {
+	vec2 uv = on_crags(xz);
+	return about_crags(uv) ? textureLod(crag_ground, uv, 0.0).r : land_height_fast(xz);
+}
+
 // Cover of the clouds over a place: what the sky draws and what shades the ground.
 float cloud_shape(vec2 xz, float cover) {
 	vec2 p = xz - cloud_drift;

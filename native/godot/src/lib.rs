@@ -3,6 +3,7 @@ use godot::prelude::*;
 
 mod air;
 mod cave;
+mod crag;
 mod edges;
 mod forest;
 mod ice;

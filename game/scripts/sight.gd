@@ -50,7 +50,8 @@ static func _march(game: Node, from: Vector3, way: Vector3) -> float:
 	while along < FAR:
 		var p := from + way * along
 		p.y += Horizon.sinking_at(p)
-		var over: float = p.y - game.world.height(p.x, p.z)
+		var rock: EmbrumeCrag = game.landscape.crags.rock
+		var over: float = rock.clearance(p) if rock.holds(p) else p.y - game.world.height(p.x, p.z)
 		if game.landscape.depth(p.x, p.z) > 0.0:
 			over = minf(over, p.y - game.landscape.sea_height(p.x, p.z, game.time))
 		if over < 0.03 + along * 0.0005:

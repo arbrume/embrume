@@ -188,7 +188,8 @@ func water() -> Vector3:
 	for reach in range(4, 200, 4):
 		for a in 32:
 			var at := home + Vector3(cos(a * TAU / 32), 0, sin(a * TAU / 32)) * reach
-			if game.landscape.depth(at.x, at.z) > 1.2:
+			# Not in a cave of the cliffs.
+			if game.landscape.depth(at.x, at.z) > 1.2 and game.world.height(at.x, at.z) < 0.0:
 				return at
 	return Vector3.INF
 

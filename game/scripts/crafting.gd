@@ -229,7 +229,8 @@ func _launch_place() -> Vector3:
 			var angle := player.yaw + (k / 2 + k % 2) * (1 if k % 2 == 0 else -1) * TAU / 16.0
 			var at := player.position + Vector3(-sin(angle), 0, -cos(angle)) * reach
 			var depth := landscape.depth(at.x, at.z)
-			if depth > 0.75 and depth < 6.0:
+			# Not in a cave of the cliffs, through their rock.
+			if depth > 0.75 and depth < 6.0 and landscape.world.height(at.x, at.z) < 0.0:
 				return Vector3(at.x, 0.4, at.z)
 	return Vector3.INF
 

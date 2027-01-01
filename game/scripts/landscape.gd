@@ -15,6 +15,7 @@ var sounds := Sounds.new()
 var ice := Ice.new()
 var cave := Cave.new()
 var landmarks := Landmarks.new()
+var crags := Crags.new()
 ## Time of the waves that are drawn.
 var sea_time := 0.0
 
@@ -54,6 +55,8 @@ func setup(loaded: EmbrumeWorld, data: String) -> bool:
 	ice.setup(self)
 	add_child(landmarks)
 	landmarks.setup(self)
+	add_child(crags)
+	crags.setup(self)
 	ground.setup(_ground_material, 10, 0.5, true)
 	water.setup(water_material, 11, 0.25, false)
 	return true
@@ -244,13 +247,18 @@ func _add_streams() -> void:
 	_streams = node
 
 
-## Height of the ground for somebody at a place: the floor of the cave in it, else the land.
+## Height of the ground for somebody at a place: the floor of the cave in it, what is under their feet
+## about the cliffs, else the land.
 func ground_at(at: Vector3) -> float:
+	if crags.rock.holds(at):
+		return crags.rock.floor(at)
 	return cave.rock.floor(at) if cave.holds(at) else world.height(at.x, at.z)
 
 
 ## Upward direction of that ground.
 func slant(at: Vector3) -> Vector3:
+	if crags.rock.holds(at):
+		return crags.rock.up(at)
 	return land_at(at).normal(at.x, at.z)
 
 
@@ -261,17 +269,26 @@ func land_at(at: Vector3) -> RefCounted:
 
 ## Where a walker at a place comes to stand, on or beside what lies there.
 func rest(at: Vector3) -> Vector3:
-	return Vector3(at.x, cave.rock.floor(at), at.z) if cave.holds(at) else forest.stand(at)
+	if cave.holds(at):
+		return Vector3(at.x, cave.rock.floor(at), at.z)
+	if crags.rock.holds(at):
+		var floor := crags.rock.floor(at)
+		# What lies on the top is not in the way of who is under it, nor beside a face.
+		if absf(world.height(at.x, at.z) - floor) > 0.6 or forest.under(at) == "":
+			return Vector3(at.x, floor, at.z)
+	return forest.stand(at)
 
 
 ## Whether a place is in the ground or closer to it than `margin` meters.
 func buried(at: Vector3, margin := 0.0) -> bool:
+	if crags.rock.holds(at):
+		return crags.rock.clearance(at) < margin
 	return cave.rock.clearance(at) < margin if cave.near(at) else at.y < world.height(at.x, at.z) + margin
 
 
 ## Shows or hides all that cannot be seen from within the hill.
 func show_open(shown: bool) -> void:
-	for part: Node3D in [forest, ground, water, _grass, _streams, ice]:
+	for part: Node3D in [crags, forest, ground, water, _grass, _streams, ice]:
 		part.visible = shown
 
 
@@ -285,9 +302,12 @@ func footing(at: Vector3) -> String:
 		return "stone"
 	if ice.top(at) > -INF:
 		return "snow"
-	var y := world.height(at.x, at.z)
+	var crag := crags.rock.holds(at)
+	var y := crags.rock.floor(at) if crag else world.height(at.x, at.z)
 	if y < 0.02:
 		return "water"
+	if crag:
+		return "sand" if crags.rock.is_sand(at) else "stone"
 	# Mean temperature, moisture, light under the trees, wetness.
 	var ground := world.ground(at.x, at.z)
 	var steep := _slope(at)
@@ -303,8 +323,9 @@ func footing(at: Vector3) -> String:
 		return "gravel"
 	# Halfway through the `beach` and the `stony` of the shader: sand in the bays, pebbles on open coasts.
 	var place := Vector2(at.x, at.z)
+	var shore := crags.along(at)
 	if y + (_fractal(place / 6.3 + Vector2(40, 40)) - 0.5) * 1.2 < 2.35:
-		return "gravel" if _fractal(place / 420.0) + steep * 1.5 > 0.56 else "sand"
+		return "gravel" if _fractal(place / 420.0) + steep * 1.5 - 0.5 * shore > 0.56 else "sand"
 	if ground.w > 8.7:
 		return "mud"
 	if ground.z < 0.55:
@@ -366,7 +387,7 @@ func listen(delta: float, eye: Vector3, sky: Sky3D) -> void:
 
 ## Depth of the water over a place, in meters; negative on land.
 func depth(x: float, z: float) -> float:
-	return -world.height(x, z)
+	return -world.bed(x, z)
 
 
 ## Current of the water over a place, in meters per second.

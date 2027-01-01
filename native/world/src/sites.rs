@@ -138,6 +138,26 @@ impl Ways {
 }
 
 impl Ways {
+    /// The cells of 8 m that one can walk to from within `about` meters of a place, without a boat.
+    #[must_use]
+    pub fn walked(h: &Grid, from: [f32; 2], about: f32) -> Vec<bool> {
+        let walk = h.reduced(h.n / 4096);
+        let (n, cell) = (walk.n, walk.cell());
+        let near = |k: usize| gap(from[0], to_x(k % n, cell)).hypot(to_z(k / n, cell) - from[1]) <= about.max(cell);
+        let mut open: Vec<usize> = (0..walk.v.len()).filter(|k| near(*k) && walk.v[*k] > 0.2).collect();
+        let mut seen = vec![false; walk.v.len()];
+        open.iter().for_each(|k| seen[*k] = true);
+        while let Some(k) = open.pop() {
+            for q in around(k, n) {
+                if !seen[q] && walk.v[q] > 0.2 && (walk.v[q] - walk.v[k]).abs() < CLIMB * cell {
+                    seen[q] = true;
+                    open.push(q);
+                }
+            }
+        }
+        seen
+    }
+
     /// Share of the land under `within` meters from a place that one can walk to from there.
     #[must_use]
     pub fn share(h: &Grid, at: [f32; 2], within: f32) -> f32 {
@@ -278,30 +298,30 @@ pub fn choose(h: &mut Grid, water: &Water, seed: u32) -> Vec<Site> {
     MAINS.iter().filter_map(|m| if m.form == "cave" { search.cave(m) } else { search.stand(m, seed) }).collect()
 }
 
-impl Search<'_> {
-    /// The largest piece of land about the middle of a main island, on cells of 32 m.
-    fn island(&self, m: &Main) -> Vec<usize> {
-        let (n, cell) = (self.small.n, self.small.cell());
-        let mut done = vec![false; self.small.v.len()];
-        let mut best = Vec::new();
-        for k in 0..self.small.v.len() {
-            let (x, z) = (to_x(k % n, cell), to_z(k / n, cell));
-            let near = gap(m.at[0], x).abs() < m.half[0] && (z - m.at[1]).abs() < m.half[1];
-            if near && !done[k] && self.small.v[k] > 0.0 {
-                let land = spread(k, n, |q| self.small.v[q] > 0.0);
-                land.iter().for_each(|q| done[*q] = true);
-                if land.len() > best.len() {
-                    best = land;
-                }
+/// The largest piece of land about the middle of a main island, on cells of 32 m.
+pub(crate) fn island(small: &Grid, m: &Main) -> Vec<usize> {
+    let (n, cell) = (small.n, small.cell());
+    let mut done = vec![false; small.v.len()];
+    let mut best = Vec::new();
+    for k in 0..small.v.len() {
+        let (x, z) = (to_x(k % n, cell), to_z(k / n, cell));
+        let near = gap(m.at[0], x).abs() < m.half[0] && (z - m.at[1]).abs() < m.half[1];
+        if near && !done[k] && small.v[k] > 0.0 {
+            let land = spread(k, n, |q| small.v[q] > 0.0);
+            land.iter().for_each(|q| done[*q] = true);
+            if land.len() > best.len() {
+                best = land;
             }
         }
-        // Where two islands have grown together, only what lies near this one is its own.
-        best.retain(|k| {
-            gap(m.at[0], to_x(k % n, cell)).abs() < 1.9 * m.half[0] && (to_z(k / n, cell) - m.at[1]).abs() < 2.0 * m.half[1]
-        });
-        best
     }
+    // Where two islands have grown together, only what lies near this one is its own.
+    best.retain(|k| {
+        gap(m.at[0], to_x(k % n, cell)).abs() < 1.9 * m.half[0] && (to_z(k / n, cell) - m.at[1]).abs() < 2.0 * m.half[1]
+    });
+    best
+}
 
+impl Search<'_> {
     fn dry(&self, x: f32, z: f32, reach: f32) -> bool {
         disc([x, z], reach).all(|p| !self.wet[cell_of(p[0], p[1], self.small.n)])
     }
@@ -340,7 +360,7 @@ impl Search<'_> {
         let crater = m.form == "crater";
         let (n, cell) = (self.small.n, self.small.cell());
         let mut found: Vec<(f32, [f32; 2], [f32; 2])> = Vec::new();
-        for k in self.island(m) {
+        for k in island(&self.small, m) {
             let at = [to_x(k % n, cell), to_z(k / n, cell)];
             let y = self.small.v[k];
             let Some((_, way)) = self.ways.to(at[0], at[1]) else { continue };
@@ -412,7 +432,7 @@ impl Search<'_> {
     /// A foot of the slope of the highest hill, with room inside for a hall 30 m wide.
     fn cave(&mut self, m: &Main) -> Option<Site> {
         let (n, cell) = (self.small.n, self.small.cell());
-        let land = self.island(m);
+        let land = island(&self.small, m);
         let high = land.iter().copied().max_by(|a, b| self.small.v[*a].total_cmp(&self.small.v[*b]))?;
         let middle = [to_x(high % n, cell), to_z(high / n, cell)];
         let summit = (0..1600)

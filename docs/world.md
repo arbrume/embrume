@@ -3,7 +3,7 @@
 Generation runs once, in `native/world`; the weather and the sea run while you play, in the
 same crate. The game itself is in `game/`, and `native/godot` joins the two.
 
-## Land (`terrain.rs`, `water.rs`)
+## Land (`land.rs`, `terrain.rs`, `water.rs`)
 
 1. Blocks of crust rise (`islands.rs`): a large island in each belt of climate with small ones
    about it, middle ones far from the first, and stepping stones. The ocean stays open for about 4 km
@@ -15,16 +15,52 @@ same crate. The game itself is in `game/`, and `native/godot` joins the two.
    The cold islands and the island of the tropics hold slopes up to 1.7 times as steep, or their
    summits would slide down to those of the others.
 5. Streams, valley floors and beaches are cut into the final map of 4 m samples.
-6. Shelves of ice are laid over both ends (`ice.rs`). A warm current holds the northern one back
+6. Limestone cliffs are cut into one shore of the first island (`cliffs.rs`, below).
+7. Shelves of ice are laid over both ends (`ice.rs`). A warm current holds the northern one back
    before the first island.
-7. A special place is chosen on each main island (`sites.rs`) and its ground made ready:
+8. A special place is chosen on each main island (`sites.rs`) and its ground made ready:
    - its landmark shows from boats 2.5 km off on as many sides as can be found, over the woods and the
      curve of the world, and best against the sky. The place looks the way from which it shows best;
    - one can walk there from a landing, on slopes under 31°. The ground is made level over 40 × 40 m.
      In the tropics it is the floor of a crater with a breach;
    - on the first island it is a threshold in the slope of the highest hill, with at least 14 m of
      ground over the floor of a hall 38 m wide, 50 m in. From there one can walk over most of the island.
-   `cargo test -- --include-ignored` checks this in five worlds.
+   `cargo test -- --include-ignored` checks this and the first beach in five worlds.
+
+### The limestone coast (`cliffs.rs`)
+
+The first island has 1.8 km of cliffs like those of the Algarve, made with `arbrume-geology`:
+
+- **Where**: the shore that lies most open to the swell from the south-west, with hills that do not
+  rise at once, among those to which one can walk from the highest hill, where the cave is.
+- **Before the rivers**, a bench of level beds about 23 m high is raised along it. It stands up to
+  140 m out from the old shore and dies out against the hills. In up to four valleys it is left out,
+  so that one can walk from the beach inland.
+- **After the rivers**, the sea cuts the bench on cells of 0.5 m, and the height map takes the cliff
+  tops, the sand and the sea floor. It holds the line of the coast only: 4 m samples have no room for
+  ledges, arches and caves.
+- **The first beach** is the sand at the mouth of the valley with most cliffs about it, stored as
+  `start` in `world.json`. A new game begins there.
+- **For the game** the rock is worked out once and kept in `cliffs.bin` (`crags.rs`, format in
+  `data.md`): what it looks like at four levels of detail, how far every place near it is from it,
+  and how much of the sky is seen from there.
+
+In the game (`crags.gd`, `EmbrumeCrag`):
+
+- **Within 12 m of the edge of the cliffs** the rock takes the place of the height map, on both
+  sides. Between 8 and 12 m inland it is lifted or lowered to meet the land. The terrain is not
+  drawn there, but for the sand and the sea floor up to the rock.
+- **Every question about the ground** goes through `Landscape` and `EmbrumeWorld.height`: `height` is
+  what one sees from above, `EmbrumeWorld.bed` the sand or the sea floor, also under a roof.
+- **Walkers, swimmers, boats and the camera** are pushed out of the rock by its distance, as in the cave.
+- **Pieces of 128 m** are drawn with cells of 0.5 m up to 200 m away, 1 m up to 420 m, 2 m up to
+  1000 m and 4 m beyond.
+- **Nothing grows** on faces, at their edge and at their foot (`Crags::is_bare`), and no tree on the
+  beaches (`Crags::takes_tree`).
+
+`cargo run --release -p embrume-world --example coast -- WORLD SEED OUT` cuts the cliffs into a copy
+of a finished world without cliffs, in a minute or two. The forest and the maps of the ground stay
+those of the old coast there; a whole `worldgen` makes them anew.
 
 ### Landmarks (`landmark.rs`, `landmarks.gd`)
 

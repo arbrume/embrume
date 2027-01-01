@@ -5,8 +5,9 @@ use std::sync::{Arc, RwLock};
 use godot::classes::{Image, image};
 use godot::prelude::*;
 use embrume_world::climate::{Biome, latitude, seasonality};
+use embrume_world::crags::Crags;
 use embrume_world::grid::{DEPTH, Grid, WIDTH, cell_of, gap, smoothstep, wrap};
-use embrume_world::pack::{MAP_CELLS, MAPS, Meta, PACK, TEMPERATURE, TILE, TILES, Tree, read_trees};
+use embrume_world::pack::{CLIFFS, MAP_CELLS, MAPS, Meta, PACK, TEMPERATURE, TILE, TILES, Tree, read_trees};
 
 use crate::cave::Clearing;
 use crate::edges;
@@ -24,6 +25,8 @@ pub struct Land {
     pub trees: RwLock<Vec<Tree>>,
     /// Ground kept clear of plants and rocks: the mouth of the cave.
     pub bare: RwLock<Option<Clearing>>,
+    /// The cliffs of the first island; a world made before them has none.
+    pub crags: Option<Crags>,
     /// Hash of the heights and of the trees: a saved game only fits the world it was made in.
     pub mark: u64,
 }
@@ -80,6 +83,7 @@ impl Land {
         let read = |name: &str| std::fs::read(folder.join(name)).map_err(|e| format!("{name}: {e}"));
         let meta: Meta = serde_json::from_slice(&read("world.json")?)?;
         let heights = Grid { n: meta.height_samples, v: bytemuck::pod_collect_to_vec(&read("heights.bin")?) };
+        let crags = if folder.join(CLIFFS).exists() { Some(Crags::read(&read(CLIFFS)?)?) } else { None };
         let (ground, biome, canopy) = (read("ground.bin")?, read("biome.bin")?, read("canopy.bin")?);
         let sizes = [heights.v.len(), ground.len(), canopy.len(), biome.len()];
         if (meta.width, meta.depth) != (WIDTH, DEPTH) || sizes != [heights.n * heights.n / 2, 4 * MAP_CELLS, 4 * MAP_CELLS, MAP_CELLS] {
@@ -100,11 +104,18 @@ impl Land {
             first,
             trees: RwLock::new(trees),
             bare: RwLock::default(),
+            crags,
         })
     }
 
+    /// The ground, as one sees it from above.
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        self.heights.sample_cubic(x, z)
+        self.crags.as_ref().and_then(|c| c.height(x, z)).unwrap_or_else(|| self.heights.sample_cubic(x, z))
+    }
+
+    /// The bed of the sea and the sand, also in the caves of the cliffs.
+    pub fn bed(&self, x: f32, z: f32) -> f32 {
+        self.crags.as_ref().and_then(|c| c.bed(x, z)).unwrap_or_else(|| self.heights.sample_cubic(x, z))
     }
 
     pub fn normal(&self, x: f32, z: f32) -> Vector3 {
@@ -121,12 +132,12 @@ impl Land {
     /// Depth of the sea as the waves feel it: among the floes they die down as in shallows. As
     /// `felt_depth` in the shaders.
     pub fn felt_depth(&self, x: f32, z: f32) -> f32 {
-        (-self.height(x, z)).max(0.0) * (1.0 - 0.998 * smoothstep(0.15, 0.7, self.pack(x, z)))
+        (-self.bed(x, z)).max(0.0) * (1.0 - 0.998 * smoothstep(0.15, 0.7, self.pack(x, z)))
     }
 
     /// Current towards the east: whole in the open sea, none where the floes that lie still begin.
     pub fn current(&self, x: f32, z: f32) -> f32 {
-        embrume_world::current::at(z, -self.height(x, z)) * (1.0 - smoothstep(0.02, 0.2, self.pack(x, z)))
+        embrume_world::current::at(z, -self.bed(x, z)) * (1.0 - smoothstep(0.02, 0.2, self.pack(x, z)))
     }
 
     /// Share of floes, as `pack` in the shaders.
@@ -144,7 +155,7 @@ impl Land {
 
     /// Whether nothing may grow or lie at a place.
     pub fn is_bare(&self, x: f32, z: f32) -> bool {
-        self.bare.read().is_ok_and(|b| b.as_ref().is_some_and(|b| b.holds(x, z)))
+        self.crags.as_ref().is_some_and(|c| c.is_bare(x, z)) || self.bare.read().is_ok_and(|b| b.as_ref().is_some_and(|b| b.holds(x, z)))
     }
 
     /// Range of the trees of a tile.
@@ -214,6 +225,19 @@ impl EmbrumeWorld {
     #[func]
     fn height(&self, x: f32, z: f32) -> f32 {
         self.land.as_ref().map_or(0.0, |l| l.height(x, z))
+    }
+
+    /// The bed of the sea and the sand, also in the caves of the cliffs, where `height` is their roof.
+    #[func]
+    fn bed(&self, x: f32, z: f32) -> f32 {
+        self.land.as_ref().map_or(0.0, |l| l.bed(x, z))
+    }
+
+    /// Where the game begins, or nothing in a world without cliffs.
+    #[func]
+    fn start(&self) -> Variant {
+        let start = self.land.as_ref().and_then(|l| l.meta.start);
+        start.map_or_else(Variant::nil, |p| Vector3::from_array(p).to_variant())
     }
 
     /// Depth of the sea as the waves feel it, less than the true one among floes; 0 on land.

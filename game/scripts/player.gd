@@ -373,7 +373,7 @@ func _film(delta: float) -> void:
 func _floor(at: Vector3) -> float:
 	if landscape.cave.holds(_head):
 		return minf(landscape.cave.rock.height(at.x, at.z) + 0.3, _head.y)
-	var ground := landscape.world.height(at.x, at.z) + 0.3
+	var ground := landscape.ground_at(at) + 0.3
 	return maxf(ground, landscape.sea_height(at.x, at.z, time) + 0.6) if ground < 3.0 else ground
 
 
@@ -386,7 +386,7 @@ func _room(from: Vector3, to: Vector3) -> float:
 			return free
 	for k in range(1, 13):
 		var at := from.lerp(to, k / 12.0)
-		if at.y < landscape.world.height(at.x, at.z) + 0.2 or woods.in_trunk(at, 0.2) or landscape.forest.holds(at, 0.15):
+		if landscape.buried(at, 0.2) or woods.in_trunk(at, 0.2) or landscape.forest.holds(at, 0.15):
 			free = minf(free, (k - 1) / 12.0)
 			break
 	var a := Vector2(from.x, from.z)
@@ -520,6 +520,8 @@ func _walk(delta: float) -> void:
 	var ceiling := crafting.building.ceiling(position)
 	if landscape.cave.holds(position):
 		ceiling = minf(ceiling, landscape.cave.rock.roof(position))
+	elif landscape.crags.rock.holds(position):
+		ceiling = minf(ceiling, landscape.crags.rock.roof(position))
 	if velocity.y > 0.0 and position.y + 1.8 > ceiling:
 		velocity.y = 0.0
 		position.y = maxf(ceiling - 1.8, ground)
@@ -545,6 +547,8 @@ func _walk(delta: float) -> void:
 		position = landscape.landmarks.push_out(stations.push_out(beacon.push_out(crafting.push_out(position))))
 	if landscape.cave.near(position):
 		position = landscape.cave.rock.push_out(position)
+	elif landscape.crags.rock.holds(position):
+		position = landscape.crags.rock.push_out(position)
 	_bob += Vector2(velocity.x, velocity.z).length() * delta * float(not _airborne)
 	_head = position + Vector3(0, EYES + (0.0 if third else 0.035 * sin(_bob * 4.2)), 0)
 	_gaze = Basis.from_euler(Vector3(pitch + fighting.tilt.x, yaw, fighting.tilt.y))
@@ -604,7 +608,7 @@ func leave() -> void:
 	boat.load_mass = 0.0
 	boat = null
 	position = side
-	position.y = maxf(side.y, landscape.world.height(side.x, side.z))
+	position.y = maxf(side.y, landscape.ground_at(side))
 	velocity = Vector3.ZERO
 
 

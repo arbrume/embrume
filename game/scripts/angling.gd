@@ -71,7 +71,7 @@ func _water_ahead() -> Vector3:
 	var way := player.ahead()
 	for k in 60:
 		var p := eye + way * (1.0 + k * (FAR - 1.0) / 59.0)
-		if p.y < landscape.world.height(p.x, p.z):
+		if landscape.buried(p):
 			return Vector3.INF
 		if p.y < 1.0 or k % 2 == 0:
 			var here := shoals.water(p.x, p.z, player.time)
